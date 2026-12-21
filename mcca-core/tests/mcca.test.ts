@@ -184,7 +184,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     assert.strictEqual(plan.length, 4);
 
     const cli = new TerminalController();
-    const res = await cli.runCommand('echo "MCCA CLI Test"');
+    const res = await cli.runCommand('echo MCCA CLI Test');
     assert.strictEqual(res.exitCode, 0);
     assert.strictEqual(res.stdout, 'MCCA CLI Test');
   });
