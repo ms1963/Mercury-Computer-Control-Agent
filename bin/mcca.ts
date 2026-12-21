@@ -84,7 +84,7 @@ async function main() {
           piiShielding: true,
           safetyLevel: 'STRICT'
         });
-        console.log(`[MCCA Setup] Non-interactive setup complete. Config written to ${wizard.getConfigPath()}`);
+        console.log(`[MCCA Setup] Non-interactive setup complete. Config written to ${wizard.getConfigPath()} and ${wizard.getEnvPath()}`);
       } else {
         await wizard.runInteractiveWizard();
       }

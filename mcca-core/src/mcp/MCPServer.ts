@@ -98,7 +98,7 @@ export class MCPServer {
             capabilities: { tools: {} },
             serverInfo: {
               name: "mcca-desktop-controller",
-              version: "0.1.1"
+              version: "0.1.2"
             }
           }
         });

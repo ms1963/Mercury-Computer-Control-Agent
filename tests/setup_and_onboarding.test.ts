@@ -65,4 +65,15 @@ describe('MCCA Setup Wizard & Onboarding Test Suite', () => {
     assert.equal(typeof res.success, 'boolean');
     assert.ok(res.message.length > 0);
   });
+  it('5. should write .env into the config directory, never into the working directory', () => {
+    const cwdEnv = path.join(process.cwd(), '.env');
+    const before = fs.existsSync(cwdEnv) ? fs.readFileSync(cwdEnv, 'utf8') : null;
+    const wizard = new SetupWizard(tempDir);
+    wizard.saveConfig({ locale: 'en', provider: 'openrouter', apiKey: 'test-key-123', multiSeatEnabled: true, piiShielding: true, safetyLevel: 'STRICT' });
+
+    assert.equal(wizard.getEnvPath(), path.join(tempDir, '.env'));
+    assert.match(fs.readFileSync(wizard.getEnvPath(), 'utf8'), /MCCA_LLM_API_KEY=test-key-123/);
+    const after = fs.existsSync(cwdEnv) ? fs.readFileSync(cwdEnv, 'utf8') : null;
+    assert.equal(after, before);
+  });
 });

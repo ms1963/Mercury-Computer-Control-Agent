@@ -13,14 +13,14 @@
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED.svg?logo=docker&logoColor=white)](Dockerfile)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D22.6-brightgreen.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x_Strip_Types-3178c6.svg)](https://www.typescriptlang.org/)
-[![Tests Passing](https://img.shields.io/badge/Tests-133%2F133_Passing-success.svg)](tests/)
+[![Tests Passing](https://img.shields.io/badge/Tests-134%2F134_Passing-success.svg)](tests/)
 [![i18n Supported](https://img.shields.io/badge/i18n-English_%7C_Deutsch-orange.svg)](src/i18n/)
 
 ---
 
 ### ⚡ Quick Install
 ```bash
-git clone --branch v0.1.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.1.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install && npm test
 npm start            # interactive MCCA shell
@@ -259,7 +259,7 @@ Open a new terminal afterwards (so the updated `PATH` is active), then run `mcca
 
 **Option A — latest release (recommended):**
 ```bash
-git clone --branch v0.1.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.1.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 ```
 Alternatively, download the source archive from the [Releases page](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases) and unpack it.
@@ -273,7 +273,7 @@ cd Mercury-Computer-Control-Agent
 ### 4. Install Dependencies & Verify
 ```bash
 npm install
-npm test          # expected: "# pass 133" and "# fail 0"
+npm test          # expected: "# pass 134" and "# fail 0"
 ```
 
 ### 5. Configure Your LLM / VLM Provider
@@ -283,7 +283,7 @@ npm test          # expected: "# pass 133" and "# fail 0"
 node --experimental-strip-types ./bin/mcca.ts setup     # or just: mcca setup
 node --experimental-strip-types ./bin/mcca.ts config    # show the active configuration
 ```
-The wizard asks for language, provider, API key and model and saves them to `~/.mcca/config.json` (outside the repository). Non-interactive example:
+The wizard asks for language, provider, API key and model and saves them to `~/.mcca/config.json` plus a matching `~/.mcca/.env` (both outside the repository, readable only by you). Use that file with `node --env-file=$HOME/.mcca/.env --experimental-strip-types ./bin/mcca.ts shell`. Non-interactive example:
 ```bash
 mcca setup --provider openrouter --key <YOUR_API_KEY> --lang en
 ```
@@ -635,9 +635,9 @@ npm test
 
 Expected output:
 ```text
-# tests 133
+# tests 134
 # suites 42
-# pass 133
+# pass 134
 # fail 0
 # duration_ms ~2300ms
 ```

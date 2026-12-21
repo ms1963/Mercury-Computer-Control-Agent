@@ -123,7 +123,7 @@ export class PrometheusMetricsExporter {
       startTimeUnixNano,
       attributes: {
         'service.name': 'mcca-core',
-        'service.version': '0.1.1',
+        'service.version': '0.1.2',
         ...attributes,
       },
       status: { code: 'OK' },
