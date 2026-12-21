@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-21
+
+### Added
+- Step-by-step installation guide in `README.md` (Node.js setup per OS, clone from GitHub, dependencies and tests, provider configuration via `.env`, running, Docker, updating, uninstalling) and a Quick Install block near the top.
+
+### Fixed
+- Docker image `CMD` pointed to the non-existent `src/cli/index.ts`; the container now starts the web console (`bin/mcca.ts web --port 3000`).
+- Documentation: minimum Node.js version corrected to 22.6, test counts updated to 129, real repository URL in `INSTALL.md`.
+
 ## [0.1.0] - 2026-12-21
 
 First public release of the Mercury Computer Control Agent (MCCA).
@@ -19,4 +28,5 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
+[0.1.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.1.1
 [0.1.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.1.0

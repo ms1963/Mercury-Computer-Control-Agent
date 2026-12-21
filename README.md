@@ -20,7 +20,7 @@
 
 ### ⚡ Quick Install
 ```bash
-git clone --branch v0.1.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.1.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install && npm test
 npm start            # interactive MCCA shell
@@ -247,7 +247,7 @@ node --version   # must print v22.6.0 or higher
 
 **Option A — latest release (recommended):**
 ```bash
-git clone --branch v0.1.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.1.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 ```
 Alternatively, download the source archive from the [Releases page](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases) and unpack it.
