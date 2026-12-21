@@ -3,6 +3,21 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- One-line installers `install.sh` (macOS/Linux) and `install.ps1` (Windows) that install MCCA to `~/.mcca/repo` and create a global `mcca` command.
+- Interactive setup wizard (`mcca setup`, non-interactive via `--provider/--key/--lang`), `mcca config`, `mcca mcp install` (Claude Desktop registration), `mcca listen`, `mcca version`, and the `mcca "<goal>"` shortcut.
+- GitHub Actions: CI (Linux/macOS/Windows, Node 22) and tag-triggered release packaging workflow.
+- Tests for setup and onboarding (133 tests in total).
+- README: installer and setup wizard documented.
+
+### Fixed
+- `mcca mcp` called a non-existent `handleMessage`; it now uses `MCPServer.handleJsonRpc`.
+- `mcca listen` passed the wrong constructor arguments to `ConversationalVoiceBridge` and crashed; commands are now routed to the agent.
+- `mcca "<goal>"` no longer lower-cases the goal.
+- `mcca version` reads the version from `package.json` instead of a hard-coded `v1.2.0`.
+
 ## [0.1.1] - 2026-12-21
 
 ### Added

@@ -155,3 +155,6 @@ export * from './i18n/locales/de.ts';
 
 // Universal LLM/VLM Provider (OpenRouter, Abacus.AI, OpenAI, Anthropic, Meta, Google, Grok, LMStudio, Ollama, mlx, vLLM)
 export * from './perception/vlm/UniversalLLMProvider.ts';
+
+// Fast Setup Wizard & Global Configuration Manager
+export * from './cli/SetupWizard.ts';

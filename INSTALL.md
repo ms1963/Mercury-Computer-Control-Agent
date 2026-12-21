@@ -37,9 +37,9 @@ npm test
 ```
 Expected output:
 ```text
-# tests 129
-# suites 41
-# pass 129
+# tests 133
+# suites 42
+# pass 133
 # fail 0
 ```
 

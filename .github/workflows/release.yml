@@ -1,0 +1,64 @@
+name: MCCA Automated Multi-Platform Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build & Package Standalone Distribution
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: Run Test Suite
+        run: npm test
+
+      - name: Prepare Release Archives
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist/release
+
+          # 1. Linux / macOS Tarball bundle
+          tar -czf "dist/release/mcca-${GITHUB_REF_NAME}-unix.tar.gz" \
+            --exclude="node_modules" \
+            --exclude=".git" \
+            --exclude="dist" \
+            bin src web circuits package.json README.md LICENSE install.sh
+
+          # 2. Windows Zip bundle
+          zip -r -q "dist/release/mcca-${GITHUB_REF_NAME}-windows.zip" \
+            bin src web circuits package.json README.md LICENSE install.ps1 \
+            -x "node_modules/*" ".git/*" "dist/*"
+
+          # 3. Universal Full Project Zip
+          zip -r -q "dist/release/mcca-project-v${VERSION}.zip" . \
+            -x "node_modules/*" ".git/*" "dist/*"
+
+          # 4. Generate SHA-256 Checksums
+          cd dist/release
+          sha256sum * > SHA256SUMS.txt
+          cd ../..
+          ls -la dist/release/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/release/mcca-*-unix.tar.gz
+            dist/release/mcca-*-windows.zip
+            dist/release/mcca-project-*.zip
+            dist/release/SHA256SUMS.txt
+          generate_release_notes: true
+          draft: false
+          prerelease: false

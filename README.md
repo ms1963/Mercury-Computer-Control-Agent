@@ -13,7 +13,7 @@
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED.svg?logo=docker&logoColor=white)](Dockerfile)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D22.6-brightgreen.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x_Strip_Types-3178c6.svg)](https://www.typescriptlang.org/)
-[![Tests Passing](https://img.shields.io/badge/Tests-129%2F129_Passing-success.svg)](tests/)
+[![Tests Passing](https://img.shields.io/badge/Tests-133%2F133_Passing-success.svg)](tests/)
 [![i18n Supported](https://img.shields.io/badge/i18n-English_%7C_Deutsch-orange.svg)](src/i18n/)
 
 ---
@@ -245,6 +245,18 @@ node --version   # must print v22.6.0 or higher
 
 ### 3. Get the Code from GitHub
 
+**Option 0 — one-line installer (easiest):** clones the latest `main` into `~/.mcca/repo` and creates a global `mcca` command.
+```bash
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main/install.sh | bash
+```
+```powershell
+# Windows PowerShell
+irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main/install.ps1 | iex
+```
+Open a new terminal afterwards (so the updated `PATH` is active), then run `mcca setup` (step 5) and `mcca shell`. Running the installer again updates the installation.
+
+
 **Option A — latest release (recommended):**
 ```bash
 git clone --branch v0.1.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
@@ -261,11 +273,23 @@ cd Mercury-Computer-Control-Agent
 ### 4. Install Dependencies & Verify
 ```bash
 npm install
-npm test          # expected: "# pass 129" and "# fail 0"
+npm test          # expected: "# pass 133" and "# fail 0"
 ```
 
 ### 5. Configure Your LLM / VLM Provider
-The repository ships with example configuration files:
+
+**Setup wizard (recommended):**
+```bash
+node --experimental-strip-types ./bin/mcca.ts setup     # or just: mcca setup
+node --experimental-strip-types ./bin/mcca.ts config    # show the active configuration
+```
+The wizard asks for language, provider, API key and model and saves them to `~/.mcca/config.json` (outside the repository). Non-interactive example:
+```bash
+mcca setup --provider openrouter --key <YOUR_API_KEY> --lang en
+```
+To register MCCA as an MCP server in Claude Desktop: `mcca mcp install`.
+
+**Manual configuration via `.env`:** the repository ships with example configuration files:
 
 | File | Use case |
 | :--- | :--- |
@@ -296,9 +320,11 @@ npm run web                                             # web console at http://
 node --experimental-strip-types ./bin/mcca.ts web --port 8080   # web console on another port
 node --experimental-strip-types ./bin/mcca.ts observe status    # observational learning status
 node --experimental-strip-types ./bin/mcca.ts audit             # verify audit-log integrity
+node --experimental-strip-types ./bin/mcca.ts version           # show the installed version
+node --experimental-strip-types ./bin/mcca.ts "Open Calc"       # run a goal directly (short for: mcca run "...")
 ```
 
-**Optional shortcut:** define an alias so you can type `mcca …`:
+**Optional shortcut** (not needed if you used the one-line installer): define an alias so you can type `mcca …`:
 ```bash
 # macOS / Linux (add to ~/.bashrc or ~/.zshrc)
 alias mcca='node --experimental-strip-types /path/to/Mercury-Computer-Control-Agent/bin/mcca.ts'
@@ -323,6 +349,8 @@ Pass API keys from your shell, e.g. `OPENAI_API_KEY=... docker compose up --buil
 
 ### 9. Update to a Newer Version
 ```bash
+# One-line installer: simply run the installer command again.
+# Manual clone:
 cd Mercury-Computer-Control-Agent
 git pull                 # or: git fetch --tags && git checkout <new-tag>
 npm install
@@ -330,7 +358,7 @@ npm test
 ```
 
 ### 10. Uninstall
-Delete the `Mercury-Computer-Control-Agent` folder (and remove the `mcca` alias if you created one). With Docker, also run `docker compose down --rmi local`.
+Delete the `Mercury-Computer-Control-Agent` folder (and remove the `mcca` alias if you created one). If you used the one-line installer, delete `~/.mcca` and the launcher `~/.local/bin/mcca` (Windows: `%USERPROFILE%\.mcca` and the `mcca.cmd` wrapper). With Docker, also run `docker compose down --rmi local`.
 
 ---
 
@@ -607,9 +635,9 @@ npm test
 
 Expected output:
 ```text
-# tests 129
-# suites 41
-# pass 129
+# tests 133
+# suites 42
+# pass 133
 # fail 0
 # duration_ms ~2300ms
 ```

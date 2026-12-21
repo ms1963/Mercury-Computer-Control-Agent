@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-import { ObservationalLearningEngine } from '../src/learning/observation/ObservationalLearningEngine.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as http from 'node:http';
+import * as readline from 'node:readline';
+import { ObservationalLearningEngine } from '../src/learning/observation/ObservationalLearningEngine.ts';
 import { MCCAShell } from '../src/cli/MCCAShell.ts';
+import { SetupWizard } from '../src/cli/SetupWizard.ts';
 import { VirtualOSController } from '../src/os/VirtualOSController.ts';
 import { ScreenCapturer } from '../src/perception/ScreenCapturer.ts';
 import { VisualGrounder, DefaultVLMProvider } from '../src/perception/VisualGrounder.ts';
@@ -12,6 +14,9 @@ import { EmergencyKillSwitch } from '../src/safety/EmergencyKillSwitch.ts';
 import { AuditLogger } from '../src/safety/AuditLogger.ts';
 import { ExecutionLoop } from '../src/orchestrator/ExecutionLoop.ts';
 import { MercuryAgentClient } from '../src/integration/MercuryAgentClient.ts';
+import { MCPServer } from '../src/mcp/MCPServer.ts';
+import { MCCAAgent } from '../src/agent/MCCAAgent.ts';
+import { ConversationalVoiceBridge } from '../src/voice/ConversationalVoiceBridge.ts';
 
 const args = process.argv.slice(2);
 const command = args[0]?.toLowerCase() || 'help';
@@ -19,17 +24,24 @@ const command = args[0]?.toLowerCase() || 'help';
 function printUsage() {
   console.log(`
 ================================================================
-  MCCA — Mercury Computer Control Agent (CLI)
+  MCCA — Mercury Computer Control Agent (CLI) 💠
 ================================================================
 Usage:
-  mcca run "<goal>" [--target <path>] [--steps <n>]
-  mcca demo [--app word|powerpoint]
-  mcca observe <approve|run|pause|stop|status>
-  mcca shell
-  mcca rag <ingest|query> <args...>
-  mcca audit
-  mcca web [--port 3000]
-  mcca help
+  mcca setup                         # Interactive 30-sec perception & provider setup wizard
+  mcca run "<goal>" [--target <path>] # Execute an autonomous desktop workflow
+  mcca shell                         # Interactive administrative terminal & REPL
+  mcca demo [--app word|powerpoint]  # Run automated desktop demonstration
+  mcca observe <approve|run|pause|stop|status>  # Multi-screen observational learning mode
+  mcca listen                        # Start hands-free bidirectional duplex voice assistant
+  mcca mcp [install]                 # Run as Model Context Protocol (MCP) server or install to Claude Desktop
+  mcca config                        # Show active configuration settings
+  mcca web [--port 3000]             # Launch embedded web dashboard & live visualizer
+  mcca audit                         # Verify cryptographic SHA-256 Merkle audit ledger
+  mcca version                       # Display version info
+  mcca help                          # Show this help message
+
+Shortcuts:
+  mcca "<goal>"                      # Directly execute a desktop goal without typing 'run'
 `);
 }
 
@@ -40,6 +52,105 @@ async function main() {
     case '-h':
       printUsage();
       break;
+
+    case 'version':
+    case '-v':
+    case '--version':
+      {
+        const pkgPath = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'package.json');
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+        console.log(`Mercury Computer Control Agent (MCCA) v${pkg.version}`);
+      }
+      break;
+
+    case 'setup': {
+      const wizard = new SetupWizard();
+      // Check for non-interactive flags
+      const providerIdx = args.indexOf('--provider');
+      const keyIdx = args.indexOf('--key');
+      const langIdx = args.indexOf('--lang');
+
+      if (providerIdx !== -1) {
+        const provider = args[providerIdx + 1] || 'openrouter';
+        const apiKey = keyIdx !== -1 ? args[keyIdx + 1] : undefined;
+        const locale = (langIdx !== -1 && args[langIdx + 1] === 'de') ? 'de' : 'en';
+
+        wizard.saveConfig({
+          locale,
+          provider,
+          apiKey,
+          model: provider === 'ollama' ? 'llama3.2-vision' : 'anthropic/claude-3.5-sonnet',
+          multiSeatEnabled: true,
+          piiShielding: true,
+          safetyLevel: 'STRICT'
+        });
+        console.log(`[MCCA Setup] Non-interactive setup complete. Config written to ${wizard.getConfigPath()}`);
+      } else {
+        await wizard.runInteractiveWizard();
+      }
+      break;
+    }
+
+    case 'config': {
+      const wizard = new SetupWizard();
+      console.log(`[MCCA Config] Config path: ${wizard.getConfigPath()}`);
+      console.log(JSON.stringify(wizard.loadConfig(), null, 2));
+      break;
+    }
+
+    case 'mcp': {
+      const sub = args[1]?.toLowerCase();
+      if (sub === 'install') {
+        const wizard = new SetupWizard();
+        const res = wizard.installMcpServer();
+        console.log(`[MCCA MCP Install]: ${res.message} ${res.targetFile ? `(${res.targetFile})` : ''}`);
+      } else {
+        const server = new MCPServer(new MCCAAgent());
+        await server.initialize();
+
+        const rl = readline.createInterface({
+          input: process.stdin,
+          output: process.stdout,
+          terminal: false
+        });
+
+        rl.on('line', async (line) => {
+          if (!line.trim()) return;
+          try {
+            // handleJsonRpc parses the raw line and returns a serialized JSON-RPC response
+            const resp = await server.handleJsonRpc(line.trim());
+            if (resp) process.stdout.write(resp + '\n');
+          } catch (err: any) {
+            process.stdout.write(JSON.stringify({
+              jsonrpc: '2.0',
+              id: null,
+              error: { code: -32603, message: err.message }
+            }) + '\n');
+          }
+        });
+      }
+      break;
+    }
+
+    case 'listen': {
+      console.log('[MCCA Voice] Initializing bidirectional duplex voice assistant...');
+      const agent = new MCCAAgent();
+      await agent.initialize();
+      // Bridge signature is (stt?, tts?, config); default engines are used here.
+      const bridge = new ConversationalVoiceBridge(undefined, undefined, { wakeWordRequired: true });
+      bridge.onUserCommand(async (command) => {
+        const res = await agent.submitTask({
+          taskId: `voice-${Date.now()}`,
+          goal: command,
+          maxIterations: 12,
+          environment: 'desktop'
+        });
+        return res.success ? `Done: ${command}` : `I could not complete: ${command}`;
+      });
+      bridge.getSTT().startListening();
+      console.log('💠 Hands-free voice assistant listening. Say "Mercury, open Word and draft report"...');
+      break;
+    }
 
     case 'shell': {
       const shell = new MCCAShell();
@@ -108,10 +219,12 @@ async function main() {
       break;
     }
 
-    case 'run': {
-      const goal = args[1];
-      if (!goal) {
-        console.error('Error: Please provide a goal in quotes. E.g. mcca run "Create presentation"');
+    case 'run':
+    default: {
+      // If user typed: mcca run "goal" OR directly mcca "goal"
+      const goal = (command === 'run') ? args[1] : args[0];
+      if (!goal || goal === 'run') {
+        console.error('Error: Please provide a goal in quotes. E.g. mcca run "Create presentation" or mcca "Open calc"');
         process.exit(1);
       }
 
@@ -178,11 +291,6 @@ async function main() {
       console.log(`[MCCA Audit] Verified Merkle Integrity: ${audit.verifyIntegrity() ? 'PASS' : 'FAIL'}`);
       break;
     }
-
-    default:
-      console.log(`Unknown command "${command}".`);
-      printUsage();
-      process.exit(1);
   }
 }
 
