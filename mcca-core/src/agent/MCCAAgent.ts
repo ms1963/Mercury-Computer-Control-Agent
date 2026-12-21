@@ -190,7 +190,7 @@ export class MCCAAgent {
 
     return {
       agent: 'Mercury Computer Control Agent (MCCA)',
-      version: '1.0.0',
+      version: '0.1.0',
       osOnline: true,
       activeWindow: active ? active.title : 'Desktop Root',
       openWindowsCount: windows.length,

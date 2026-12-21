@@ -1,6 +1,6 @@
 {
   "name": "mcca-core",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Mercury Computer Control Agent (MCCA) - Multi-threaded UI & CLI Autonomous Desktop Control System",
   "main": "dist/index.js",
   "type": "module",

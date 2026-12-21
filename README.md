@@ -13,7 +13,7 @@
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED.svg?logo=docker&logoColor=white)](Dockerfile)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D22.0.0-brightgreen.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x_Strip_Types-3178c6.svg)](https://www.typescriptlang.org/)
-[![Tests Passing](https://img.shields.io/badge/Tests-113%2F113_Passing-success.svg)](tests/)
+[![Tests Passing](https://img.shields.io/badge/Tests-129%2F129_Passing-success.svg)](tests/)
 [![i18n Supported](https://img.shields.io/badge/i18n-English_%7C_Deutsch-orange.svg)](src/i18n/)
 
 ---
