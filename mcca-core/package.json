@@ -28,7 +28,7 @@
     "mcp"
   ],
   "author": "Mercury Agent Systems",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "bin": {
     "mcca": "./bin/mcca.ts"
   }

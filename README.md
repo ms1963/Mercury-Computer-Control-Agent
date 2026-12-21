@@ -6,7 +6,11 @@
 
 > **Sovereign, Enterprise Autonomous Computer Control Agent featuring Multi-Screen Observational Learning, Interactive Video Demonstration, Duplex Voice Interface, Multi-Seat Stealth Execution, Universal LLM Connectivity, and zk-SNARK Verifiable Compliance.**
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/ms1963/Mercury-Computer-Control-Agent?style=social)](https://github.com/ms1963/Mercury-Computer-Control-Agent/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/commits/main)
+[![Repo size](https://img.shields.io/github/repo-size/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED.svg?logo=docker&logoColor=white)](Dockerfile)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D22.0.0-brightgreen.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x_Strip_Types-3178c6.svg)](https://www.typescriptlang.org/)
 [![Tests Passing](https://img.shields.io/badge/Tests-113%2F113_Passing-success.svg)](tests/)
@@ -502,5 +506,5 @@ Expected output:
 ---
 
 ## 📄 License & Acknowledgments
-MCCA Open Source Project © 2026. Released under the Apache 2.0 License.  
+MCCA Open Source Project © 2026. Released under the [MIT License](LICENSE).  
 Developed for high-consequence enterprise automation, sovereign computer control, and lifelong agentic learning.

@@ -250,8 +250,9 @@ Expected output:
 
 ---
 
-## 📄 License & Confidentiality
-MCCA Open Source Project © 2026. Enterprise Autonomous Technology Demonstration.
+## 📄 License
+MCCA Open Source Project © 2026. Enterprise Autonomous Technology Demonstration.  
+Released under the [MIT License](LICENSE).
 
 ---
 

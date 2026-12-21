@@ -70,7 +70,7 @@ export class SnarkCircuitExporter {
   }
 
   public exportSolidityVerifierContract(): string {
-    return `// SPDX-License-Identifier: Apache-2.0
+    return `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
 contract MCCAComplianceVerifier {
