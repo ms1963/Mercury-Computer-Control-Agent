@@ -10,7 +10,7 @@ This guide outlines prerequisites, installation steps, native system dependencie
 
 ## 1. System Requirements
 
-* **Node.js:** v22.0.0 or higher (supports native TypeScript stripping `--experimental-strip-types` and built-in `node:sqlite`).
+* **Node.js:** v22.6.0 or higher (supports native TypeScript stripping `--experimental-strip-types` and built-in `node:sqlite`).
 * **Operating Systems:**
   * Linux (X11 / Wayland)
   * macOS 12+ (Monterey, Ventura, Sonoma, Sequoia)
@@ -25,21 +25,21 @@ This guide outlines prerequisites, installation steps, native system dependencie
 
 ### Clone & Install Dependencies
 ```bash
-git clone <repository_url> mcca-core
-cd mcca-core
+git clone https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+cd Mercury-Computer-Control-Agent
 npm install
 ```
 
 ### Verify System Health
-Run the automated test runner to ensure all 7 subsystems are verified:
+Run the automated test runner to verify all subsystems:
 ```bash
 npm test
 ```
 Expected output:
 ```text
-# tests 35
-# suites 7
-# pass 35
+# tests 129
+# suites 41
+# pass 129
 # fail 0
 ```
 

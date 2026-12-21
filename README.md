@@ -11,10 +11,21 @@
 [![Last commit](https://img.shields.io/github/last-commit/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/commits/main)
 [![Repo size](https://img.shields.io/github/repo-size/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED.svg?logo=docker&logoColor=white)](Dockerfile)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D22.0.0-brightgreen.svg)](https://nodejs.org/)
+[![Node.js Version](https://img.shields.io/badge/node-%3E%3D22.6-brightgreen.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x_Strip_Types-3178c6.svg)](https://www.typescriptlang.org/)
 [![Tests Passing](https://img.shields.io/badge/Tests-129%2F129_Passing-success.svg)](tests/)
 [![i18n Supported](https://img.shields.io/badge/i18n-English_%7C_Deutsch-orange.svg)](src/i18n/)
+
+---
+
+### ⚡ Quick Install
+```bash
+git clone --branch v0.1.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+cd Mercury-Computer-Control-Agent
+npm install && npm test
+npm start            # interactive MCCA shell
+```
+Requires Node.js 22.6+. Full step-by-step instructions are in [Prerequisites & Installation](#-prerequisites--installation).
 
 ---
 
@@ -209,17 +220,117 @@ MCCA_LLM_BASE_URL=http://localhost:8080/v1/chat/completions
 ## 📦 Prerequisites & Installation
 
 ### 1. Requirements
-* **Runtime:** Node.js **22.0.0 or higher** (MCCA utilizes `--experimental-strip-types` for pure TypeScript execution with zero build-step overhead and built-in SQLite `node:sqlite`).
+* **Runtime:** Node.js **22.6 or higher** (MCCA utilizes `--experimental-strip-types` for pure TypeScript execution with zero build-step overhead and built-in SQLite `node:sqlite`).
 * **Hardware:**
   * Minimum: 2 CPU cores, 4 GB RAM.
   * Recommended: 4+ CPU cores, 8 GB RAM (or GPU acceleration if running local Ollama/LMStudio/mlx models).
+* **Operating systems:** Linux (X11 / Wayland), macOS 12+, Windows 10 / 11.
+* **Tools:** [Git](https://git-scm.com/downloads) and npm (ships with Node.js).
 
-### 2. Quick Unpack
+> MCCA runs TypeScript directly with `--experimental-strip-types` and uses the built-in `node:sqlite` module, so it needs **Node.js 22.6 or newer** (Node 22 LTS or 24 LTS recommended). There is no build step.
+
+### 2. Install Node.js 22+
+
+| OS | Command |
+| :--- | :--- |
+| **macOS** (Homebrew) | `brew install node@22 git` |
+| **Ubuntu / Debian** | `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash - && sudo apt-get install -y nodejs git` |
+| **Windows** (winget) | `winget install OpenJS.NodeJS.LTS Git.Git` |
+| **Any OS** (nvm) | `nvm install 22 && nvm use 22` |
+
+Check the version:
 ```bash
-unzip mcca_project.zip -d mcca-core
-cd mcca-core
-node --version # Ensure >= 22.0.0
+node --version   # must print v22.6.0 or higher
 ```
+
+### 3. Get the Code from GitHub
+
+**Option A — latest release (recommended):**
+```bash
+git clone --branch v0.1.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+cd Mercury-Computer-Control-Agent
+```
+Alternatively, download the source archive from the [Releases page](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases) and unpack it.
+
+**Option B — current development version (`main`):**
+```bash
+git clone https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+cd Mercury-Computer-Control-Agent
+```
+
+### 4. Install Dependencies & Verify
+```bash
+npm install
+npm test          # expected: "# pass 129" and "# fail 0"
+```
+
+### 5. Configure Your LLM / VLM Provider
+The repository ships with example configuration files:
+
+| File | Use case |
+| :--- | :--- |
+| `env.example` | General template (all settings) |
+| `env.openrouter.example` | Cloud models via OpenRouter |
+| `env.ollama.example` | Fully local models via Ollama |
+
+Copy one of them to `.env` and enter your own values (API key, model, provider — see [Universal LLM & VLM Connectivity](#-universal-llm--vlm-connectivity)):
+```bash
+cp env.openrouter.example .env     # Windows: copy env.openrouter.example .env
+```
+MCCA reads settings from environment variables. Load your `.env` with Node's `--env-file` flag:
+```bash
+node --env-file=.env --experimental-strip-types ./bin/mcca.ts shell
+```
+Or export the variables in your shell before using the `npm` scripts.
+
+> ⚠️ **Never commit real API keys.** The `.env*` files already in the repository contain only placeholder or development values.
+
+For fully local operation, install [Ollama](https://ollama.com) and pull a vision model first, e.g. `ollama pull qwen2.5vl:7b`.
+
+### 6. Run MCCA
+```bash
+node --experimental-strip-types ./bin/mcca.ts help      # list all commands
+npm start                                               # interactive shell (same as: mcca shell)
+npm run demo                                            # automated demo task
+npm run web                                             # web console at http://localhost:3000
+node --experimental-strip-types ./bin/mcca.ts web --port 8080   # web console on another port
+node --experimental-strip-types ./bin/mcca.ts observe status    # observational learning status
+node --experimental-strip-types ./bin/mcca.ts audit             # verify audit-log integrity
+```
+
+**Optional shortcut:** define an alias so you can type `mcca …`:
+```bash
+# macOS / Linux (add to ~/.bashrc or ~/.zshrc)
+alias mcca='node --experimental-strip-types /path/to/Mercury-Computer-Control-Agent/bin/mcca.ts'
+```
+```powershell
+# Windows PowerShell (add to $PROFILE)
+function mcca { node --experimental-strip-types C:\path\to\Mercury-Computer-Control-Agent\bin\mcca.ts @args }
+```
+
+### 7. Optional Native Integrations
+Out of the box MCCA uses its built-in virtual OS controller, which is safe for testing. To control a real desktop, add the native bridges described in [INSTALL.md](INSTALL.md#3-optional-native-os-bindings): mouse and keyboard control (`@nut-tree/nut-js` or `robotjs`), Tesseract OCR, and Chrome DevTools Protocol.
+
+### 8. Alternative: Run in a Docker Sandbox
+The container includes a virtual X11 desktop that you can watch in your browser via noVNC:
+```bash
+docker compose up --build
+```
+* Web console: http://localhost:3000
+* Watch the agent's desktop: http://localhost:6080/vnc.html
+
+Pass API keys from your shell, e.g. `OPENAI_API_KEY=... docker compose up --build`.
+
+### 9. Update to a Newer Version
+```bash
+cd Mercury-Computer-Control-Agent
+git pull                 # or: git fetch --tags && git checkout <new-tag>
+npm install
+npm test
+```
+
+### 10. Uninstall
+Delete the `Mercury-Computer-Control-Agent` folder (and remove the `mcca` alias if you created one). With Docker, also run `docker compose down --rmi local`.
 
 ---
 
@@ -496,11 +607,11 @@ npm test
 
 Expected output:
 ```text
-# tests 113
-# suites 38
-# pass 113
+# tests 129
+# suites 41
+# pass 129
 # fail 0
-# duration_ms ~1250ms
+# duration_ms ~2300ms
 ```
 
 ---

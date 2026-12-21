@@ -53,4 +53,4 @@ ENV SCREEN_RESOLUTION=1920x1080x24
 EXPOSE 6080 5900 3000
 
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["node", "--experimental-strip-types", "src/cli/index.ts", "--demo"]
+CMD ["node", "--experimental-strip-types", "bin/mcca.ts", "web", "--port", "3000"]
