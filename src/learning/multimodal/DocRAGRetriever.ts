@@ -1,4 +1,5 @@
 import { cosine, type EmbeddingProvider } from '../embeddings/EmbeddingProvider.ts';
+import { chunkContentHash, type DocVectorStore } from '../embeddings/DocVectorStore.ts';
 
 export type RetrievalMethod = 'embedding' | 'lexical';
 
@@ -10,7 +11,10 @@ export interface DocumentChunk {
   text: string;
   termVector: Map<string, number>;
   /** Dense vector when an embedding provider is configured and the call succeeded. */
-  embedding?: number[];
+  embedding?: ArrayLike<number>;
+  /** Embedding space of `embedding` (provider name: model + endpoint). */
+  embeddingModel?: string;
+  contentHash: string;
 }
 
 export interface DocRAGSearchResult {
@@ -24,6 +28,11 @@ export interface DocRAGSearchResult {
 export interface DocRAGOptions {
   /** Semantic search provider. Without one (or when it fails) retrieval is lexical TF-IDF, labelled as such. */
   embeddings?: EmbeddingProvider | null;
+  /**
+   * Persistent SQLite store for chunks and vectors (see DocVectorStore). With a store the index survives
+   * restarts and unchanged chunks are never embedded twice.
+   */
+  store?: DocVectorStore | null;
 }
 
 /**
@@ -35,9 +44,76 @@ export class DocRAGRetriever {
   private chunks: DocumentChunk[] = [];
   private embeddings: EmbeddingProvider | null;
   private lastError: string | null = null;
+  private readonly store: DocVectorStore | null;
+  private embeddedCount = 0;
 
   constructor(options: DocRAGOptions = {}) {
     this.embeddings = options.embeddings ?? null;
+    this.store = options.store ?? null;
+    if (this.store) {
+      for (const r of this.store.all()) {
+        this.chunks.push({
+          chunkId: r.chunkId,
+          docId: r.docId,
+          title: r.title,
+          section: r.section,
+          text: r.text,
+          contentHash: r.contentHash,
+          termVector: this.computeTermVector(`${r.section} ${r.text}`),
+          embedding: r.vector ?? undefined,
+          embeddingModel: r.model ?? undefined,
+        });
+      }
+    }
+  }
+
+  /** Number of texts sent to the embedding provider since construction (cache hits are not counted). */
+  public getEmbeddedCount(): number {
+    return this.embeddedCount;
+  }
+
+  public getStore(): DocVectorStore | null {
+    return this.store;
+  }
+
+  private hasCurrentEmbedding(c: DocumentChunk): boolean {
+    return !!this.embeddings && !!c.embedding && c.embeddingModel === this.embeddings.name;
+  }
+
+  /** Embeds every chunk without a vector for the current provider and persists the result. Throws on provider errors. */
+  private async embedMissing(chunks: DocumentChunk[]): Promise<void> {
+    if (!this.embeddings) return;
+    const todo = chunks.filter((c) => !this.hasCurrentEmbedding(c));
+    if (!todo.length) return;
+    const vectors = await this.embeddings.embed(todo.map((c) => `${c.title}\n${c.text}`));
+    if (vectors.length !== todo.length) throw new Error(`Embedding provider returned ${vectors.length} vectors for ${todo.length} texts`);
+    this.embeddedCount += todo.length;
+    const model = this.embeddings.name;
+    todo.forEach((c, i) => {
+      if (!Array.isArray(vectors[i]) || vectors[i].length === 0) throw new Error('Embedding provider returned an empty vector');
+      c.embedding = Float32Array.from(vectors[i]);
+      c.embeddingModel = model;
+    });
+    this.persist(todo);
+  }
+
+  private persist(chunks: DocumentChunk[]): void {
+    if (!this.store || !chunks.length) return;
+    const store = this.store;
+    store.transaction(() => {
+      for (const c of chunks) {
+        store.upsert({
+          chunkId: c.chunkId,
+          docId: c.docId,
+          title: c.title,
+          section: c.section,
+          text: c.text,
+          contentHash: c.contentHash,
+          model: c.embedding ? (c.embeddingModel ?? null) : null,
+          vector: c.embedding ? Float32Array.from(c.embedding) : null,
+        });
+      }
+    });
   }
 
   public getEmbeddingProvider(): EmbeddingProvider | null {
@@ -55,6 +131,7 @@ export class DocRAGRetriever {
   public async ingestManual(docId: string, title: string, rawContent: string): Promise<number> {
     const rawSections = rawContent.split(/(?=^#{1,3}\s)/gm);
     let chunkCounter = 0;
+    const previous = new Map(this.chunks.filter((c) => c.docId === docId).map((c) => [c.chunkId, c]));
     const added: DocumentChunk[] = [];
 
     for (let i = 0; i < rawSections.length; i++) {
@@ -66,19 +143,26 @@ export class DocRAGRetriever {
       const body = lines.slice(1).join('\n').trim() || secText;
 
       const chunkId = `${docId}-chunk-${++chunkCounter}`;
-      const termVector = this.computeTermVector(`${heading} ${body}`);
-
-      const chunk: DocumentChunk = { chunkId, docId, title, section: heading, text: secText, termVector };
-      this.chunks.push(chunk);
+      const contentHash = chunkContentHash(title, secText);
+      const chunk: DocumentChunk = { chunkId, docId, title, section: heading, text: secText, contentHash, termVector: this.computeTermVector(`${heading} ${body}`) };
+      const old = previous.get(chunkId);
+      if (old && old.contentHash === contentHash && old.embedding) {
+        // Unchanged section: keep its vector, no new embedding call.
+        chunk.embedding = old.embedding;
+        chunk.embeddingModel = old.embeddingModel;
+      }
       added.push(chunk);
     }
 
+    // Re-ingesting a document replaces its earlier version instead of duplicating it.
+    this.chunks = [...this.chunks.filter((c) => c.docId !== docId), ...added];
+    this.store?.pruneDocument(docId, new Set(added.map((c) => c.chunkId)));
+    const changed = added.filter((c) => previous.get(c.chunkId)?.contentHash !== c.contentHash);
+    this.persist(changed);
+
     if (this.embeddings && added.length) {
       try {
-        const vectors = await this.embeddings.embed(added.map((c) => `${c.title}\n${c.text}`));
-        added.forEach((c, i) => {
-          c.embedding = vectors[i];
-        });
+        await this.embedMissing(added);
         this.lastError = null;
       } catch (err: any) {
         this.lastError = err?.message || String(err);
@@ -95,8 +179,10 @@ export class DocRAGRetriever {
     let method: RetrievalMethod = 'lexical';
     let scored: Array<{ chunk: DocumentChunk; score: number }> = [];
 
-    if (this.embeddings && this.chunks.length && this.chunks.every((c) => c.embedding)) {
+    if (this.embeddings && this.chunks.length) {
       try {
+        // Chunks loaded from disk without a vector for this provider (new model, earlier failure) are embedded now.
+        await this.embedMissing(this.chunks);
         const [qv] = await this.embeddings.embed([query]);
         scored = this.chunks.map((chunk) => ({ chunk, score: cosine(qv, chunk.embedding!) }));
         method = 'embedding';
@@ -143,8 +229,10 @@ export class DocRAGRetriever {
     return this.chunks.length;
   }
 
+  /** Empties the index (and the persistent store, when one is used). */
   public clear(): void {
     this.chunks = [];
+    this.store?.clear();
   }
 
   private computeTermVector(text: string): Map<string, number> {

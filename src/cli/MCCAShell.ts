@@ -1,4 +1,5 @@
 import { defaultDocumentPath, mccaPath } from '../config/paths.ts';
+import { DocVectorStore } from '../learning/embeddings/DocVectorStore.ts';
 import { FastPersistentMemoryStore } from '../learning/storage/FastPersistentMemoryStore.ts';
 import * as readline from 'node:readline';
 import type { IOSController } from '../os/IOSController.ts';
@@ -45,7 +46,13 @@ export class MCCAShell {
       : ((optionsOrOs as MCCAShellOptions) || {});
     this.audit = this.options.persistAudit ? AuditLogger.persistent() : new AuditLogger();
     this.vault = new CredentialVault(undefined, this.options.persistAudit ? mccaPath('vault.json') : undefined);
-    this.rag = new DocRAGRetriever({ embeddings: OpenAICompatibleEmbeddings.fromEnv() });
+    let store: DocVectorStore | null = null;
+    try {
+      store = new DocVectorStore();
+    } catch (err) {
+      console.warn(`[MCCA] Document index is NOT persistent: ${(err as Error).message}`);
+    }
+    this.rag = new DocRAGRetriever({ embeddings: OpenAICompatibleEmbeddings.fromEnv(), store });
     this.memoryStore = new FastPersistentMemoryStore();
     this.memoryReady = this.memoryStore.initialize();
     this.memoryReady.catch(() => {}); // reported by the first `memory` command
@@ -185,13 +192,17 @@ export class MCCAShell {
           const content = args.slice(2).join(' ');
           if (!content) return 'Usage: rag ingest <id> <text>';
           const chunks = await this.rag.ingestManual(id, id, content);
-          return `Ingested ${chunks} chunk(s) into RAG index. Total index size: ${this.rag.getIndexedChunkCount()}.`;
+          const err = this.rag.getLastError();
+          const where = this.rag.getStore() ? ` Stored in ${this.rag.getStore()!.dbPath}.` : ' Not persisted.';
+          return `Ingested ${chunks} chunk(s) into RAG index. Total index size: ${this.rag.getIndexedChunkCount()}.${where}${err ? `\nEmbedding failed (${err}); lexical search will be used until it succeeds.` : ''}`;
         } else if (sub === 'query') {
           const query = args.slice(1).join(' ');
           if (!query) return 'Usage: rag query <query text>';
           const res = await this.rag.queryManual(query);
-          if (res.length === 0) return 'No procedural matches found.';
-          return `Match: "${res[0].chunk.section}" (Score: ${res[0].score.toFixed(3)}, ${res[0].method} search)\nSteps: ${res[0].extractedSOPSteps.join('; ')}`;
+          const err = this.rag.getLastError();
+          const note = err ? `\nEmbedding failed (${err}); results are from LEXICAL (TF-IDF) search.` : '';
+          if (res.length === 0) return `No procedural matches found.${note}`;
+          return `Match: "${res[0].chunk.section}" (Score: ${res[0].score.toFixed(3)}, ${res[0].method} search)\nSteps: ${res[0].extractedSOPSteps.join('; ')}${note}`;
         }
         return 'Usage: rag ingest <id> <text> | rag query <query>';
       }

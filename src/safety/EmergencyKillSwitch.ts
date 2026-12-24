@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { mccaHome } from '../config/paths.ts';
+import { GlobalStopHotkey, type GlobalStopHotkeyOptions, type HotkeyStatus } from './GlobalStopHotkey.ts';
 
 export interface KillSwitchOptions {
   /**
@@ -13,6 +14,11 @@ export interface KillSwitchOptions {
   handleSignals?: boolean;
   /** Poll interval for the stop file while armed (ms). Default 250. */
   pollMs?: number;
+  /**
+   * System-wide stop hotkey (default Ctrl+Alt+Escape, configurable with MCCA_STOP_HOTKEY, "off" disables it).
+   * null disables it; an object configures the listener (tests inject a fake process there).
+   */
+  hotkey?: GlobalStopHotkeyOptions | null;
 }
 
 /**
@@ -20,6 +26,7 @@ export interface KillSwitchOptions {
  *  - triggerKill(): programmatic stop (also used by the web console "STOP" button and the MCP server)
  *  - SIGINT / SIGTERM (Ctrl+C in the terminal running MCCA)
  *  - stop file: `touch ~/.mcca/STOP` from any terminal stops the agent before its next action
+ *  - global hotkey (default Ctrl+Alt+Escape) pressed in any window while a task runs
  * Once triggered, every further action is refused until reset() is called.
  */
 export class EmergencyKillSwitch extends EventEmitter {
@@ -30,12 +37,30 @@ export class EmergencyKillSwitch extends EventEmitter {
   private readonly pollMs: number;
   private poller: NodeJS.Timeout | null = null;
   private signalHandler: (() => void) | null = null;
+  private readonly hotkey: GlobalStopHotkey | null;
+  private hotkeyStart: Promise<HotkeyStatus> | null = null;
 
   constructor(options: KillSwitchOptions = {}) {
     super();
     this.stopFile = options.stopFile === undefined ? path.join(mccaHome(), 'STOP') : options.stopFile;
     this.handleSignals = options.handleSignals ?? true;
     this.pollMs = options.pollMs ?? 250;
+    this.hotkey = options.hotkey === null ? null : new GlobalStopHotkey(options.hotkey ?? {});
+    this.hotkey?.on('trigger', ({ combo }) => this.triggerKill(`Emergency stop hotkey ${combo} pressed`));
+  }
+
+  /**
+   * Resolves with the hotkey state once the listener started (or failed to start) after arm().
+   * Never reports "active" unless the native listener is actually running.
+   */
+  public async hotkeyReady(): Promise<HotkeyStatus> {
+    if (!this.hotkey) return { active: false, combo: null, reason: 'disabled' };
+    return this.hotkeyStart ?? this.hotkey.getStatus();
+  }
+
+  /** One line for the operator, e.g. "Emergency stop hotkey: Ctrl+Alt+Escape (active)". */
+  public static describeHotkey(s: HotkeyStatus): string {
+    return s.active ? `Emergency stop hotkey: ${s.combo} (active in every window)` : `Emergency stop hotkey not available${s.combo ? ` (${s.combo})` : ''}: ${s.reason}`;
   }
 
   public getStopFile(): string | null {
@@ -57,6 +82,7 @@ export class EmergencyKillSwitch extends EventEmitter {
       this.poller = setInterval(() => this.checkStopFile(), this.pollMs);
       this.poller.unref();
     }
+    if (this.hotkey && !this.hotkeyStart) this.hotkeyStart = this.hotkey.start();
   }
 
   public disarm(): void {
@@ -68,6 +94,11 @@ export class EmergencyKillSwitch extends EventEmitter {
       process.removeListener('SIGINT', this.signalHandler);
       process.removeListener('SIGTERM', this.signalHandler);
       this.signalHandler = null;
+    }
+    if (this.hotkey && this.hotkeyStart) {
+      // stop() also cancels a listener that is still starting, so no process is left behind.
+      this.hotkeyStart = null;
+      this.hotkey.stop();
     }
   }
 

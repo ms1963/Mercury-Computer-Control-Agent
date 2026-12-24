@@ -19,7 +19,7 @@ export async function runGoal(goal: string, targetPath: string | undefined, maxS
     },
   });
   console.log(`[MCCA] Controlling the REAL ${runtime.os.getPlatform()} desktop with planner: ${runtime.planner?.name ?? 'none'}`);
-  console.log(`[MCCA] Emergency stop: press Ctrl+C or create the file ${runtime.killSwitch.getStopFile() ?? mccaPath('STOP')}`);
+  console.log(`[MCCA] Emergency stop: the global hotkey (status below), Ctrl+C, or create the file ${runtime.killSwitch.getStopFile() ?? mccaPath('STOP')}`);
   runtime.client.onEvent((e) => {
     if (PRINTED_EVENTS.has(e.eventType)) console.log(`  - ${e.description}`);
   });

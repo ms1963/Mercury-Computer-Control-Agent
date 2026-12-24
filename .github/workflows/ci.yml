@@ -73,6 +73,12 @@ jobs:
           grep -q '^# pass 1' e2e.log
           grep -q '^# skipped 0' e2e.log
 
+      - name: Live global stop hotkey test (must run, not skip)
+        run: |
+          node --test --experimental-strip-types --test-name-pattern='LIVE X11' tests/stop_hotkey_and_rag.test.ts 2>&1 | tee hotkey.log
+          grep -q '^# pass 1' hotkey.log
+          grep -q '^# skipped 0' hotkey.log
+
       - name: Full suite with a display
         timeout-minutes: 10
         run: node --test --test-timeout=120000 --experimental-strip-types tests/*.test.ts

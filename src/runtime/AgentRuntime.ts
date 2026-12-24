@@ -51,7 +51,8 @@ export async function createAgentRuntime(opts: AgentRuntimeOptions = {}): Promis
   // Guardrail decisions go into the same signed log as task events.
   const validator = new ActionValidator(new EnterpriseSafetyGuardrailsEngine({ auditLogger: audit }));
   if (opts.approvalHandler) validator.getGuardrailsEngine().setApprovalHandler(opts.approvalHandler);
-  const killSwitch = new EmergencyKillSwitch(opts.killSwitch);
+  // The global stop hotkey watches the real keyboard; a simulated desktop has nothing to protect.
+  const killSwitch = new EmergencyKillSwitch(simulated ? { hotkey: null, ...opts.killSwitch } : opts.killSwitch);
 
   let planner: IActionPlanner | null = null;
   if (opts.planner !== undefined) planner = opts.planner;

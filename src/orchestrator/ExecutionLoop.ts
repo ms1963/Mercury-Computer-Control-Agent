@@ -2,7 +2,7 @@ import type { IOSController } from '../os/IOSController.ts';
 import type { VisualGrounder } from '../perception/VisualGrounder.ts';
 import type { ScreenCapturer } from '../perception/ScreenCapturer.ts';
 import type { ActionValidator } from '../safety/ActionValidator.ts';
-import type { EmergencyKillSwitch } from '../safety/EmergencyKillSwitch.ts';
+import { EmergencyKillSwitch } from '../safety/EmergencyKillSwitch.ts';
 import type { AuditLogger } from '../safety/AuditLogger.ts';
 import { GoalSafetyGate } from '../safety/guardrails/GoalSafetyGate.ts';
 import { ReinforcementLearningEngine } from '../learning/ReinforcementLearningEngine.ts';
@@ -123,6 +123,13 @@ export class ExecutionLoop {
     this.killSwitch.assertAlive();
     emit({ eventType: 'STARTED', description: `Task started: ${context.goal}${simulated ? ' [SIMULATED DESKTOP]' : ''}` });
     this.audit.log('TASK_STARTED', { taskId: context.taskId, goal: context.goal, simulated });
+    if (!simulated) {
+      const hk = await this.killSwitch.hotkeyReady();
+      if (hk.combo) {
+        emit({ eventType: 'MILESTONE', description: EmergencyKillSwitch.describeHotkey(hk) });
+        this.audit.log('STOP_HOTKEY', { taskId: context.taskId, ...hk });
+      }
+    }
 
     // 1. Goal-level safety gate (before anything is planned or executed)
     const gate = this.goalGate.assess(context.goal);

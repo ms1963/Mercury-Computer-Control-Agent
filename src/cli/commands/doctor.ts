@@ -8,6 +8,7 @@ import { decodePng, isPng } from '../../perception/image/PngCodec.ts';
 import { TesseractOCRFallback } from '../../perception/ocr/TesseractOCRFallback.ts';
 import { postJson } from '../../planner/ModelHttp.ts';
 import { AuditLogger } from '../../safety/AuditLogger.ts';
+import { GlobalStopHotkey } from '../../safety/GlobalStopHotkey.ts';
 import { detectRecorder } from '../../voice/MicrophoneRecorder.ts';
 import type { CliArgs } from './CliArgs.ts';
 
@@ -97,6 +98,15 @@ async function checkOptionalTools(): Promise<DoctorCheck[]> {
   return checks;
 }
 
+/** Starts the real global stop-hotkey listener for a moment to prove it works on this desktop. */
+async function checkStopHotkey(): Promise<DoctorCheck> {
+  const hk = new GlobalStopHotkey();
+  const st = await hk.start();
+  hk.stop();
+  if (st.active) return { name: 'Stop hotkey', status: 'ok', detail: `${st.combo} stops a running task from any window` };
+  return { name: 'Stop hotkey', status: 'warn', detail: `not available: ${st.reason}; Ctrl+C and ~/.mcca/STOP still work` };
+}
+
 function checkAudit(): DoctorCheck {
   const file = AuditLogger.defaultLogFile();
   if (!fs.existsSync(file)) return { name: 'Audit log', status: 'ok', detail: 'empty, no task has run yet' };
@@ -119,6 +129,7 @@ export async function runDoctor(online: boolean): Promise<DoctorCheck[]> {
     ...(await checkDesktop()),
     ...(await checkModel(loadConfig(), online)),
     ...(await checkOptionalTools()),
+    await checkStopHotkey(),
     checkAudit(),
   ];
 }

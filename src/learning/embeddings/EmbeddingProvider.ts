@@ -72,11 +72,12 @@ export class OpenAICompatibleEmbeddings implements EmbeddingProvider {
   }
 }
 
-export function cosine(a: number[], b: number[]): number {
+export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let dot = 0;
   let na = 0;
   let nb = 0;
-  const n = Math.min(a.length, b.length);
+  if (a.length !== b.length) return 0; // vectors from different embedding spaces are not comparable
+  const n = a.length;
   for (let i = 0; i < n; i++) {
     dot += a[i] * b[i];
     na += a[i] * a[i];
