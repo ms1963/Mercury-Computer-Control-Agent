@@ -76,9 +76,16 @@ export class FastPersistentMemoryStore {
         `);
         return;
       }
-    } catch {
+      throw new Error('node:sqlite DatabaseSync not available');
+    } catch (e) {
       this.isMemoryFallback = true;
+      console.warn(`[MCCA] FastPersistentMemoryStore: SQLite unavailable (${(e as Error).message}); memories are kept IN MEMORY ONLY and will be lost on exit.`);
     }
+  }
+
+  /** True when entries are written to SQLite on disk; false in the in-memory fallback. */
+  public isPersistent(): boolean {
+    return !!this.db && !this.isMemoryFallback;
   }
 
   /* -------------------------------------------------------------------------- */

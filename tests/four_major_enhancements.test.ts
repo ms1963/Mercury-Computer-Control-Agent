@@ -7,8 +7,7 @@ import {
   LoopbackWhisperBridge,
   MultiSeatDesktopManager,
   MultiSeatWebBridge,
-  JevReflexTriagePipeline,
-  CircomCircuitCompiler
+  JevReflexTriagePipeline
 } from '../src/index.ts';
 
 describe('MCCA Four Major Enhancements Test Suite', () => {
@@ -118,61 +117,6 @@ describe('MCCA Four Major Enhancements Test Suite', () => {
       assert.equal(decision.bypassVlmReasoning, false);
       assert.equal(decision.requiresOperatorConfirmation, true);
       assert.ok(decision.rationale.includes('Dangerous keywords'));
-    });
-  });
-
-  describe('4. Circom zk-SNARK Constraint Systems & Witness Compiler', () => {
-    it('should evaluate valid witness signals, verify coordinate bounds & zero PII constraints, and generate Groth16 proof', () => {
-      const compiler = new CircomCircuitCompiler();
-
-      const result = compiler.evaluateCircuit({
-        expectedPolicyRoot: '0x1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
-        maxDisplayWidth: 1920,
-        maxDisplayHeight: 1080,
-        actionCoordX: 640,
-        actionCoordY: 480,
-        piiDetectedFlag: 0,
-        statementSecret: 'mcca-operator-entropy-seed-77'
-      });
-
-      assert.equal(result.isSatisfied, true);
-      assert.equal(result.publicSignals.isCompliant, 1);
-      assert.ok(result.publicSignals.publicStatementCommitment.length > 0);
-      assert.equal(result.r1csConstraintCount, 42);
-      assert.ok(result.witnessJson.includes('"piiDetectedFlag": "0"'));
-      assert.equal(result.artifact.circuitName, 'MCCAComplianceVerifier');
-      assert.equal(result.artifact.proof.protocol, 'groth16');
-      assert.equal(result.artifact.proof.curve, 'bn128');
-    });
-
-    it('should reject witness inputs violating zero PII constraint or display bounds', () => {
-      const compiler = new CircomCircuitCompiler();
-
-      // PII leak violation
-      assert.throws(() => {
-        compiler.evaluateCircuit({
-          expectedPolicyRoot: '0x1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
-          maxDisplayWidth: 1920,
-          maxDisplayHeight: 1080,
-          actionCoordX: 500,
-          actionCoordY: 500,
-          piiDetectedFlag: 1, // Leak!
-          statementSecret: 'entropy'
-        });
-      }, /Circuit constraint violation: piiDetectedFlag must be 0/);
-
-      // Coordinate bound violation
-      assert.throws(() => {
-        compiler.evaluateCircuit({
-          expectedPolicyRoot: '0x1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
-          maxDisplayWidth: 1920,
-          maxDisplayHeight: 1080,
-          actionCoordX: 2560, // Out of bounds!
-          actionCoordY: 500,
-          piiDetectedFlag: 0,
-          statementSecret: 'entropy'
-        });
-      }, /exceeds bound/);
     });
   });
 

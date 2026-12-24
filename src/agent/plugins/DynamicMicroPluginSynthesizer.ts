@@ -87,11 +87,10 @@ export class DynamicMicroPluginSynthesizer extends EventEmitter {
           executionDurationMs: duration
         };
       } else {
-        // Non-js mock / container runner
-        plugin.runCount++;
+        // Only JavaScript runs (in a node:vm context). TypeScript/shell plugins are not executed.
         return {
-          success: true,
-          output: { executed: true, simulated: true },
+          success: false,
+          error: `Plugin language '${plugin.language}' is not supported for execution (only 'javascript' runs in the vm sandbox)`,
           executionDurationMs: Date.now() - start
         };
       }

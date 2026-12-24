@@ -133,21 +133,19 @@ export * from './perception/accessibility/InProcessAccessibilitySpy.ts';
 export * from './learning/mining/EnterpriseSOPMiner.ts';
 export * from './agent/plugins/DynamicMicroPluginSynthesizer.ts';
 export * from './perception/audio/AcousticPerceptionMonitor.ts';
-export * from './safety/zk/ZkAuditProver.ts';
+export * from './safety/attestation/ComplianceAttestor.ts';
 
 // Advanced Frontiers: Loopback Audio, Privilege Daemon, Remote VDI Interceptor, WebRTC Mesh, Snark Circuit Exporter, Multi-Seat Desktop
 export * from './perception/audio/NativeAudioLoopbackBridge.ts';
 export * from './safety/privilege/PrivilegedSystemDaemon.ts';
 export * from './perception/remote/RemoteStreamInterceptor.ts';
 export * from './agent/swarm/WebRTCSwarmSignaler.ts';
-export * from './safety/zk/SnarkCircuitExporter.ts';
 export * from './os/virtual/MultiSeatDesktopManager.ts';
 
-// Four Major Enhancements: Loopback-Whisper Bridge, MultiSeat Web Bridge, Jev Reflex Triage, Circom zk-SNARK Compiler
+// Four Major Enhancements: Loopback-Whisper Bridge, MultiSeat Web Bridge, Jev Reflex Triage
 export * from './perception/audio/LoopbackWhisperBridge.ts';
 export * from './os/virtual/MultiSeatWebBridge.ts';
 export * from './agent/triage/JevReflexTriagePipeline.ts';
-export * from './safety/zk/CircomCircuitCompiler.ts';
 
 // Internationalization (i18n) Engine & Locales (EN, DE)
 export * from './i18n/I18nEngine.ts';

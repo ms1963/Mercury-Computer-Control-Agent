@@ -5,7 +5,7 @@ import type { UIStateNode } from '../UIStateGraph.ts';
 import type { AppProfile } from '../AppProfiler.ts';
 
 export interface SQLiteStorageConfig {
-  dbPath?: string; // Default: /tmp/mcca_world_model.sqlite or memory
+  dbPath?: string; // Default: ./world_model.sqlite (in-memory fallback with a warning if SQLite is unavailable)
 }
 
 export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
@@ -32,10 +32,16 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
         this.createSchema();
         return;
       }
-    } catch {
-      // If native sqlite fails or is restricted, use persistent memory WAL store
+      throw new Error('node:sqlite DatabaseSync not available');
+    } catch (e) {
       this.isMemoryFallback = true;
+      console.warn(`[MCCA] SQLiteWorldModelStorage: SQLite unavailable (${(e as Error).message}); the world model is kept IN MEMORY ONLY and will be lost on exit.`);
     }
+  }
+
+  /** True when the world model is written to SQLite on disk; false in the in-memory fallback. */
+  public isPersistent(): boolean {
+    return !!this.db && !this.isMemoryFallback;
   }
 
   private createSchema(): void {

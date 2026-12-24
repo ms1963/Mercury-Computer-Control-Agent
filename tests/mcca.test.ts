@@ -14,6 +14,7 @@ import { ActionValidator } from '../src/safety/ActionValidator.ts';
 import { EmergencyKillSwitch } from '../src/safety/EmergencyKillSwitch.ts';
 import { AuditLogger } from '../src/safety/AuditLogger.ts';
 import { SOPSynthesizer } from '../src/learning/SOPSynthesizer.ts';
+import { StaticSearchProvider, DuckDuckGoSearchProvider } from '../src/learning/WebSearchRetriever.ts';
 import { TerminalController } from '../src/cli/TerminalController.ts';
 import { TaskPlanner } from '../src/orchestrator/TaskPlanner.ts';
 import { ExecutionLoop } from '../src/orchestrator/ExecutionLoop.ts';
@@ -170,9 +171,10 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
   });
 
   test('Learning & CLI Engines & TaskPlanner', async () => {
-    const synthesizer = new SOPSynthesizer();
+    const synthesizer = new SOPSynthesizer(new StaticSearchProvider([{ title: 'Guide', snippet: 'Use templates', url: 'https://example.com' }]));
     const sop = await synthesizer.learnAndSynthesize('Word', 'create business letter');
     assert.strictEqual(sop.length, 4);
+    assert.strictEqual(synthesizer.lastReferences.length, 1);
 
     const planner = new TaskPlanner(synthesizer);
     const plan = await planner.plan({

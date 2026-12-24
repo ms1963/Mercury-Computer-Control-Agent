@@ -61,7 +61,11 @@ export class ConversationalVoiceBridge {
             await this.say(response);
           }
         } catch (err: any) {
-          await this.say(`Sorry, I encountered an error: ${err.message || 'unknown error'}`);
+          try {
+            await this.say(`Sorry, I encountered an error: ${err.message || 'unknown error'}`);
+          } catch (ttsErr: any) {
+            console.error(`[MCCA Voice] ${err.message || err}; speech output also failed: ${ttsErr.message}`);
+          }
         }
       }
     });

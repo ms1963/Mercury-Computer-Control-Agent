@@ -13,7 +13,7 @@ export interface VaultSecretEntry {
 
 /**
  * CredentialVault handles encrypted storage of corporate secrets (API keys, SSO passwords)
- * and zero-knowledge keystroke injection into native windows without echoing secrets to logs.
+ * and keystroke injection of secrets into native windows without echoing them to logs or the audit trail.
  */
 export class CredentialVault {
   private masterKey: Buffer;

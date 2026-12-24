@@ -7,7 +7,6 @@ import {
   PrivilegedSystemDaemon,
   RemoteStreamInterceptor,
   WebRTCSwarmSignaler,
-  SnarkCircuitExporter,
   MultiSeatDesktopManager
 } from '../src/index.ts';
 
@@ -128,48 +127,33 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
   });
 
   describe('Frontier 4: WebRTCSwarmSignaler', () => {
-    it('should negotiate SDP offers, answers, and route P2P data channels', () => {
-      const nodeA = new WebRTCSwarmSignaler('node-münchen-hq');
-      const nodeB = new WebRTCSwarmSignaler('node-erlangen-cad');
+    it('should exchange offers/answers and deliver data over real HTTP between two nodes', async () => {
+      const nodeA = new WebRTCSwarmSignaler('node-münchen-hq', { token: 't0k' });
+      const nodeB = new WebRTCSwarmSignaler('node-erlangen-cad', { token: 't0k' });
+      await nodeA.listen();
+      await nodeB.listen();
+      try {
+        const offer = nodeA.createOffer('node-erlangen-cad');
+        assert.equal(offer.type, 'offer');
+        assert.equal(offer.fromNodeId, 'node-münchen-hq');
+        assert.ok(offer.endpoint.startsWith('http://127.0.0.1:'));
 
-      const offer = nodeA.createOffer('node-erlangen-cad');
-      assert.equal(offer.type, 'offer');
-      assert.equal(offer.fromNodeId, 'node-münchen-hq');
-      assert.ok(offer.iceCandidates.length > 0);
+        const answer = await nodeB.acceptOffer(offer);
+        assert.equal(answer.type, 'answer');
+        await nodeA.handleAnswer(answer);
+        assert.equal(nodeA.getPeerLink('node-erlangen-cad')?.channelOpen, true);
+        assert.equal(nodeB.getPeerLink('node-münchen-hq')?.channelOpen, true);
 
-      const answer = nodeB.acceptOffer(offer);
-      assert.equal(answer.type, 'answer');
-      assert.equal(answer.fromNodeId, 'node-erlangen-cad');
-
-      nodeA.handleAnswer(answer);
-      assert.equal(nodeA.getPeerLink('node-erlangen-cad')?.channelOpen, true);
-      assert.equal(nodeB.getPeerLink('node-münchen-hq')?.channelOpen, true);
-
-      const sent = nodeA.sendData('node-erlangen-cad', 'SCREEN_DELTA_FRAME_PAYLOAD_CHUNK');
-      assert.equal(sent, true);
-      assert.equal(nodeA.getPeerLink('node-erlangen-cad')?.bytesSent! > 0, true);
-    });
-  });
-
-  describe('Frontier 5: SnarkCircuitExporter', () => {
-    it('should generate Groth16 BN128 proofs and export Solidity verification contract', () => {
-      const exporter = new SnarkCircuitExporter();
-      const artifact = exporter.generateGroth16Proof(
-        'statement-hash-compliance-action-01',
-        'policy-merkle-root-v1',
-        true,
-        true
-      );
-
-      assert.equal(artifact.circuitName, 'MCCAComplianceVerifier');
-      assert.equal(artifact.proof.protocol, 'groth16');
-      assert.equal(artifact.proof.curve, 'bn128');
-      assert.equal(artifact.publicSignals.length, 4);
-      assert.ok(artifact.solidityCalldata.includes('0x'));
-
-      const solidityCode = exporter.exportSolidityVerifierContract();
-      assert.ok(solidityCode.includes('contract MCCAComplianceVerifier'));
-      assert.ok(solidityCode.includes('ComplianceProofVerified'));
+        const received = new Promise<Buffer>(r => nodeB.once('data', (e: any) => r(e.data)));
+        const sent = await nodeA.sendData('node-erlangen-cad', 'SCREEN_DELTA_FRAME_PAYLOAD_CHUNK');
+        assert.equal(sent, true);
+        assert.equal((await received).toString(), 'SCREEN_DELTA_FRAME_PAYLOAD_CHUNK');
+        assert.equal(nodeA.getPeerLink('node-erlangen-cad')?.bytesSent, 32);
+        assert.equal(nodeB.getPeerLink('node-münchen-hq')?.bytesReceived, 32);
+      } finally {
+        await nodeA.close();
+        await nodeB.close();
+      }
     });
   });
 
