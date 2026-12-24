@@ -3,38 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#070d1f">
 <title>MCCA Console</title>
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <style>
   :root {
-    --bg: #0b1020; --bg2: #0f1629; --panel: #131b31; --panel2: #18223d; --line: #24304f;
-    --text: #e6ebf5; --muted: #93a0bd; --faint: #61708f;
-    --accent: #5b8cff; --accent2: #7c5cff; --ok: #2fc58b; --warn: #f5b84b; --bad: #ff5d6c; --info: #46c2ff;
+    /* Logo palette: deep navy ground, chrome silver, gold orbit. */
+    --bg: #060b1a; --bg2: #0a1226; --panel: #0e1730; --panel2: #142041; --line: #26355a;
+    --text: #edf0f6; --muted: #b3bccd; --faint: #8b96ad;
+    --silver: #c9d0dc; --gold: #e2b94f; --gold2: #b8892a; --on-gold: #0a1020;
+    --accent: var(--gold); --accent2: var(--silver); --ok: #3fd39a; --warn: #f2c15a; --bad: #ff6b78; --info: #7cc8ff;
     --radius: 14px; --shadow: 0 10px 30px rgba(0,0,0,.35);
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
   }
-  @media (prefers-color-scheme: light) {
-    :root { --bg:#f4f6fb; --bg2:#eef1f8; --panel:#ffffff; --panel2:#f6f8fd; --line:#dde3ef; --text:#141b2d; --muted:#56627d; --faint:#8592ad; --shadow:0 8px 24px rgba(20,30,60,.08); }
-  }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; }
   html { background: var(--bg); }
-  body { background: radial-gradient(1200px 600px at 10% -10%, rgba(91,140,255,.18), transparent 60%), radial-gradient(900px 500px at 110% 0%, rgba(124,92,255,.14), transparent 60%), var(--bg); background-attachment: fixed; min-height: 100vh; color: var(--text); font-size: 14px; line-height: 1.45; }
+  body { background: radial-gradient(1200px 600px at 10% -10%, rgba(226,185,79,.10), transparent 60%), radial-gradient(900px 500px at 110% 0%, rgba(201,208,220,.08), transparent 60%), var(--bg); background-attachment: fixed; min-height: 100vh; color: var(--text); font-size: 14px; line-height: 1.45; }
   a { color: var(--accent); }
   button, input, textarea, select { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
   .show-sm { display: none; }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
-  .skip { position:absolute; left:-999px; top:8px; background:var(--accent); color:#fff; padding:8px 12px; border-radius:8px; z-index:100; }
+  .skip { position:absolute; left:-999px; top:8px; background:var(--accent); color:var(--on-gold); padding:8px 12px; border-radius:8px; z-index:100; }
   .skip:focus { left: 8px; }
 
   /* Header */
   header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; padding: 12px 22px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
   .brand { display:flex; align-items:center; gap:12px; min-width:0; }
-  .brand img { width: 38px; height: 38px; border-radius: 10px; box-shadow: 0 4px 14px rgba(91,140,255,.35); }
-  .brand h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand img { width: 38px; height: 38px; border-radius: 10px; box-shadow: 0 0 0 1px rgba(226,185,79,.45), 0 4px 14px rgba(226,185,79,.25); }
+  .brand h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; color: var(--silver); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .brand small { display:block; color: var(--muted); font-size: 12px; font-weight: 500; }
   .spacer { flex: 1; }
   .pill { display:inline-flex; align-items:center; gap:8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: 13px; white-space: nowrap; }
@@ -50,8 +50,8 @@
   .btn:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
   .btn:active { transform: translateY(1px); }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
-  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; }
-  .btn.danger { background: var(--bad); border-color: transparent; color: #fff; }
+  .btn.primary { background: linear-gradient(135deg, #f0cf72, var(--gold) 45%, var(--gold2)); border-color: transparent; color: var(--on-gold); }
+  .btn.danger { background: #d93a4a; border-color: transparent; color: #fff; }
   .btn.ok { background: var(--ok); border-color: transparent; color: #04140d; }
   .btn.ghost { background: transparent; }
   .btn.sm { padding: 6px 10px; font-size: 12.5px; border-radius: 8px; }
@@ -63,7 +63,7 @@
   .col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
   .card > .hd { display:flex; align-items:center; gap:10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-  .card > .hd h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; font-weight: 700; }
+  .card > .hd h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--gold); margin: 0; font-weight: 700; }
   .card > .bd { padding: 16px; }
   .muted { color: var(--muted); }
   .mono { font-family: var(--mono); font-size: 12.5px; }
@@ -87,7 +87,7 @@
   .switch { display:inline-flex; align-items:center; gap:8px; cursor:pointer; color: var(--muted); user-select:none; }
   .switch input { appearance:none; width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; margin:0; }
   .switch input::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#fff; transition: left .15s; }
-  .switch input:checked { background: var(--accent); }
+  .switch input:checked { background: var(--gold2); }
   .switch input:checked::after { left: 17px; }
 
   /* Task + timeline */
@@ -111,6 +111,22 @@
   ol.timeline .t { color: var(--faint); font-family: var(--mono); font-size: 11.5px; margin-right: 8px; }
   ol.timeline .k { font-size: 11px; font-weight: 700; letter-spacing: .05em; color: var(--muted); margin-right: 6px; }
   ol.timeline .d { word-break: break-word; }
+
+  ol.timeline li[data-type="USAGE"]::before { background: var(--silver); }
+  .usage { display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .usage div { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+  .usage dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .usage dd { margin: 2px 0 0; font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+  .usage dd.cost { color: var(--gold); }
+  .usage dd.unknown { color: var(--muted); font-family: inherit; font-weight: 500; font-size: 13px; }
+  .film { display:flex; gap: 10px; overflow-x: auto; padding: 12px 16px; border-bottom: 1px solid var(--line); scroll-snap-type: x proximity; scroll-padding-inline: 16px; }
+  .film figure { margin: 0; flex: none; width: 132px; scroll-snap-align: start; }
+  .film button { display:block; width: 132px; aspect-ratio: 16 / 10; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #03060f; cursor: zoom-in; }
+  .film button:hover { border-color: var(--gold2); }
+  .film img { width: 100%; height: 100%; object-fit: contain; display:block; }
+  .film figcaption { display:flex; gap: 6px; align-items:center; margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .film .red { font-size: 10.5px; font-weight: 700; color: var(--on-gold); background: var(--gold); border-radius: 4px; padding: 0 5px; }
+  .film-note { padding: 8px 16px 0; font-size: 12px; color: var(--muted); margin: 0; }
 
   /* Tabs */
   .tabs { display:flex; gap: 4px; padding: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; }
@@ -151,7 +167,7 @@
   dialog.lightbox::backdrop { background: rgba(3,6,14,.85); }
   dialog.lightbox img { max-width: 96vw; max-height: 94vh; display:block; border-radius: 10px; }
   .toasts { position: fixed; right: 18px; bottom: 18px; display:flex; flex-direction: column; gap: 8px; z-index: 50; max-width: min(420px, calc(100vw - 36px)); }
-  .toast { background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow); animation: rise .2s ease-out; }
+  .toast { color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow); animation: rise .2s ease-out; }
   .toast.bad { border-left-color: var(--bad); } .toast.ok { border-left-color: var(--ok); } .toast.warn { border-left-color: var(--warn); }
   footer { color: var(--faint); text-align: center; padding: 0 16px 24px; font-size: 12px; }
   .shortcuts { display:flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
@@ -168,6 +184,8 @@
     .pill { padding: 5px 9px; }
     .card > .bd { padding: 12px; }
     th:nth-child(3), td:nth-child(3) { display: none; }
+    .usage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .film figure, .film button { width: 112px; }
   }
 </style>
 </head>
@@ -251,10 +269,18 @@
         <div id="taskBox" hidden>
           <p class="task-goal" id="taskGoal"></p>
           <div class="meta"><span id="taskId" class="mono"></span><span id="taskSteps"></span></div>
+          <dl class="usage" id="taskUsage" aria-label="Model usage of this task">
+            <div><dt>Model calls</dt><dd id="uCalls">0</dd></div>
+            <div><dt>Input tokens</dt><dd id="uIn">0</dd></div>
+            <div><dt>Output tokens</dt><dd id="uOut">0</dd></div>
+            <div><dt>Cost</dt><dd id="uCost" class="unknown">—</dd></div>
+          </dl>
           <div id="taskResult" class="result" hidden role="status"></div>
         </div>
       </div>
       <div class="hd" style="border-top:1px solid var(--line)"><h2>Step timeline</h2><div class="spacer"></div><span class="muted" id="evCount"></span></div>
+      <p class="film-note" id="filmNote" hidden></p>
+      <div class="film" id="film" aria-label="What the model saw at each step" hidden></div>
       <div class="bd" style="padding-top:8px">
         <ol class="timeline" id="timeline" aria-live="polite" aria-relevant="additions"></ol>
       </div>
@@ -291,6 +317,10 @@
   const fmtTime = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
   const fmtDate = (ms) => ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const fmtDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; };
+
+  const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
+  const fmtUsd = (v) => `$${v > 0 && v < 0.01 ? v.toFixed(6) : v.toFixed(4)}`;
+  const usageText = (u) => !u || !u.calls ? '' : `${fmtNum(u.calls)} model call${u.calls === 1 ? '' : 's'} · ${fmtNum(u.inputTokens)} in / ${fmtNum(u.outputTokens)} out tokens · ${u.costKnown && u.costUsd != null ? fmtUsd(u.costUsd) : 'cost unknown'}`;
 
   // ---- token ----
   const fromHash = new URLSearchParams(location.hash.slice(1)).get('token');
@@ -365,12 +395,13 @@
       if (!t.taskId) { task = null; renderTask(); return; }
       if (!task || task.taskId !== t.taskId) {
         // A different task than the one on screen: restart the timeline from its first event.
-        events = []; $('timeline').replaceChildren();
+        events = []; $('timeline').replaceChildren(); resetFilm();
         if (since > 0) t = await getJson('/api/task?since=0');
       }
       const wasRunning = task?.running;
       task = t;
       appendEvents(t.events);
+      syncFilm(t.taskId, t.previews || []);
       renderTask();
       if (wasRunning && !t.running) { finished(t); }
     } catch {}
@@ -382,7 +413,7 @@
     const atBottom = ol.scrollTop + ol.clientHeight >= ol.scrollHeight - 30;
     for (const e of list) {
       events.push(e);
-      const label = { ACTION_EXECUTED: 'ACTION', SCREEN_CAPTURED: 'SCREEN', HUMAN_APPROVAL_REQUIRED: 'APPROVAL', MILESTONE: 'STEP', STARTED: 'START', COMPLETED: 'DONE', FAILED: 'FAILED' }[e.eventType] || e.eventType;
+      const label = { ACTION_EXECUTED: 'ACTION', SCREEN_CAPTURED: 'SCREEN', HUMAN_APPROVAL_REQUIRED: 'APPROVAL', MILESTONE: 'STEP', USAGE: 'TOKENS', STARTED: 'START', COMPLETED: 'DONE', FAILED: 'FAILED' }[e.eventType] || e.eventType;
       ol.append(el('li', { 'data-type': e.eventType }, el('span', { class: 't', text: fmtTime(e.timestamp) }), el('span', { class: 'k', text: label }), el('span', { class: 'd', text: e.description || '' })));
     }
     if (list.length && atBottom) ol.scrollTop = ol.scrollHeight;
@@ -398,6 +429,7 @@
     const actions = events.filter((e) => e.eventType === 'ACTION_EXECUTED').length;
     $('taskSteps').textContent = `${actions} action${actions === 1 ? '' : 's'}${task.result ? ` · ${task.result.iterations} iterations` : ''}`;
     $('elapsed').textContent = fmtDur((task.finishedAt || Date.now()) - task.startedAt);
+    renderUsage(task.usage);
     const box = $('taskResult');
     if (task.running) { box.hidden = true; return; }
     box.hidden = false;
@@ -407,6 +439,46 @@
     else if (r?.aborted) { box.className = 'result warn'; box.textContent = `■ Stopped — ${r.message}`; }
     else if (r?.blocked) { box.className = 'result warn'; box.textContent = `⛔ Blocked — ${r.message}`; }
     else if (r) { box.className = 'result bad'; box.textContent = `✕ Not completed — ${r.message}`; }
+  }
+
+  function renderUsage(u) {
+    $('uCalls').textContent = fmtNum(u?.calls);
+    const noTokens = !!u && u.calls > 0 && u.callsWithoutUsage === u.calls;
+    $('uIn').textContent = noTokens ? 'not reported' : fmtNum(u?.inputTokens);
+    $('uOut').textContent = noTokens ? 'not reported' : fmtNum(u?.outputTokens);
+    const known = !!u && u.calls > 0 && u.costKnown && u.costUsd != null;
+    $('uCost').className = known ? 'cost' : 'unknown';
+    $('uCost').textContent = known ? fmtUsd(u.costUsd) : u?.calls ? 'unknown' : '—';
+    $('uCost').title = known ? 'Reported by the provider or computed from your MCCA_PRICE_* settings' : u?.calls ? 'The provider reports no cost and MCCA_PRICE_INPUT_PER_MTOK / MCCA_PRICE_OUTPUT_PER_MTOK are not set' : '';
+  }
+
+  // ---- step previews: the image the model received, fetched with the token header (never a plain URL) ----
+  let filmTask = null; const filmUrls = new Map();
+  function resetFilm() {
+    for (const u of filmUrls.values()) if (u) URL.revokeObjectURL(u);
+    filmUrls.clear(); filmTask = null;
+    $('film').replaceChildren(); $('film').hidden = true; $('filmNote').hidden = true;
+  }
+  function syncFilm(taskId, list) {
+    if (filmTask !== taskId) { resetFilm(); filmTask = taskId; }
+    for (const p of list) {
+      if (filmUrls.has(p.step)) continue;
+      filmUrls.set(p.step, null);
+      const img = el('img', { alt: `Screen at step ${p.step}${p.redacted ? ' (redacted)' : ''}`, loading: 'lazy' });
+      const btn = el('button', { type: 'button', title: `Step ${p.step}: open full size` }, img);
+      const cap = el('figcaption', {}, el('span', { text: `Step ${p.step}` }));
+      if (p.redacted) cap.append(el('span', { class: 'red', text: 'REDACTED', title: 'Sensitive text was masked before the model saw this screen' }));
+      $('film').append(el('figure', {}, btn, cap));
+      btn.addEventListener('click', () => { const u = filmUrls.get(p.step); if (u) { $('lightboxImg').src = u; $('lightbox').showModal(); } });
+      api(`/api/preview?step=${p.step}`).then((r) => (r.ok ? r.blob() : null)).then((b) => {
+        if (!b || filmTask !== taskId) return;
+        const u = URL.createObjectURL(b); filmUrls.set(p.step, u); img.src = u;
+      }).catch(() => {});
+    }
+    if (list.length) {
+      $('film').hidden = false; $('filmNote').hidden = false;
+      $('filmNote').textContent = `What the model saw, per step (${list.length}). Same image as sent to the model, redacted where marked; kept in this console's memory only.`;
+    }
   }
 
   function finished(t) {
@@ -467,7 +539,7 @@
     $('runBtn').disabled = true;
     try {
       const t = await postJson('/api/task', { goal, steps: Number($('steps').value) || 25 });
-      task = { ...t, running: true }; events = []; $('timeline').replaceChildren(); renderTask(); renderState();
+      task = { ...t, running: true }; events = []; $('timeline').replaceChildren(); resetFilm(); renderTask(); renderState();
       toast('Task started.');
       try { if (Notification?.permission === 'default') Notification.requestPermission(); } catch {}
     } catch (err) { toast(err.message, 'bad'); $('runBtn').disabled = false; }
@@ -522,7 +594,7 @@
         const reuse = el('button', { class: 'btn sm ghost', type: 'button', title: 'Use this goal again', text: '↺' });
         reuse.setAttribute('aria-label', `Use goal again: ${h.goal}`);
         reuse.addEventListener('click', () => { $('goal').value = h.goal; $('goal').focus(); });
-        tb.append(el('tr', {}, el('td', {}, el('span', { class: `tag ${cls}`, text: h.outcome })), el('td', { class: 'wrap' }, el('div', { text: h.goal }), el('div', { class: 'muted clamp', text: h.message, title: h.message })), el('td', { class: 'muted nowrap' }, el('div', { text: fmtDate(h.startedAt) }), el('div', { text: fmtDur(h.finishedAt - h.startedAt) })), el('td', {}, reuse)));
+        tb.append(el('tr', {}, el('td', {}, el('span', { class: `tag ${cls}`, text: h.outcome })), el('td', { class: 'wrap' }, el('div', { text: h.goal }), el('div', { class: 'muted clamp', text: h.message, title: h.message }), ...(h.usage?.calls ? [el('div', { class: 'muted mono', text: usageText(h.usage) })] : [])), el('td', { class: 'muted nowrap' }, el('div', { text: fmtDate(h.startedAt) }), el('div', { text: fmtDur(h.finishedAt - h.startedAt) })), el('td', {}, reuse)));
       }
       $('p-history').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'Result' }), el('th', { text: 'Goal' }), el('th', { text: 'When' }), el('th', {}, el('span', { class: 'sr-only', text: 'Actions' })))), tb));
     } catch {}

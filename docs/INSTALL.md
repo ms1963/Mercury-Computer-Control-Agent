@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" alt="MCCA logo" width="220">
+  <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA Installation Guide (v0.6.0)
+# MCCA Installation Guide (v0.7.0)
 
 ## 1. Requirements
 
@@ -44,7 +44,7 @@ The installer checks Node.js, clones (or updates) the repository in `~/.mcca/rep
 ### Option B: clone a release
 
 ```bash
-git clone --branch v0.6.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.7.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install
 alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
@@ -52,7 +52,7 @@ alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
 
 ### Option C: release archive
 
-Download `mcca-v0.6.0-unix.tar.gz` (Linux/macOS) or `mcca-v0.6.0-windows.zip` (Windows) from the [v0.6.0 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.6.0) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.6.0.zip` contains the full repository including tests.
+Download `mcca-v0.7.0-unix.tar.gz` (Linux/macOS) or `mcca-v0.7.0-windows.zip` (Windows) from the [v0.7.0 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.7.0) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.7.0.zip` contains the full repository including tests.
 
 ## 3. Configure a model
 
@@ -67,7 +67,7 @@ This writes `~/.mcca/config.json` and `~/.mcca/.env` (both 0600). Local servers 
 ## 4. Check the installation
 
 ```bash
-mcca doctor            # desktop, real screenshot, tools, configuration, launch list, redaction, audit log
+mcca doctor            # desktop, real screenshot, tools, configuration, launch list, redaction, cost settings, audit log
 mcca doctor --online   # additionally sends one short request to the model
 mcca demo              # the model opens a calculator and computes 6*7 on your desktop
 ```
@@ -85,8 +85,6 @@ DISPLAY=:99 npm test     # runs them against real xdotool/xcalc/Tesseract
 
 The live Wayland test runs when `sway`, `grim`, `wtype` and `foot` are installed (it starts its own headless sway). `MCCA_LIVE_DESKTOP=1` enables the Windows/macOS smoke test, which takes over keyboard and clipboard.
 
-```bash
-```
 
 ## 6. Update and uninstall
 
@@ -96,4 +94,4 @@ The live Wayland test runs when `sway`, `grim`, `wtype` and `foot` are installed
 
 ## 7. Docker (not verified live)
 
-See [README → Docker sandbox](README.md#docker-sandbox).
+See [README → Docker sandbox](../README.md#docker-sandbox).

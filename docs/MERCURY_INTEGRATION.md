@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" alt="MCCA logo" width="220">
+  <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# Integrating MCCA with Mercury Agent (v0.6.0)
+# Integrating MCCA with Mercury Agent (v0.7.0)
 
 MCCA works standalone or as the desktop computer-use tool of [Mercury-Agent-featuring-Jev](https://github.com/ms1963/Mercury-Agent-featuring-Jev) and any other MCP client (for example Claude Desktop).
 
@@ -51,4 +51,4 @@ An MCP server has no interactive terminal. Actions that need approval are theref
 
 ## What Mercury Agent receives
 
-`mcca_execute_goal` returns `success`, `taskId`, `message`, `iterations`, `simulated`, `blocked` (true when the goal gate refused the goal) and `auditSignature` (the Ed25519 signature of the last audit entry of the task). Every step is also in `~/.mcca/audit/audit.jsonl` and can be verified with `mcca audit`.
+`mcca_execute_goal` returns `success`, `taskId`, `message`, `iterations`, `simulated`, `blocked` (true when the goal gate refused the goal) `auditSignature` (the Ed25519 signature of the last audit entry of the task) and, when the model was called, `usage` (model calls, input and output tokens from the provider's usage fields, and `costUsd` with `costKnown`; cost is unknown unless the provider reports it or `MCCA_PRICE_INPUT_PER_MTOK` / `MCCA_PRICE_OUTPUT_PER_MTOK` are set). `MCCA_MAX_COST_USD` limits the cost per task here too. Every step is also in `~/.mcca/audit/audit.jsonl` and can be verified with `mcca audit`.

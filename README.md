@@ -2,6 +2,12 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
+<p align="center">
+  <img src="assets/screenshots/web-console.png" alt="MCCA web console after a task: step timeline with screenshot previews, token and cost totals" width="600">
+  <img src="assets/screenshots/xcalc-run.gif" alt="MCCA operating a real xcalc on Xvfb: 9*8 = 72" width="190">
+</p>
+<p align="center"><sub>Real captures of MCCA v0.7.0 on an Xvfb X server: the web console after a task, and MCCA operating xcalc (9*8 = 72, read back from the application). No model API key was available, so a <b>scripted local OpenAI-compatible endpoint</b> stood in for the model: it returned a fixed action list and fixed token counts (prices set to 0). Program launch, mouse and keyboard input, screenshots, guardrails, the audit log and the console ran for real.</sub></p>
+
 # Mercury Computer Control Agent (MCCA)
 
 > A local computer-use agent: a vision-language model looks at your real screen and MCCA moves the mouse and types on your behalf, behind safety guardrails, an approval step for risky actions, an emergency stop and a signed audit log.
@@ -11,10 +17,10 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.6.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current release: **v0.7.0** (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
 
 ```bash
-git clone --branch v0.6.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.7.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
@@ -40,41 +46,56 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 4. [Model providers](#model-providers)
 5. [Commands](#commands)
 6. [Web console](#web-console)
-7. [Safety: guardrails, approvals, emergency stop, audit log](#safety-guardrails-approvals-emergency-stop-audit-log)
-8. [Learning from demonstrations (`mcca observe`)](#learning-from-demonstrations-mcca-observe)
-9. [MCP server](#mcp-server)
-10. [Data and configuration](#data-and-configuration)
-11. [Docker sandbox](#docker-sandbox)
-12. [Development and tests](#development-and-tests)
-13. [Experimental modules](#experimental-modules)
-14. [Known limitations](#known-limitations)
-15. [License](#license)
+7. [Token and cost tracking](#token-and-cost-tracking)
+8. [Safety: guardrails, approvals, emergency stop, audit log](#safety-guardrails-approvals-emergency-stop-audit-log)
+9. [Learning from demonstrations (`mcca observe`)](#learning-from-demonstrations-mcca-observe)
+10. [MCP server](#mcp-server)
+11. [Data and configuration](#data-and-configuration)
+12. [Docker sandbox](#docker-sandbox)
+13. [Development and tests](#development-and-tests)
+14. [Experimental modules](#experimental-modules)
+15. [Known limitations](#known-limitations)
+16. [Contributing and security](#contributing-and-security)
+17. [License](#license)
 
 ---
 
 ## Project status
 
-**Working (covered by tests and checked on a real Linux X11 desktop):**
-- Linux X11 controller (xdotool + ImageMagick): screenshots, mouse, keyboard, window list and focus. A live end-to-end test drives a real `xcalc` to compute 9*8 = 72 and reads the result back from the application (`tests/live_x11_e2e.test.ts`, CI job `linux-e2e`).
-- Model-driven task loop through any OpenAI-compatible chat endpoint. Checked live through OpenRouter, including a task started from the web console: xcalc, 9*8, result 72.
-- Goal safety gate, action guardrails with operator approval (terminal or browser, timeout = deny), emergency stop (global hotkey Ctrl+Alt+Escape in every window, Ctrl+C / SIGINT / SIGTERM, `~/.mcca/STOP` file, web and MCP stop). The hotkey is checked live on X11: a test presses Ctrl+Alt+Escape with xdotool and the real kill switch trips (`tests/stop_hotkey_and_rag.test.ts`, CI job `linux-e2e`); a real model-driven run on xcalc was aborted the same way.
+**Limitations at a glance:** Linux X11 and sway (Wayland) are tested live. Windows and macOS pass a smoke test on GitHub-hosted CI runners only, not on a personal desktop. No model run with a real API key was possible for v0.7.0 (earlier releases were checked live through OpenRouter), so token/cost tracking is tested against recorded provider replies and a scripted local endpoint only. Not verified live: the direct Anthropic/OpenAI computer-use APIs, the Wayland `ydotool` backend, real audio devices, the Docker image and DuckDuckGo search. Details below and in [Known limitations](#known-limitations).
+
+<details>
+<summary><b>Working</b> (covered by tests and checked on a real Linux X11 desktop)</summary>
+
+- Linux X11 controller (xdotool + ImageMagick): screenshots, mouse, keyboard, window list and focus. A live end-to-end test drives a real `xcalc` to compute 9*8 = 72 and reads the result back from the application (`tests/live/x11_xcalc_e2e.test.ts`, CI job `linux-e2e`).
+- Model-driven task loop through any OpenAI-compatible chat endpoint. Checked live through OpenRouter in v0.5/v0.6, including a task started from the web console: xcalc, 9*8, result 72.
+- Goal safety gate, action guardrails with operator approval (terminal or browser, timeout = deny), emergency stop (global hotkey Ctrl+Alt+Escape in every window, Ctrl+C / SIGINT / SIGTERM, `~/.mcca/STOP` file, web and MCP stop). The hotkey is checked live on X11: a test presses Ctrl+Alt+Escape with xdotool and the real kill switch trips (`tests/safety/stop_hotkey_and_doc_search.test.ts`, CI job `linux-e2e`); a real model-driven run on xcalc was aborted the same way.
 - Persistent, hash-chained, Ed25519-signed audit log and `mcca audit` verification.
-- Web console on 127.0.0.1 with a per-start token, Host check and CSP.
+- Web console on 127.0.0.1 with a per-start token, Host check and CSP; step timeline with screenshot previews and token/cost totals.
+- Per-task token and cost tracking from the provider's usage fields, with an optional cost limit (`MCCA_MAX_COST_USD`); see [Token and cost tracking](#token-and-cost-tracking).
 - Encrypted credential vault (AES-256-GCM), persistent SQLite memory, `mcca doctor`, `mcca setup`, MCP server over stdio.
 - Observation recording and replay on Linux X11 (`xinput`, `xmodmap`); replays go through the guardrails.
 - Tesseract OCR, system clipboard (xclip/xsel, wl-copy, pbcopy, PowerShell).
 - Linux Wayland controller on wlroots compositors: sway IPC for the pointer and windows, `wtype` for the keyboard, `grim` for screenshots. A live test starts a headless sway, types into two `foot` terminals (including umlauts), focuses a window by id and reads the typed text back (CI job `linux-e2e`).
 - Optional screenshot redaction (`MCCA_REDACT_SCREENSHOTS=1`): Tesseract reads the screenshot and card numbers, IBANs, API keys, tokens, passwords, private keys and SSNs are blacked out before the image goes to the model. Live-tested with real Tesseract on a fixture image (CI job `linux-e2e`).
 
-**Experimental (implemented, limited testing):**
+</details>
+
+<details>
+<summary><b>Experimental</b> (implemented, limited testing)</summary>
+
 - Voice commands (`mcca listen`): microphone capture, voice-activity detection and Whisper-compatible transcription.
-- Text-to-speech (native or OpenAI-compatible), system-audio loopback capture.
-- Chrome DevTools Protocol bridge and accessibility spy, template matching, semantic document search (embeddings stored in SQLite at `~/.mcca/memory/rag.sqlite` and reused while the text and model are unchanged; checked live with OpenRouter `openai/text-embedding-3-small`; the TF-IDF fallback is labelled as such), web search through SearXNG (`MCCA_SEARXNG_URL`), Brave Search (`BRAVE_API_KEY`) or, without either, DuckDuckGo's HTML page.
-- Extra virtual seats with Xvfb (`MultiSeatDesktopManager`), HTTP swarm links between MCCA instances, Ed25519 compliance attestations.
-- Self-healing, reinforcement-learning and skill-learning modules: heuristics, documented as such in the code.
+- Text-to-speech (native or OpenAI-compatible).
+- Chrome DevTools Protocol bridge, template matching, semantic document search (embeddings stored in SQLite at `~/.mcca/memory/rag.sqlite` and reused while the text and model are unchanged; checked live with OpenRouter `openai/text-embedding-3-small`; the TF-IDF fallback is labelled as such), web search through SearXNG (`MCCA_SEARXNG_URL`), Brave Search (`BRAVE_API_KEY`) or, without either, DuckDuckGo's HTML page.
+- Extra virtual seats with Xvfb (`MultiSeatDesktopManager`), Ed25519 compliance attestations.
+- Reinforcement-learning and skill-learning modules: heuristics, documented as such in the code.
 - Library modules that the runtime does not use are collected in `src/experimental.ts` (see [Experimental modules](#experimental-modules)).
 
-**Not verified live (implemented, but nobody has run them end to end on real systems yet):**
+</details>
+
+<details>
+<summary><b>Not verified live</b> (implemented, but nobody has run them end to end on real systems yet)</summary>
+
 - Windows controller (PowerShell) and macOS controller (Accessibility / Screen Recording) on a personal desktop. A smoke test does pass on the GitHub-hosted `windows-latest` and `macos-latest` runners (CI job `desktop-live`: real screenshot, start Notepad / TextEdit, type, read the text back through the clipboard). Clicks, window focus and permission prompts on a normal user desktop have not been checked.
 - The global stop hotkey on Windows (PowerShell `GetAsyncKeyState`) and macOS (JXA `CGEventSourceKeyState`, may need Input Monitoring permission).
 - Anthropic and OpenAI computer-use planners and the default model ids on the direct vendor APIs (live tests used OpenRouter), including their `launch_app` tool, which is tested against recorded API replies only.
@@ -82,6 +103,9 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 - Real microphone and loopback devices, native text-to-speech output.
 - The Docker image.
 - DuckDuckGo web search.
+- Token/cost tracking against a real provider, including the cost OpenRouter reports in `usage.cost` (tested with recorded replies).
+
+</details>
 
 ## How it works
 
@@ -112,7 +136,7 @@ Node.js **22.13 or newer** on all systems (MCCA runs TypeScript directly with `-
 
 Debian/Ubuntu: `sudo apt install xdotool imagemagick xinput x11-xserver-utils tesseract-ocr xclip xvfb` (X11) or `sudo apt install grim wtype wl-clipboard` (sway)
 
-Run `mcca doctor` after installing; it checks the desktop, a real screenshot, the tools, the model configuration, the launch allow-list, screenshot redaction and the audit log (`--online` also sends one short request to the model).
+Run `mcca doctor` after installing; it checks the desktop, a real screenshot, the tools, the model configuration, the launch allow-list, screenshot redaction, the cost settings and the audit log (`--online` also sends one short request to the model).
 
 ## Model providers
 
@@ -159,11 +183,20 @@ mcca web --port 3000
 # MCCA Web Console (local only): http://127.0.0.1:3000/#token=...
 ```
 
-Open the printed URL on the same machine. The console shows the live desktop, a task composer, the step timeline, in-browser approve/deny for risky actions (with a countdown; no answer = deny), task history, the audit log, learned procedures and system information, plus an emergency **Stop** button. Keyboard: `/` focus goal, `Ctrl+Enter` run, `Esc` stop, `A`/`D` approve/deny, `R` refresh screen, `1`–`4` tabs. Prometheus metrics derived from the audit log are at `/metrics`.
+Open the printed URL on the same machine. The console (dark navy, silver and gold theme, usable down to phone width) shows the live desktop, a task composer, the step timeline with small previews of the screenshots the model received, model calls, tokens and cost of the current task, in-browser approve/deny for risky actions (with a countdown; no answer = deny), task history, the audit log, learned procedures and system information, plus an emergency **Stop** button. Keyboard: `/` focus goal, `Ctrl+Enter` run, `Esc` stop, `A`/`D` approve/deny, `R` refresh screen, `1`–`4` tabs. Prometheus metrics derived from the audit log are at `/metrics`.
 
-Security: the server binds 127.0.0.1 only, every API call needs the per-start token, the Host header must be a loopback name, and responses carry a strict Content-Security-Policy.
+Security: the server binds 127.0.0.1 only, every API call needs the per-start token, the Host header must be a loopback name, and responses carry a strict Content-Security-Policy. Previews are the images the model was sent (after screenshot redaction, if enabled), scaled down, kept in memory only for the current task (at most 60) and served through the same token check (`GET /api/preview?step=N`, `Cache-Control: no-store`). Text from the model or the desktop is rendered with `textContent`, never as HTML.
 
-![MCCA web console after a real task (xcalc, 9*8 = 72) through OpenRouter](assets/web-console.png)
+## Token and cost tracking
+
+Every model call's token counts come from the provider's own usage fields (OpenAI-compatible `usage`, Anthropic `usage`, OpenAI Responses `usage`). MCCA shows the totals in the CLI result (`Model usage: 3 model calls, 4,210 input + 380 output tokens, cost $0.0123`), in the web console and in the signed audit log (one `MODEL_USAGE` entry per call, totals in the task result).
+
+Cost is never guessed:
+- If the provider reports a cost, that value is used. MCCA asks OpenRouter for it (`usage: {include: true}`) and reads `usage.cost`.
+- Otherwise MCCA uses your prices: `MCCA_PRICE_INPUT_PER_MTOK` and `MCCA_PRICE_OUTPUT_PER_MTOK` (USD per million tokens, set both or neither).
+- Without either, tokens are shown with "cost unknown".
+
+`MCCA_MAX_COST_USD=0.50` stops a task once its cost reaches the limit; the check runs after each model reply, before its actions execute. If a limit is set but the cost cannot be determined (no provider cost, no prices), the task fails with a clear message instead of running without a limit. Invalid values make the task fail with the reason; `mcca doctor` checks them and fails when a set limit could not be enforced.
 
 ## Safety: guardrails, approvals, emergency stop, audit log
 
@@ -181,7 +214,7 @@ Security: the server binds 127.0.0.1 only, every API call needs the per-start to
 
 ## MCP server
 
-`mcca mcp` speaks the Model Context Protocol over stdio; `mcca mcp install` registers it with Claude Desktop. Tools: `mcca_execute_goal`, `mcca_inspect_screen`, `mcca_system_status`, `mcca_remember_knowledge`, `mcca_stop`. See [MERCURY_INTEGRATION.md](MERCURY_INTEGRATION.md).
+`mcca mcp` speaks the Model Context Protocol over stdio; `mcca mcp install` registers it with Claude Desktop. Tools: `mcca_execute_goal`, `mcca_inspect_screen`, `mcca_system_status`, `mcca_remember_knowledge`, `mcca_stop`. See [docs/MERCURY_INTEGRATION.md](docs/MERCURY_INTEGRATION.md).
 
 ## Data and configuration
 
@@ -208,17 +241,23 @@ npm test                      # without DISPLAY the live X11 tests are skipped w
 DISPLAY=:99 npm test          # with an X server (Xvfb) they run against real tools
 ```
 
-The suite has 225 tests. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/simulation_boundary.test.ts` enforces this.
+The suite has 200 tests, grouped by area under `tests/<area>/` (architecture, cli, learning, live, mcp, os, perception, planner, runtime, safety, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
 
 ## Experimental modules
 
-`src/experimental.ts` lists every library module that the mcca CLI, shell, web console and MCP server do **not** use (swarm mesh and WebRTC signaler, micro-plugin synthesizer, self-healing engine, privileged daemon, audio loopback, CDP bridge, the older VLM provider classes, proactive learning, multi-seat desktops and others). They are still exported from the package and have unit tests, but they are not live-tested, their APIs can change in any release, and some are prototypes: the micro-plugins run in `node:vm` (not a security sandbox) and compliance attestation is Ed25519-signed, not zero-knowledge. `tests/experimental_boundary.test.ts` fails when the runtime starts importing one of them or when a new module is neither used by the runtime nor listed there.
+`src/experimental.ts` lists every library module that the mcca CLI, shell, web console and MCP server do **not** use: the terminal controller, web search retriever, skill bundles, demonstration recorder, backtracking manager, world-model storage, CDP browser bridge and hybrid router, session replayer, multi-seat desktops, focus guard, accessibility tree, the older VLM provider classes, the compliance attestor and the human-takeover manager. They are still exported from the package and have unit tests, but they are not live-tested and their APIs can change in any release. Compliance attestation is Ed25519-signed, not zero-knowledge. v0.7.0 removed 37 heuristic prototype modules that were listed here before (swarm mesh, WebRTC signaler, micro-plugin synthesizer, self-healing engine, privileged daemon, audio loopback, proactive learning and others; see [CHANGELOG.md](CHANGELOG.md)). `tests/architecture/experimental_boundary.test.ts` fails when the runtime starts importing one of them or when a new module is neither used by the runtime nor listed there.
 
 ## Known limitations
 
-- Windows and macOS are not verified on a personal desktop; the direct Anthropic/OpenAI computer-use APIs, real audio devices and the Docker image are not verified live (see [Project status](#project-status)).
+- No live model run was possible for v0.7.0 (no API key available); token/cost tracking is tested with recorded provider replies and a scripted local endpoint. Earlier releases were checked live through OpenRouter.
+- Windows and macOS are not verified on a personal desktop (smoke test on CI runners only); the direct Anthropic/OpenAI computer-use APIs, real audio devices, the Docker image and DuckDuckGo search are not verified live (see [Project status](#project-status)).
+- Cost is only as accurate as the provider's usage data or your configured prices; a call without usage data makes the cost unknown.
 - Wayland: only sway is live-tested. GNOME and KDE need `ydotool` (uinput, root-level access) and give no window list; `ydotool` absolute positioning is exact only with pointer acceleration off.
 - Model quality decides task success; always keep approvals on for risky work.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow. Report vulnerabilities privately through GitHub's private vulnerability reporting, as described in [SECURITY.md](SECURITY.md); please do not open public issues for them.
 
 ## License
 

@@ -214,7 +214,8 @@ export class MCPServer {
           iterations: taskRes.iterations,
           simulated: !!taskRes.simulated,
           blocked: !!taskRes.blocked,
-          auditSignature: taskRes.auditSignature
+          auditSignature: taskRes.auditSignature,
+          ...(taskRes.usage ? { usage: taskRes.usage } : {})
         };
       }
 

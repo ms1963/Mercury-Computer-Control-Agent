@@ -3,6 +3,30 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-24
+
+### Removed (BREAKING)
+- **37 heuristic prototype modules** that the runtime never used, together with their 37 tests. Imports of these names from `src/index.ts` or `src/experimental.ts` no longer work:
+  - `src/agent/`: `HierarchicalContextManager`, `plugins/DynamicMicroPluginSynthesizer`, `recovery/SelfHealingExecutionEngine`, `swarm/MCCASwarmMesh`, `swarm/WebRTCSwarmSignaler`, `triage/JevReflexTriagePipeline`
+  - `src/learning/`: `mining/EnterpriseSOPMiner`, `proactive/ActiveExplorationPlanner`, `proactive/ProactiveAppCartographer`, `proactive/ProactivePlaybookVerifier`, `proactive/ProactiveWorkflowSynthesizer`
+  - `src/os/`: `barriers/DeterministicEventBarrier`, `clipboard/SyntheticClipboardBridge`, `clipboard/SystemClipboard` (unused duplicate of the runtime clipboard), `hud/VisualHUDOverlay`, `motion/ContinuousMotionController`, `native/INativeOSBinding`, `native/NativeOSBridge`, `throttle/AdaptiveRateLimiter`, `virtual/MultiSeatWebBridge`
+  - `src/perception/`: `UIElementAnalyzer`, `accessibility/InProcessAccessibilitySpy`, `audio/AcousticPerceptionMonitor`, `audio/LoopbackWhisperBridge`, `audio/NativeAudioLoopbackBridge`, `differential/DiffOnlyGroundingCropper`, `differential/DifferentialCaptureEngine`, `foveated/FoveatedScreenCropper`, `localization/MultilingualActionNormalizer`, `ocr/EdgeDetectionSegmenter`, `remote/RemoteStreamInterceptor`, `streaming/DuplexVisualStreamingEngine`, `verification/VisualVerificationAuditor`, `viewport/AutonomousViewportScroller`
+  - other: `src/planner/SpeculativeActionPipeline`, `src/safety/privilege/PrivilegedSystemDaemon`, `src/safety/telemetry/AgentTelemetryCollector`
+- `MCCA_LOOPBACK_COMMAND` (used only by the removed audio loopback bridge) is gone from the env templates.
+
+### Added
+- **Per-task token and cost tracking** from the providers' real usage fields (OpenAI-compatible, Anthropic and OpenAI Responses). Totals appear in the CLI result (`Model usage: ...`), in the web console, in the MCP `mcca_execute_goal` result and in the signed audit log (`MODEL_USAGE` per call, totals in the task result). Cost is taken from the provider when it reports one (OpenRouter `usage.cost`, requested with `usage: {include: true}`) or computed from `MCCA_PRICE_INPUT_PER_MTOK` / `MCCA_PRICE_OUTPUT_PER_MTOK`; otherwise it is shown as unknown, never guessed.
+- **`MCCA_MAX_COST_USD`** stops a task when its cost reaches the limit (checked after each model reply, before its actions run). A limit whose cost cannot be determined fails the task with a clear message. Invalid values fail the task; `mcca doctor` has a new Cost check.
+- **Web console**: dark navy/silver/gold theme matching the logo, a strip of step previews (the images the model received, after redaction; in memory for the current task only, at most 60; served by the token-protected `GET /api/preview?step=N` with `no-store`), token/cost totals for the current task and in the history, a narrow-screen layout.
+- README: real captures of the web console and of an xcalc run on Xvfb (driven by a scripted local model endpoint, as stated in the caption).
+- `SECURITY.md` (reports through GitHub private vulnerability reporting, now enabled for the repository), `CONTRIBUTING.md`, issue templates and a pull request template.
+- Tests: 12 for usage extraction, price validation, the cost limit, the stop and the doctor check.
+
+### Changed
+- Tests are grouped by area under `tests/<area>/` (architecture, cli, learning, live, mcp, os, perception, planner, runtime, safety, voice, web); `npm test` runs `tests/**/*.test.ts` one file at a time. Tests: 200 (225 before, minus 37 removed, plus 12 new).
+- `GUIDE.md`, `INSTALL.md` and `MERCURY_INTEGRATION.md` moved to `docs/`. Release archives now also contain `docs/`, `SECURITY.md` and `CONTRIBUTING.md`.
+- README: the project status lists are collapsible, with the limitations summarised above them.
+
 ## [0.6.0] - 2026-12-24
 
 Covers the open items of the v0.5.3 review.
@@ -149,6 +173,7 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
+[0.7.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.1...v0.5.2

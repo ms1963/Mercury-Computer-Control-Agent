@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" alt="MCCA logo" width="220">
+  <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.6.0)
+# MCCA User & Developer Guide (v0.7.0)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)
@@ -37,18 +37,21 @@ mcca run "Write a short letter" --target ~/Documents/letter.txt
 
 `MCCA_AGENT_MODE` selects the planner: `auto` (native computer-use API for Anthropic/OpenAI when available, otherwise JSON), `computer-use` or `json`. The planner can click, drag, scroll, type, press keys, wait and start programs by name (JSON planner: `launch` action; Anthropic/OpenAI computer-use planners: the extra `launch_app` tool, offered next to the vendor computer tool). Program starts go through the launch guardrails described in section 7.
 
+At the end of a task MCCA prints the model usage, e.g. `Model usage: 3 model calls, 4,210 input + 380 output tokens, cost $0.0123`. Tokens come from the provider's usage fields. The cost is the one the provider reports (OpenRouter `usage.cost`), or is computed from `MCCA_PRICE_INPUT_PER_MTOK` / `MCCA_PRICE_OUTPUT_PER_MTOK` (USD per million tokens); otherwise it says `cost unknown`. See the cost limit in section 7.
+
 ## 3. Web console
 
 `mcca web [--port 3000]` prints `http://127.0.0.1:<port>/#token=...`. Open it on the same machine.
 
 - **New task**: goal, step limit, example goals; `Ctrl+Enter` runs.
 - **Live desktop**: real screenshots (`/api/screenshot`), click to enlarge; the simulated desktop is never shown as real.
-- **Current task and step timeline**: every screen, action, approval and result.
+- **Current task and step timeline**: every screen, action, approval, token count and result, plus a strip of small previews of the screenshots the model received (after redaction, when it is on); click a preview to enlarge it. Redacted previews carry a REDACTED badge. Previews are kept in memory for the current task only (at most 60, 240 px wide).
+- **Usage**: model calls, input and output tokens and cost of the current task ("unknown" when neither the provider nor configured prices give one). History entries keep the totals.
 - **Approvals**: risky actions show an approve/deny card with a countdown; no answer = deny. `A` / `D` answer from the keyboard. For a program start the card lists the program and every argument separately (`GET /api/approval` returns them as `launch: {app, args}`).
 - **Tabs**: History (reuse a goal, kept in `~/.mcca/web/history.json`), Audit (verified log), Learned (procedures), System (version, desktop, model).
 - **Stop** (`Esc`) triggers the kill switch.
 
-API (all under `/api`, header `X-MCCA-Token` required): `GET status`, `POST task`, `GET task`, `POST stop`, `GET/POST approval`, `GET screenshot`, `GET history`, `GET audit`, `GET learned`; `GET /metrics` serves Prometheus text derived from the audit log.
+API (all under `/api`, header `X-MCCA-Token` required): `GET status`, `POST task`, `GET task`, `POST stop`, `GET/POST approval`, `GET screenshot`, `GET preview?step=N` (PNG preview of a step, `no-store`), `GET history`, `GET audit`, `GET learned`; `GET /metrics` serves Prometheus text derived from the audit log.
 
 ## 4. Interactive shell
 
@@ -93,7 +96,8 @@ await agent.deleteMemory('vpn-steps');
 - **Emergency stop**: global hotkey Ctrl+Alt+Escape in every window (`MCCA_STOP_HOTKEY`, `off` disables; X11 via `xinput`/`xmodmap`, Windows via PowerShell, macOS via JXA; Windows/macOS not verified live), Ctrl+C / SIGINT / SIGTERM, `touch ~/.mcca/STOP` (checked before every action), web Stop button, MCP `mcca_stop`.
 - **Approvals**: terminal prompt in `mcca run`, browser card in `mcca web`, or your own `approvalHandler`.
 - **Starting programs**: the planner's `launch` action (`{"type":"launch","app":"xcalc"}`) starts a program by plain name through the controller (`spawn` without a shell on Linux, `open -a` on macOS, `Start-Process` on Windows). The computer-use planners call the same action through their `launch_app` tool (`{"app": "xcalc", "args": []}`, at most 8 arguments); blocked or failed starts are reported back to the model as tool errors. Shells, interpreters and system tools are blocked; allow-listed programs (default: calculators, simple editors, LibreOffice; `MCCA_LAUNCH_ALLOW`) start without asking; others and any launch with arguments need approval. `mcca doctor` checks the list.
-- **Audit**: `~/.mcca/audit/audit.jsonl`, SHA-256 hash chain, Ed25519 signatures; `mcca audit` verifies it.
+- **Cost limit**: `MCCA_MAX_COST_USD` stops a task once its model cost reaches the limit; it is checked after each model reply, before the reply's actions run. If the cost cannot be determined (the provider reports none and no prices are configured), the task fails at the start with a clear message instead of ignoring the limit. Invalid values (not a plain positive number, only one of the two prices) fail the task with the reason; `mcca doctor` checks them.
+- **Audit**: `~/.mcca/audit/audit.jsonl`, SHA-256 hash chain, Ed25519 signatures; `mcca audit` verifies it. Each model call adds a `MODEL_USAGE` entry (tokens, cost and its source).
 - **Vault**: AES-256-GCM, `~/.mcca/vault.json`; key from `MCCA_VAULT_KEY` or `~/.mcca/vault.key` (random, 0600).
 - **PII**: `PIIScanner` detects and redacts private keys, JWTs, API keys, passwords, SSNs, card numbers, IBANs, e-mail addresses and phone numbers in text; `PIIRedactor` blanks regions in PNG screenshots. `MCCA_REDACT_SCREENSHOTS=1` combines them with Tesseract (`ScreenshotRedactor`): every screenshot is OCR-read and the words that form a match are blacked out before the image is scaled and sent to the model. Default types: private keys, JWTs, API keys, passwords, SSNs, card numbers (also when OCR splits the digit groups), IBANs; `MCCA_REDACT_TYPES=all` or a comma list (e.g. `CREDIT_CARD,IBAN,EMAIL`) changes them. Missing Tesseract or an OCR error stops the task before anything is sent; each masking is audited as `SCREENSHOT_REDACTED`. Text OCR cannot read (tiny, low contrast, images of text) is not masked.
 - **Wayland**: `WaylandController` uses sway IPC (`swaymsg seat - cursor ...`, window list and focus by con id), `wtype` and `grim`; without sway it falls back to `ydotool` (needs `ydotoold`) and `grim`/`gnome-screenshot`/`spectacle`. `MCCA_LINUX_BACKEND=x11|wayland|auto` overrides the automatic choice.
@@ -124,4 +128,4 @@ Run with `node --experimental-strip-types your-script.ts`. Other entry points: `
 
 ## 9. Simulation (tests and offline demo only)
 
-The simulated desktop (`VirtualOSController`) and the scripted demo planner are only used with `mcca demo --simulate` or `simulate: true`. Results are marked `simulated: true`, the web console refuses to show simulated screens as real, and `tests/simulation_boundary.test.ts` checks that no other path reaches them.
+The simulated desktop (`VirtualOSController`) and the scripted demo planner are only used with `mcca demo --simulate` or `simulate: true`. Results are marked `simulated: true`, the web console refuses to show simulated screens as real, and `tests/architecture/simulation_boundary.test.ts` checks that no other path reaches them.
