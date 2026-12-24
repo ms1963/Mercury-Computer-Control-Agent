@@ -108,7 +108,7 @@ export class ApplicationKnowledgeGraph {
         averageLatencyMs: lat,
         confidence: succ ? 0.6 : 0.2,
       } as any;
-      this.edges.set(edgeId, edge);
+      this.edges.set(edgeId, edge!);
     } else {
       (edge as any).fromStateId = from;
       (edge as any).toStateId = to;
@@ -122,7 +122,7 @@ export class ApplicationKnowledgeGraph {
       edge.averageLatencyMs = Math.round((edge.averageLatencyMs * 0.7) + (lat * 0.3));
     }
 
-    return edge;
+    return edge!;
   }
 
   public getTransitions(fromStateId?: string): any[] {

@@ -44,7 +44,8 @@ describe('MCCA Enhanced Capabilities Test Suite', () => {
       buffer: Buffer.from('dummy-screenshot'),
       timestamp: Date.now(),
       width: 1920,
-      height: 1080
+      height: 1080,
+      perceptualHash: '',
     };
 
     // Fast-path hit

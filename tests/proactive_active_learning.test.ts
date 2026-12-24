@@ -60,7 +60,7 @@ describe('MCCA Active & Proactive Learning Test Suite', () => {
 
   test('3. ProactiveWorkflowSynthesizer: Playbook generation & cognitive memory persistence', async () => {
     const testDbPath = path.join('/tmp', `mcca_proactive_${Date.now()}.sqlite`);
-    const memory = new FastPersistentMemoryStore({ dbPath: testDbPath });
+    const memory = new FastPersistentMemoryStore(testDbPath);
 
     const cartographer = new ProactiveAppCartographer();
     const appMap = cartographer.mapApplication('app_sap_gui', 'saplogon.exe', mockElements);

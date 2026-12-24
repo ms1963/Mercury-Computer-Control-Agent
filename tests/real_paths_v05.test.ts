@@ -127,7 +127,7 @@ describe('Audit-derived Prometheus metrics', () => {
 describe('Learned procedures storage (mcca observe)', () => {
   test('save, list and load round-trip in a directory', () => {
     const dir = tmp('learned');
-    const step = { stepNumber: 1, instruction: 'Click OK', expectedUIAnchor: 'OK', actionSequence: [{ type: 'mouse_click', button: 'left', count: 1, x: 5, y: 6 }] as ActionPrimitive[] };
+    const step = { id: 's1', stepIndex: 1, action: { type: 'mouse_click', button: 'left', count: 1, x: 5, y: 6 } as ActionPrimitive, expectedAnchorLabel: 'Dialog', expectedPHash: '', description: 'Click OK' };
     saveLearnedProcedure({ id: 'p1', name: 'Press OK', createdAt: '2026-01-01T00:00:00Z', monitors: [], steps: [step] }, dir);
     assert.deepStrictEqual(listLearnedProcedures(dir), [{ id: 'p1', name: 'Press OK', createdAt: '2026-01-01T00:00:00Z', steps: 1 }]);
     assert.deepStrictEqual(loadLearnedProcedure('p1', dir).steps[0], step);
@@ -208,7 +208,7 @@ describe('Web console (real HTTP on 127.0.0.1)', () => {
     const r = await new Promise<number>((resolve) => {
       const req = http.request(base + '/api/status', { headers: { Host: 'evil.example', 'X-MCCA-Token': 'test-token-123' } }, (res) => {
         res.resume();
-        resolve(res.statusCode);
+        resolve(res.statusCode ?? 0);
       });
       req.end();
     });

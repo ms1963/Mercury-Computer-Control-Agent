@@ -110,9 +110,9 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
       stateId: 'state-doc-1',
       appId: 'word',
       windowTitle: 'Document 1 - Word',
-      archetype: 'editor',
+      pHash: '',
       visitCount: 1,
-      elements: [],
+      isModal: false,
       discoveredAt: Date.now(),
     });
 
@@ -133,16 +133,17 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
 
     // App profile
     await storage.saveAppProfile({
-      appId: 'word',
-      appName: 'Microsoft Word',
-      archetypesEncountered: ['editor', 'dialog'],
-      avgTransitionLatencyMs: 120,
-      shortcutsDiscovered: { 'Ctrl+S': 'Save Document' },
-      lastUpdated: Date.now(),
+      appIdentifier: 'word',
+      processName: 'Microsoft Word',
+      knownWindowArchetypes: new Map(),
+      frequentShortcuts: new Map([['Save Document', 'Ctrl+S']]),
+      averageActionLatencyMs: 120,
+      totalInteractions: 3,
     });
 
     const prof = await storage.getAppProfile('word');
-    assert.strictEqual(prof?.appName, 'Microsoft Word');
+    assert.strictEqual(prof?.processName, 'Microsoft Word');
+    assert.strictEqual(prof?.frequentShortcuts.get('Save Document'), 'Ctrl+S');
 
     await storage.close();
   });
@@ -227,11 +228,9 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const redactor = new PIIRedactor();
     const sensitive = redactor.identifySensitiveElements([
       {
-        id: 'el-1',
         label: 'Enter Password',
         role: 'password',
         purpose: 'Authentication',
-        affordances: ['editable'],
         bounds: { xmin: 100, ymin: 200, xmax: 400, ymax: 250 },
         confidence: 0.99,
       },
@@ -269,12 +268,12 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     // Recovery stage 2: Undo
     const step2 = await recovery.executeRecovery(os, 'dialog-save-stuck');
     assert.strictEqual(step2.stage, 'undo');
-    assert.strictEqual(step2.action.key, 'z');
+    assert.strictEqual((step2.action as { key?: string }).key, 'z');
 
     // Recovery stage 3: Close Dialog
     const step3 = await recovery.executeRecovery(os, 'dialog-save-stuck');
     assert.strictEqual(step3.stage, 'close_dialog');
-    assert.strictEqual(step3.action.key, 'F4');
+    assert.strictEqual((step3.action as { key?: string }).key, 'F4');
   });
 
   test('10. VisualHUDOverlay: Action spotlight telemetry', async () => {
@@ -343,7 +342,9 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const browserMode = router.detectTargetMode({
       id: 'win-chrome-1',
       title: 'Google Chrome - Enterprise Portal',
-      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      ownerProcess: 'chrome',
+      isFocused: true,
+      bounds: { xmin: 0, ymin: 0, xmax: 1920, ymax: 1080 },
     });
     assert.strictEqual(browserMode, 'browser_cdp');
 
@@ -351,14 +352,16 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const desktopMode = router.detectTargetMode({
       id: 'win-word-1',
       title: 'Word - Templates',
-      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      ownerProcess: 'winword',
+      isFocused: true,
+      bounds: { xmin: 0, ymin: 0, xmax: 1920, ymax: 1080 },
     });
     assert.strictEqual(desktopMode, 'desktop_vision');
 
     // Routed action execution
     const res = await router.executeRoutedAction(
       { type: 'mouse_click', button: 'left', count: 1, x: 750, y: 140 },
-      { id: 'win-chrome-1', title: 'Google Chrome', bounds: { x: 0, y: 0, width: 1920, height: 1080 } },
+      { id: 'win-chrome-1', title: 'Google Chrome', ownerProcess: 'chrome', isFocused: true, bounds: { xmin: 0, ymin: 0, xmax: 1920, ymax: 1080 } },
       os,
       'button.btn-submit'
     );

@@ -78,7 +78,7 @@ export class UniversalLLMProvider implements IVLMProvider {
       name: 'Meta Llama 3.2 Vision Gateway',
       defaultBaseUrl: 'http://localhost:11434/v1/chat/completions',
       defaultModel: 'llama3.2-vision:11b',
-      authHeader: (key) => key ? { Authorization: `Bearer ${key}` } : {},
+      authHeader: (key): Record<string, string> => (key ? { Authorization: `Bearer ${key}` } : {}),
     },
     google: {
       name: 'Google Gemini Pro/Flash API',
@@ -114,13 +114,13 @@ export class UniversalLLMProvider implements IVLMProvider {
       name: 'vLLM High-Throughput Cluster',
       defaultBaseUrl: 'http://localhost:8000/v1/chat/completions',
       defaultModel: 'Qwen/Qwen2-VL-7B-Instruct',
-      authHeader: (key) => key ? { Authorization: `Bearer ${key}` } : {},
+      authHeader: (key): Record<string, string> => (key ? { Authorization: `Bearer ${key}` } : {}),
     },
     custom: {
       name: 'Custom OpenAI-Compatible Endpoint',
       defaultBaseUrl: 'http://localhost:8000/v1/chat/completions',
       defaultModel: 'default-model',
-      authHeader: (key) => key ? { Authorization: `Bearer ${key}` } : {},
+      authHeader: (key): Record<string, string> => (key ? { Authorization: `Bearer ${key}` } : {}),
     }
   };
 

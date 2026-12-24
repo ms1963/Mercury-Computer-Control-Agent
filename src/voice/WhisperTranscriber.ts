@@ -59,7 +59,7 @@ export class WhisperApiTranscriber implements Transcriber {
 
   public async transcribe(pcm16Mono: Buffer, sampleRate: number): Promise<string> {
     const form = new FormData();
-    form.append('file', new Blob([pcmToWav(pcm16Mono, sampleRate)], { type: 'audio/wav' }), 'utterance.wav');
+    form.append('file', new Blob([new Uint8Array(pcmToWav(pcm16Mono, sampleRate))], { type: 'audio/wav' }), 'utterance.wav');
     form.append('model', this.cfg.model);
     form.append('response_format', 'json');
     if (this.cfg.language) form.append('language', this.cfg.language);

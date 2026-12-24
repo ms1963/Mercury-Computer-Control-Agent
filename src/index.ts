@@ -157,3 +157,8 @@ export * from './perception/vlm/UniversalLLMProvider.ts';
 
 // Fast Setup Wizard & Global Configuration Manager
 export * from './cli/SetupWizard.ts';
+
+// Names declared in more than one module: export the canonical definitions explicitly.
+export type { IVLMProvider } from './perception/VisualGrounder.ts';
+export type { WindowInfo } from './types/perception.ts';
+export type { SOPStep } from './types/task.ts';

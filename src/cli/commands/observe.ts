@@ -10,7 +10,7 @@ import { mccaPath } from '../../config/paths.ts';
 import { askYesNo } from '../TtyApproval.ts';
 import { createAgentRuntime, SIMULATION_BANNER } from '../../runtime/AgentRuntime.ts';
 import { ttyApprovalHandler } from '../TtyApproval.ts';
-import type { SOPStep } from '../../types/task.ts';
+import type { ObservedSOPStep } from '../../learning/observation/ObservationalLearningEngine.ts';
 import type { CliArgs } from './CliArgs.ts';
 
 export interface LearnedProcedure {
@@ -18,7 +18,7 @@ export interface LearnedProcedure {
   name: string;
   createdAt: string;
   monitors: string[];
-  steps: SOPStep[];
+  steps: ObservedSOPStep[];
 }
 
 export function learnedDir(): string {

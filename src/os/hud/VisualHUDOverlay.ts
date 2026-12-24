@@ -69,9 +69,9 @@ export class VisualHUDOverlay {
     const img = decodePng(png);
     const hex = (target.color || '#0066FF').replace('#', '');
     const rgb = [parseInt(hex.slice(0, 2), 16) || 0, parseInt(hex.slice(2, 4), 16) || 0, parseInt(hex.slice(4, 6), 16) || 0];
-    const { x, y, width, height } = target.box;
-    const x0 = Math.max(0, Math.round(x)), y0 = Math.max(0, Math.round(y));
-    const x1 = Math.min(img.width - 1, Math.round(x + width)), y1 = Math.min(img.height - 1, Math.round(y + height));
+    const { xmin, ymin, xmax, ymax } = target.box;
+    const x0 = Math.max(0, Math.round(xmin)), y0 = Math.max(0, Math.round(ymin));
+    const x1 = Math.min(img.width - 1, Math.round(xmax)), y1 = Math.min(img.height - 1, Math.round(ymax));
     const put = (px: number, py: number) => {
       if (px < 0 || py < 0 || px >= img.width || py >= img.height) return;
       const i = (py * img.width + px) * 4;

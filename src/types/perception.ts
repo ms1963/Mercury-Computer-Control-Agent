@@ -4,6 +4,7 @@ import type { BoundingBox, ActionPrimitive } from './action.ts';
 export type UIRole =
   | 'button'
   | 'input'
+  | 'password'
   | 'menu_item'
   | 'window'
   | 'text'

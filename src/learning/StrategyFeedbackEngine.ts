@@ -99,9 +99,9 @@ export class StrategyFeedbackEngine {
     }
 
     if (this.memoryStore) {
-      await this.memoryStore.learn(`fb:${id}`, fullSubmission, { namespace: 'preferences:feedback' });
+      await this.memoryStore.learn({ key: `fb:${id}`, namespace: 'preferences:feedback', content: JSON.stringify(fullSubmission), data: fullSubmission });
       if (extractedRule) {
-        await this.memoryStore.learn(`rule:${extractedRule.id}`, extractedRule, { namespace: 'preferences:rules' });
+        await this.memoryStore.learn({ key: `rule:${extractedRule.id}`, namespace: 'preferences:rules', content: JSON.stringify(extractedRule), data: extractedRule, importance: 0.8 });
       }
     }
 

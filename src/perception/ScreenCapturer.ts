@@ -23,7 +23,7 @@ export class ScreenCapturer {
     let perceptualHash = rawCapture.perceptualHash;
     if (this.workerPool) {
       try {
-        const hashResult = await this.workerPool.dispatch<{ hash: string }, { hash: string }>(
+        const hashResult = await this.workerPool.dispatch<Buffer, { hash: string }>(
           'perceptual_hash',
           rawCapture.buffer
         );

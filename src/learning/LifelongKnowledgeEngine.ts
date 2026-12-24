@@ -171,17 +171,17 @@ export class LifelongKnowledgeEngine {
 
   private async persistToMemory(): Promise<void> {
     if (!this.memoryStore) return;
-    await this.memoryStore.learn('akg:topology', this.akg.toJSON(), { namespace: 'knowledge:akg' });
-    await this.memoryStore.learn('skills:library', this.skillLearner.toJSON(), { namespace: 'knowledge:skills' });
+    await this.memoryStore.learn({ key: 'akg:topology', namespace: 'knowledge:akg', content: 'Application knowledge graph topology', data: this.akg.toJSON(), importance: 0.9 });
+    await this.memoryStore.learn({ key: 'skills:library', namespace: 'knowledge:skills', content: 'Learned skill library', data: this.skillLearner.toJSON(), importance: 0.9 });
   }
 
   public async loadFromMemory(): Promise<void> {
     if (!this.memoryStore) return;
-    const akgData = await this.memoryStore.remember<any>('akg:topology', { namespace: 'knowledge:akg' });
+    const akgData = (await this.memoryStore.remember<{ nodes: AppNode[]; edges: AppTransitionEdge[] }>('akg:topology'))?.data;
     if (akgData) {
       this.akg.fromJSON(akgData);
     }
-    const skillsData = await this.memoryStore.remember<any[]>('skills:library', { namespace: 'knowledge:skills' });
+    const skillsData = (await this.memoryStore.remember<LearnedSkill[]>('skills:library'))?.data;
     if (skillsData) {
       this.skillLearner.fromJSON(skillsData);
     }

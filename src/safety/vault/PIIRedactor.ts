@@ -23,19 +23,19 @@ export class PIIRedactor {
   /**
    * Identifies candidate elements containing sensitive PII or credentials.
    */
-  public identifySensitiveElements(elements: UIElementSemantics[]): BoundingBox[] {
+  public identifySensitiveElements(elements: Array<Pick<UIElementSemantics, 'label' | 'role'> & { purpose?: string; box?: BoundingBox; bounds?: BoundingBox; [extra: string]: unknown }>): BoundingBox[] {
     const boxes: BoundingBox[] = [];
 
     for (const el of elements) {
       const label = el.label.toLowerCase();
-      const purpose = el.purpose.toLowerCase();
+      const purpose = (el.purpose ?? '').toLowerCase();
       const role = el.role.toLowerCase();
 
       const isSensitive =
         role === 'password' ||
         this.sensitiveKeywords.some(kw => label.includes(kw) || purpose.includes(kw));
 
-      const box = (el as any).box ?? (el as any).bounds;
+      const box = el.box ?? el.bounds;
       if (isSensitive && box) {
         boxes.push(box);
       }

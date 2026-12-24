@@ -2,7 +2,17 @@ import { DisplayManager, type DisplayInfo, type NormalizedPoint } from '../../os
 import { ReinforcementLearningEngine } from '../ReinforcementLearningEngine.ts';
 import { DocRAGRetriever } from '../multimodal/DocRAGRetriever.ts';
 import type { ActionPrimitive } from '../../types/action.ts';
-import type { SOPStep } from '../../types/task.ts';
+/** One step of a procedure learned from a human demonstration. */
+export interface ObservedSOPStep {
+  id: string;
+  stepIndex: number;
+  action: ActionPrimitive;
+  expectedAnchorLabel: string;
+  expectedPHash: string;
+  description: string;
+}
+/** @deprecated use ObservedSOPStep */
+export type SOPStep = ObservedSOPStep;
 
 export type UserApprovalStatus = 'PENDING' | 'GRANTED' | 'DENIED' | 'REVOKED';
 export type ObservationDialogMode = 'IDLE' | 'AWAITING_APPROVAL' | 'OBSERVING' | 'PAUSED' | 'STOPPED';
@@ -409,7 +419,7 @@ export class ObservationalLearningEngine {
       case 'key_type_text':
         return `Type text into "${windowTitle}"${screenTag}`;
       case 'key_press':
-        return `Press key combination [${(action.modifiers || []).concat(action.key).join('+')}]${screenTag}`;
+        return `Press key combination [${[...(action.modifiers || []), action.key].join('+')}]${screenTag}`;
       default:
         return `Execute ${action.type}${screenTag} in "${windowTitle}"`;
     }

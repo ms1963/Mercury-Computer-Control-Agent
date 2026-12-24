@@ -373,36 +373,33 @@ export class InteractiveUserDemoRecorder {
 
     // 4. Save into LifelongKnowledgeEngine if attached
     if (this.lifelongEngine) {
-      await this.lifelongEngine.consolidateTaskExperience({
+      await this.lifelongEngine.ingestExperience({
         taskId: this.demoId,
-        taskName: skillName,
-        targetApp,
+        appName: targetApp,
+        taskIntent: skillName,
         success: true,
         durationMs: effectiveRecordingMs,
-        stepsExecuted: this.actions.length,
-        executionTrace: this.actions.map(a => ({
-          stepNumber: 1,
-          action: a.action,
-          observedContext: a.windowTitle,
-          durationMs: 100,
-        })),
-        windowTransitions: [],
+        visitedWindows: [...new Set(this.actions.map((a) => a.windowTitle))],
+        actionsTaken: rawTrace,
+        parameterBindings: clarification.parameterBindings,
       });
     }
 
     // 5. Persist demonstration session into FastPersistentMemoryStore if present
     if (this.memoryStore) {
-      this.memoryStore.learn(
-        `knowledge:demonstrations:${this.demoId}`,
-        {
+      await this.memoryStore.learn({
+        key: `knowledge:demonstrations:${this.demoId}`,
+        namespace: 'knowledge:demonstrations',
+        content: clarification.userExplanation,
+        data: {
           demoId: this.demoId,
           explanation: clarification.userExplanation,
           sopSteps: synthesizedSOP.length,
           skillId: learnedSkill.id,
           effectiveDurationMs: effectiveRecordingMs,
         },
-        ['demonstration', targetApp.toLowerCase()]
-      );
+        tags: ['demonstration', targetApp.toLowerCase()],
+      });
     }
 
     this.transition('completed');

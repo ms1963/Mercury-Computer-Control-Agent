@@ -101,7 +101,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
   test('Worker Pool - Multithreaded tasks and inline fallback', async () => {
     assert.strictEqual(workerPool.isUsingFallback(), true);
 
-    const hashRes = await workerPool.dispatch<{ hash: string }, { hash: string }>('perceptual_hash', Buffer.from('test screen frame'));
+    const hashRes = await workerPool.dispatch<Buffer, { hash: string }>('perceptual_hash', Buffer.from('test screen frame'));
     assert.ok(hashRes && hashRes.hash);
 
     const analyzeRes = await workerPool.dispatch<any, any>('perception_analyze', {
@@ -253,12 +253,16 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
       buffer: Buffer.from('fake'),
       width: 1920,
       height: 1080,
-      pHash: 'a1b2c3d4e5f60718',
-      accessibilityNodes: [{ role: 'button', name: 'File', bounds: { xmin: 0, ymin: 0, xmax: 50, ymax: 20 } }],
+      timestamp: 0,
+      perceptualHash: 'a1b2c3d4e5f60718',
+      accessibilityNodes: [{ id: 'n1', role: 'button', name: 'File', bounds: { xmin: 0, ymin: 0, xmax: 50, ymax: 20 } }],
     };
 
     const windowInfo = {
+      id: 'w1',
       title: 'Word - Templates',
+      ownerProcess: 'Word',
+      isFocused: true,
       processName: 'Word',
       bounds: { xmin: 0, ymin: 0, xmax: 1920, ymax: 1080 },
     };
@@ -274,7 +278,10 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
 
     // Modal dialog profiling
     const saveDialogInfo = {
+      id: 'w2',
       title: 'Save As Dialog',
+      ownerProcess: 'Word',
+      isFocused: true,
       processName: 'Word',
       bounds: { xmin: 200, ymin: 200, xmax: 800, ymax: 600 },
     };

@@ -1,4 +1,5 @@
 import type { IOSController } from '../IOSController.ts';
+import type { KeyModifier } from '../../types/action.ts';
 
 export type TraceEventType =
   | 'mouse_move'
@@ -132,6 +133,7 @@ export class SessionTraceReplayer {
               x: evt.x,
               y: evt.y,
               button: evt.button || 'left',
+              count: 1,
             });
           }
           break;
@@ -142,7 +144,8 @@ export class SessionTraceReplayer {
               type: 'mouse_click',
               x: evt.x,
               y: evt.y,
-              clickCount: 2,
+              button: evt.button || 'left',
+              count: 2,
             });
           }
           break;
@@ -158,14 +161,14 @@ export class SessionTraceReplayer {
             await targetOS.executeAction({
               type: 'key_press',
               key: evt.key,
-              modifiers: evt.modifiers || [],
+              modifiers: (evt.modifiers || []) as KeyModifier[],
             });
           }
           break;
 
         case 'screen_assert':
           const currentScreen = await targetOS.captureScreen();
-          if (evt.expectedScreenHash && currentScreen.hash !== evt.expectedScreenHash) {
+          if (evt.expectedScreenHash && currentScreen.perceptualHash !== evt.expectedScreenHash) {
             driftedEvents++;
             logs.push(`WARNING: Visual drift detected at event ${evt.id}!`);
             if (options.failOnDrift) {

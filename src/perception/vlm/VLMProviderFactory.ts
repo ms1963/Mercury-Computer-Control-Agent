@@ -10,6 +10,7 @@ export type VLMProviderType =
   | 'anthropic'
   | 'openai'
   | 'ollama'
+  | 'local'
   | 'openrouter'
   | 'abacus'
   | 'chatllm'

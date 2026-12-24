@@ -4,6 +4,14 @@ import type { IUIWorldModelStorage, StoredTransition } from './IUIWorldModelStor
 import type { UIStateNode } from '../UIStateGraph.ts';
 import type { AppProfile } from '../AppProfiler.ts';
 
+/** AppProfile contains Maps; store them as tagged objects so they survive a JSON round-trip. */
+function mapReplacer(_k: string, v: unknown): unknown {
+  return v instanceof Map ? { __map: [...v.entries()] } : v;
+}
+function mapReviver(_k: string, v: any): unknown {
+  return v && typeof v === 'object' && Array.isArray(v.__map) ? new Map(v.__map) : v;
+}
+
 export interface SQLiteStorageConfig {
   dbPath?: string; // Default: ./world_model.sqlite (in-memory fallback with a warning if SQLite is unavailable)
 }
@@ -100,7 +108,7 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
         node.stateId,
         node.appId,
         node.windowTitle,
-        node.archetype,
+        node.isModal ? 'modal' : 'window',
         node.visitCount,
         JSON.stringify(node),
         Date.now()
@@ -195,9 +203,9 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
           data = excluded.data,
           updated_at = excluded.updated_at
       `);
-      stmt.run(profile.appId, profile.appName, JSON.stringify(profile), Date.now());
+      stmt.run(profile.appIdentifier, profile.processName, JSON.stringify(profile, mapReplacer), Date.now());
     } else {
-      this.memoryFallbackStore.profiles.set(profile.appId, profile);
+      this.memoryFallbackStore.profiles.set(profile.appIdentifier, profile);
     }
   }
 
@@ -206,7 +214,7 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
       const stmt = this.db.prepare('SELECT data FROM app_profiles WHERE app_id = ?');
       const row = stmt.get(appId) as any;
       if (row && row.data) {
-        return JSON.parse(row.data) as AppProfile;
+        return JSON.parse(row.data, mapReviver) as AppProfile;
       }
       return null;
     }

@@ -14,7 +14,9 @@
     "build": "tsc",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
     "test:coverage": "node --test --experimental-test-coverage --experimental-strip-types tests/*.test.ts",
-    "mcca": "./bin/mcca.ts"
+    "mcca": "./bin/mcca.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "biome lint"
   },
   "keywords": [
     "agent",
@@ -31,5 +33,10 @@
   "license": "MIT",
   "bin": {
     "mcca": "./bin/mcca.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
   }
 }
