@@ -11,7 +11,7 @@ import { MercuryAgentClient } from '../integration/MercuryAgentClient.ts';
 import { createPlannerFromConfig, type PlannerFactoryOptions } from '../planner/PlannerFactory.ts';
 import type { ReinforcementLearningEngine } from '../learning/ReinforcementLearningEngine.ts';
 import type { IActionPlanner } from '../planner/IActionPlanner.ts';
-import type { UserApprovalHandler } from '../safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
+import { EnterpriseSafetyGuardrailsEngine, type UserApprovalHandler } from '../safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
 import { loadConfig, type ResolvedConfig } from '../config/ConfigLoader.ts';
 
 export interface AgentRuntimeOptions {
@@ -24,6 +24,7 @@ export interface AgentRuntimeOptions {
   approvalHandler?: UserApprovalHandler;
   plannerOptions?: PlannerFactoryOptions;
   killSwitch?: KillSwitchOptions;
+  /** Default: the persistent signed log in ~/.mcca/audit. */
   audit?: AuditLogger;
   rlEngine?: ReinforcementLearningEngine;
   settleMs?: number;
@@ -46,8 +47,9 @@ export async function createAgentRuntime(opts: AgentRuntimeOptions = {}): Promis
   const os = opts.os ?? (await createOSController({ simulate: opts.simulate }));
   const simulated = isSimulatedController(os);
   const config = opts.config ?? loadConfig();
-  const audit = opts.audit ?? new AuditLogger();
-  const validator = new ActionValidator();
+  const audit = opts.audit ?? AuditLogger.persistent();
+  // Guardrail decisions go into the same signed log as task events.
+  const validator = new ActionValidator(new EnterpriseSafetyGuardrailsEngine({ auditLogger: audit }));
   if (opts.approvalHandler) validator.getGuardrailsEngine().setApprovalHandler(opts.approvalHandler);
   const killSwitch = new EmergencyKillSwitch(opts.killSwitch);
 

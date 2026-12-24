@@ -153,7 +153,7 @@ async function main() {
         const res = wizard.installMcpServer();
         console.log(`[MCCA MCP Install]: ${res.message} ${res.targetFile ? `(${res.targetFile})` : ''}`);
       } else {
-        const server = new MCPServer(new MCCAAgent({ simulate: SIMULATE }));
+        const server = new MCPServer(new MCCAAgent({ simulate: SIMULATE, persistAudit: true }));
         await server.initialize();
 
         const rl = readline.createInterface({
@@ -182,7 +182,7 @@ async function main() {
 
     case 'listen': {
       console.log('[MCCA Voice] Initializing bidirectional duplex voice assistant...');
-      const agent = new MCCAAgent({ simulate: SIMULATE });
+      const agent = new MCCAAgent({ simulate: SIMULATE, persistAudit: true });
       await agent.initialize();
       // Bridge signature is (stt?, tts?, config); default engines are used here.
       const bridge = new ConversationalVoiceBridge(undefined, undefined, { wakeWordRequired: true });
@@ -201,7 +201,7 @@ async function main() {
     }
 
     case 'shell': {
-      const shell = new MCCAShell({ simulate: SIMULATE });
+      const shell = new MCCAShell({ simulate: SIMULATE, persistAudit: true });
       await shell.startInteractiveREPL();
       break;
     }
@@ -296,10 +296,10 @@ async function main() {
     }
 
     case 'audit': {
-      const audit = new AuditLogger();
+      const audit = AuditLogger.persistent();
       const report = audit.verifyLog();
       console.log(`[MCCA Audit] Log: ${report.file ?? '(in-memory only)'}`);
-      console.log(`[MCCA Audit] Entries: ${report.entries} | Hash chain + HMAC signatures: ${report.ok ? 'PASS' : 'FAIL'}${report.error ? ` (${report.error})` : ''}`);
+      console.log(`[MCCA Audit] Entries: ${report.entries} | Hash chain + Ed25519 signatures: ${report.ok ? 'PASS' : 'FAIL'}${report.error ? ` (${report.error})` : ''}`);
       process.exitCode = report.ok ? 0 : 3;
       break;
     }

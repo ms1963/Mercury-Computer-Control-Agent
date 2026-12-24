@@ -18,6 +18,8 @@ export interface MCCAShellOptions {
   simulate?: boolean;
   /** Pre-built controller (tests). */
   os?: IOSController;
+  /** Persist the signed audit log to ~/.mcca/audit (default false: in-memory). */
+  persistAudit?: boolean;
 }
 
 /**
@@ -39,7 +41,7 @@ export class MCCAShell {
     this.options = optionsOrOs && typeof (optionsOrOs as IOSController).executeAction === 'function'
       ? { os: optionsOrOs as IOSController }
       : ((optionsOrOs as MCCAShellOptions) || {});
-    this.audit = new AuditLogger();
+    this.audit = this.options.persistAudit ? AuditLogger.persistent() : new AuditLogger();
     this.vault = new CredentialVault();
     this.rag = new DocRAGRetriever();
     this.recorder = new DemonstrationRecorder();
@@ -261,8 +263,8 @@ export class MCCAShell {
       case 'audit': {
         const ledger = this.audit.getLedger();
         const valid = this.audit.verifyIntegrity();
-        const lastHash = ledger[ledger.length - 1]?.signature || 'NONE';
-        return `Audit Ledger: ${ledger.length} entries (this session) | Hash chain + HMAC: ${valid ? 'VERIFIED (PASS)' : 'CORRUPTED'} | Head: ${lastHash}`;
+        const lastHash = ledger[ledger.length - 1]?.hash || 'NONE';
+        return `Audit Ledger: ${ledger.length} entries (this session) | Hash chain + Ed25519 signatures: ${valid ? 'VERIFIED (PASS)' : 'CORRUPTED'} | Head: ${lastHash}`;
       }
 
       case 'exit':

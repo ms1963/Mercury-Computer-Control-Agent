@@ -16,6 +16,8 @@ import type { TaskContext, TaskResult } from '../types/task.ts';
 export interface MCCAAgentOptions extends Omit<AgentRuntimeOptions, 'audit'> {
   displays?: DisplayManager;
   memoryDbPath?: string;
+  /** Persist the signed audit log to ~/.mcca/audit (default false: in-memory). */
+  persistAudit?: boolean;
 }
 
 /**
@@ -44,7 +46,7 @@ export class MCCAAgent {
       ? { os: optionsOrOs as IOSController, displays, memoryDbPath }
       : { displays, memoryDbPath, ...((optionsOrOs as MCCAAgentOptions) || {}) };
     this.approvalHandler = this.options.approvalHandler;
-    this.audit = new AuditLogger();
+    this.audit = this.options.persistAudit ? AuditLogger.persistent() : new AuditLogger();
     this.vault = new CredentialVault();
     this.rlEngine = new ReinforcementLearningEngine();
     this.displayManager = this.options.displays || new DisplayManager();
