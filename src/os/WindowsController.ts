@@ -102,13 +102,7 @@ $g.Dispose(); $bmp.Dispose()
       'Screenshot'
     );
     const buffer = Buffer.from(out, 'base64');
-    if (!isPng(buffer)) {
-      if (!this.isRealExecutor) {
-        // Test executors return placeholder text; keep it observable instead of crashing.
-        return { buffer: Buffer.from(out), width: w, height: h, timestamp: Date.now(), perceptualHash: 'test-executor' };
-      }
-      throw new Error('Screenshot did not produce a PNG image.');
-    }
+    if (!isPng(buffer)) throw new Error('Screenshot did not produce a PNG image.');
     const size = pngSize(buffer)!;
     return {
       buffer,

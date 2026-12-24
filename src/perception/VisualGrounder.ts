@@ -15,22 +15,31 @@ export interface IVLMProvider {
   groundElement(screenshotBase64: string, targetDescription: string, uiContext?: string): Promise<VLMProviderResponse>;
 }
 
+/** True for frames produced by the simulated desktop (VirtualOSController): JSON marked `simulated: true`, never a PNG. */
+export function parseSimulatedFrame(buf: Buffer | undefined): { elements: UIElement[] } | null {
+  if (!buf || buf.length === 0 || buf[0] !== 0x7b) return null;
+  try {
+    const frame = JSON.parse(buf.toString('utf-8'));
+    return frame && frame.simulated === true && Array.isArray(frame.elements) ? frame : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Offline grounder for the SIMULATED desktop only (VirtualOSController frames are JSON, not images).
- * It looks the target up in the element list embedded in the simulated frame. For real PNG
- * screenshots it always answers `found: false`; configure a real VLM provider for those.
+ * Grounder for the SIMULATED desktop only (`mcca demo --simulate`, the API option `simulate: true`, tests).
+ * It looks the target up in the element list embedded in the simulated frame. Anything else (a real
+ * PNG screenshot) is answered with `found: false`. AgentRuntime wires it only for simulated controllers.
  */
-export class DefaultVLMProvider implements IVLMProvider {
+export class SimulatedDesktopGrounder implements IVLMProvider {
   public async groundElement(
     screenshotBase64: string,
     targetDescription: string,
     uiContext?: string
   ): Promise<VLMProviderResponse> {
-    try {
-      const jsonStr = Buffer.from(screenshotBase64, 'base64').toString('utf-8');
-      const parsed = JSON.parse(jsonStr);
-
-      if (parsed && Array.isArray(parsed.elements)) {
+    {
+      const parsed = parseSimulatedFrame(Buffer.from(screenshotBase64, 'base64'));
+      if (parsed) {
         const query = targetDescription.toLowerCase();
         const matched = parsed.elements.find((el: UIElement) => {
           const label = (el.label || '').toLowerCase();
@@ -63,8 +72,6 @@ export class DefaultVLMProvider implements IVLMProvider {
           };
         }
       }
-    } catch {
-      // Non-JSON standard image
     }
 
     // No silent guessing: an element that cannot be located is reported as not found.
@@ -73,12 +80,12 @@ export class DefaultVLMProvider implements IVLMProvider {
 }
 
 export class VisualGrounder {
-  private vlmProvider: IVLMProvider;
+  private vlmProvider?: IVLMProvider;
   private a11yGrounder?: AccessibilityGrounder;
   private templateGrounder?: TemplateMatchingGrounder;
 
   constructor(
-    vlmProvider: IVLMProvider = new DefaultVLMProvider(),
+    vlmProvider?: IVLMProvider,
     a11yGrounder?: AccessibilityGrounder,
     templateGrounder: TemplateMatchingGrounder = new TemplateMatchingGrounder()
   ) {
@@ -157,7 +164,8 @@ export class VisualGrounder {
       }
     }
 
-    // 3. VLM / Perception Vision Fallback
+    // 3. Vision model (none configured: not found, never a guess)
+    if (!this.vlmProvider) return null;
     const base64 = capture.buffer.toString('base64');
     const response = await this.vlmProvider.groundElement(base64, targetDescription, uiContext);
 

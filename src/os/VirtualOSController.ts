@@ -80,6 +80,7 @@ export class VirtualOSController extends BaseOSController {
   public async captureScreen(region?: BoundingBox): Promise<ScreenCapture> {
     const activeApp = this.getActiveApp();
     const payload = JSON.stringify({
+      simulated: true,
       activeApp: activeApp?.name || 'Desktop',
       windowTitle: activeApp?.windowTitle || 'Desktop',
       elements: activeApp?.elements || [],

@@ -2,6 +2,7 @@ import type { IOCREngine } from './ocr/IOCREngine.ts';
 import { TesseractOCRFallback } from './ocr/TesseractOCRFallback.ts';
 import { EdgeDetectionSegmenter } from './ocr/EdgeDetectionSegmenter.ts';
 import { isPng } from './image/PngCodec.ts';
+import { parseSimulatedFrame } from './VisualGrounder.ts';
 import type { IOSController } from '../os/IOSController.ts';
 import type { BoundingBox, ActionPrimitive } from '../types/action.ts';
 import type {
@@ -117,15 +118,11 @@ export class UIElementAnalyzer {
     }
 
     const buf = capture.buffer;
-    if (buf && buf.length > 0 && buf[0] === 0x7b /* '{' simulated frame */) {
-      try {
-        const frame = JSON.parse(buf.toString('utf-8'));
-        for (const el of Array.isArray(frame.elements) ? frame.elements : []) {
-          if (!el?.box) continue;
-          detected.push({ id: String(el.id), label: String(el.label ?? el.id), role: (el.role as UIRole) || 'button', box: el.box });
-        }
-      } catch {
-        /* not a simulated frame */
+    const frame = parseSimulatedFrame(buf);
+    if (frame) {
+      for (const el of frame.elements) {
+        if (!el?.box) continue;
+        detected.push({ id: String(el.id), label: String(el.label ?? el.id), role: (el.role as UIRole) || 'button', box: el.box });
       }
     } else if (buf && isPng(buf)) {
       try {

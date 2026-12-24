@@ -22,11 +22,9 @@ export * from './safety/EmergencyKillSwitch.ts';
 export * from './safety/AuditLogger.ts';
 
 export * from './learning/WebSearchRetriever.ts';
-export * from './learning/SOPSynthesizer.ts';
 
 export * from './cli/TerminalController.ts';
 
-export * from './orchestrator/TaskPlanner.ts';
 export * from './orchestrator/ExecutionLoop.ts';
 
 export * from './integration/MercuryProtocol.ts';

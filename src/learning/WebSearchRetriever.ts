@@ -8,17 +8,6 @@ export interface ISearchProvider {
   search(query: string): Promise<SearchDocResult[]>;
 }
 
-/** Fixed result list. For tests only; never used as a default. */
-export class StaticSearchProvider implements ISearchProvider {
-  private results: SearchDocResult[];
-  constructor(results: SearchDocResult[] = []) {
-    this.results = results;
-  }
-  public async search(_query: string): Promise<SearchDocResult[]> {
-    return [...this.results];
-  }
-}
-
 /** SearXNG instance with the JSON API enabled (MCCA_SEARXNG_URL). */
 export class SearxngSearchProvider implements ISearchProvider {
   private baseUrl: string;

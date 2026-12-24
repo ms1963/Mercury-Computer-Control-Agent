@@ -19,7 +19,6 @@ export interface WebConsoleOptions {
   port?: number;
   /** Access token required for every /api call (default: random per start). */
   token?: string;
-  simulate?: boolean;
   htmlPath?: string;
   /** Audit log shown in the console and used for /metrics (default ~/.mcca/audit/audit.jsonl). */
   auditFile?: string;
@@ -86,7 +85,6 @@ export class WebConsoleServer {
       this.runtime = this.opts.createRuntime
         ? await this.opts.createRuntime()
         : await createAgentRuntime({
-            simulate: this.opts.simulate,
             // No interactive approvals in the browser yet: actions that need confirmation are refused.
             approvalHandler: async () => false,
             killSwitch: { handleSignals: false },
@@ -130,7 +128,6 @@ export class WebConsoleServer {
       return this.json(res, 200, {
         version: MCCA_VERSION,
         platform: process.platform,
-        simulate: !!this.opts.simulate,
         runtime: this.runtime
           ? { desktop: this.runtime.simulated ? 'simulated' : `real ${this.runtime.os.getPlatform()}`, planner: this.runtime.planner?.name ?? null }
           : null,
@@ -197,9 +194,9 @@ export class WebConsoleServer {
   }
 }
 
-/** mcca web [--port 3000] [--simulate] */
+/** mcca web [--port 3000]: always the real desktop (simulation is only for tests and `mcca demo --simulate`). */
 export async function cmdWeb(cli: CliArgs): Promise<void> {
-  const server = new WebConsoleServer({ port: parseInt(cli.flag('--port') || '3000', 10) || 3000, simulate: cli.simulate });
+  const server = new WebConsoleServer({ port: parseInt(cli.flag('--port') || '3000', 10) || 3000 });
   const port = await server.listen();
   console.log(`MCCA Web Console (local only): http://127.0.0.1:${port}/#token=${server.token}`);
   console.log(`Prometheus metrics: http://127.0.0.1:${port}/metrics`);

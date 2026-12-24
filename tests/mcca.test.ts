@@ -7,16 +7,14 @@ import { WindowsController } from '../src/os/WindowsController.ts';
 import { MacOSController } from '../src/os/MacOSController.ts';
 import { LinuxController } from '../src/os/LinuxController.ts';
 import { WorkerPool } from '../src/workers/WorkerPool.ts';
-import { VisualGrounder, DefaultVLMProvider } from '../src/perception/VisualGrounder.ts';
+import { VisualGrounder, SimulatedDesktopGrounder } from '../src/perception/VisualGrounder.ts';
 import { ScreenCapturer } from '../src/perception/ScreenCapturer.ts';
 import { AccessibilityTree } from '../src/perception/AccessibilityTree.ts';
 import { ActionValidator } from '../src/safety/ActionValidator.ts';
 import { EmergencyKillSwitch } from '../src/safety/EmergencyKillSwitch.ts';
 import { AuditLogger } from '../src/safety/AuditLogger.ts';
-import { SOPSynthesizer } from '../src/learning/SOPSynthesizer.ts';
-import { StaticSearchProvider, DuckDuckGoSearchProvider } from '../src/learning/WebSearchRetriever.ts';
+import { DuckDuckGoSearchProvider } from '../src/learning/WebSearchRetriever.ts';
 import { TerminalController } from '../src/cli/TerminalController.ts';
-import { TaskPlanner } from '../src/orchestrator/TaskPlanner.ts';
 import { ExecutionLoop } from '../src/orchestrator/ExecutionLoop.ts';
 import { MercuryAgentClient } from '../src/integration/MercuryAgentClient.ts';
 import { AppProfiler } from '../src/learning/AppProfiler.ts';
@@ -125,8 +123,8 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     assert.strictEqual(capturer.hasScreenChanged(capture), false);
     assert.ok(capturer.getLastCapture() !== null);
 
-    // Offline DefaultVLMProvider never guesses coordinates.
-    assert.strictEqual(await new VisualGrounder(new DefaultVLMProvider()).ground(capture, 'Start Menu'), null);
+    // Offline SimulatedDesktopGrounder never guesses coordinates.
+    assert.strictEqual(await new VisualGrounder(new SimulatedDesktopGrounder()).ground(capture, 'Start Menu'), null);
     // VLM double (real providers need network/API keys).
     const vlmDouble = {
       groundElement: async (_b64: string, target: string) => ({
@@ -184,21 +182,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     assert.strictEqual(logger.verifyIntegrity(), true);
   });
 
-  test('Learning & CLI Engines & TaskPlanner', async () => {
-    const synthesizer = new SOPSynthesizer(new StaticSearchProvider([{ title: 'Guide', snippet: 'Use templates', url: 'https://example.com' }]));
-    const sop = await synthesizer.learnAndSynthesize('Word', 'create business letter');
-    assert.strictEqual(sop.length, 4);
-    assert.strictEqual(synthesizer.lastReferences.length, 1);
-
-    const planner = new TaskPlanner(synthesizer);
-    const plan = await planner.plan({
-      taskId: 'plan-1',
-      goal: 'Write a Word document',
-      maxIterations: 5,
-      environment: 'desktop',
-    });
-    assert.strictEqual(plan.length, 4);
-
+  test('TerminalController runs a real command', async () => {
     const cli = new TerminalController();
     const res = await cli.runCommand('echo MCCA CLI Test');
     assert.strictEqual(res.exitCode, 0);
@@ -209,7 +193,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     const os = new VirtualOSController();
     await os.initialize();
 
-    const grounder = new VisualGrounder(new DefaultVLMProvider());
+    const grounder = new VisualGrounder(new SimulatedDesktopGrounder());
     const capturer = new ScreenCapturer(os);
     const validator = new ActionValidator();
     const killSwitch = new EmergencyKillSwitch();

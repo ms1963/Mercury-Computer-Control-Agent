@@ -2,7 +2,7 @@ import type { IOSController } from '../os/IOSController.ts';
 import { isSimulatedController } from '../os/IOSController.ts';
 import { createOSController } from '../os/OSControllerFactory.ts';
 import { ScreenCapturer } from '../perception/ScreenCapturer.ts';
-import { VisualGrounder, DefaultVLMProvider } from '../perception/VisualGrounder.ts';
+import { VisualGrounder, SimulatedDesktopGrounder } from '../perception/VisualGrounder.ts';
 import { ActionValidator } from '../safety/ActionValidator.ts';
 import { EmergencyKillSwitch, type KillSwitchOptions } from '../safety/EmergencyKillSwitch.ts';
 import { AuditLogger } from '../safety/AuditLogger.ts';
@@ -59,7 +59,8 @@ export async function createAgentRuntime(opts: AgentRuntimeOptions = {}): Promis
 
   const loop = new ExecutionLoop(
     os,
-    new VisualGrounder(new DefaultVLMProvider()),
+    // The element-list grounder understands only simulated frames; real desktops are grounded by the planner's model.
+    new VisualGrounder(simulated ? new SimulatedDesktopGrounder() : undefined),
     new ScreenCapturer(os),
     validator,
     killSwitch,
