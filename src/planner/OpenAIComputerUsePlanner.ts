@@ -1,6 +1,7 @@
 import type { ActionPrimitive, KeyModifier, MouseButton } from '../types/action.ts';
 import { type IActionPlanner, type PlannerDecision, type PlannerObservation, PlannerError } from './IActionPlanner.ts';
 import { postJson, type HttpOptions } from './ModelHttp.ts';
+import { UsageRecorder, type ModelUsage } from './UsageMeter.ts';
 import { splitCombo } from '../os/native/KeyMap.ts';
 import { LAUNCH_INPUT_SCHEMA, LAUNCH_TOOL_DESCRIPTION, LAUNCH_TOOL_NAME, parseLaunchInput } from './LaunchTool.ts';
 
@@ -25,6 +26,7 @@ When the goal is complete, reply with a short summary instead of another compute
  * State is carried with previous_response_id; each step answers the last computer_call with a screenshot.
  */
 export class OpenAIComputerUsePlanner implements IActionPlanner {
+  private readonly usage = new UsageRecorder();
   public readonly needsImage = true;
   public readonly name: string;
   private cfg: OpenAIComputerUseConfig;
@@ -42,6 +44,10 @@ export class OpenAIComputerUsePlanner implements IActionPlanner {
     this.previousResponseId = null;
     this.pendingCall = null;
     this.pendingFunctions = [];
+  }
+
+  public drainUsage(): Array<ModelUsage | null> {
+    return this.usage.drain();
   }
 
   public async decide(obs: PlannerObservation): Promise<PlannerDecision> {
@@ -104,6 +110,7 @@ export class OpenAIComputerUsePlanner implements IActionPlanner {
     if (this.previousResponseId) body.previous_response_id = this.previousResponseId;
 
     const data = await postJson(this.cfg.baseUrl || 'https://api.openai.com/v1/responses', { Authorization: `Bearer ${this.cfg.apiKey}` }, body, this.cfg);
+    this.usage.record(data);
     this.previousResponseId = data.id || null;
     return this.interpret(data.output || []);
   }

@@ -7,6 +7,8 @@ import { createOSController } from '../../os/OSControllerFactory.ts';
 import { decodePng, isPng } from '../../perception/image/PngCodec.ts';
 import { TesseractOCRFallback } from '../../perception/ocr/TesseractOCRFallback.ts';
 import { postJson } from '../../planner/ModelHttp.ts';
+import { createPlannerFromConfig } from '../../planner/PlannerFactory.ts';
+import { costSettingsFromEnv, formatUsd, pricesConfigured } from '../../planner/UsageMeter.ts';
 import { AuditLogger } from '../../safety/AuditLogger.ts';
 import { GlobalStopHotkey } from '../../safety/GlobalStopHotkey.ts';
 import { assessLaunch, launchAllowList } from '../../safety/guardrails/RiskClassifier.ts';
@@ -150,6 +152,38 @@ export async function checkRedaction(env: NodeJS.ProcessEnv = process.env, redac
   }
 }
 
+/** MCCA_PRICE_* and MCCA_MAX_COST_USD: valid values, and whether a set limit can actually be enforced. */
+export function checkCost(cfg: ResolvedConfig = loadConfig(), env: NodeJS.ProcessEnv = process.env): DoctorCheck {
+  let s: ReturnType<typeof costSettingsFromEnv>;
+  try {
+    s = costSettingsFromEnv(env);
+  } catch (err) {
+    return { name: 'Cost', status: 'fail', detail: (err as Error).message };
+  }
+  let providerReports = false;
+  try {
+    providerReports = !!createPlannerFromConfig(cfg)?.reportsCost;
+  } catch {
+    /* the Model check reports configuration errors */
+  }
+  const prices = pricesConfigured(s)
+    ? `configured prices ${formatUsd(s.inputPerMTok as number)} input / ${formatUsd(s.outputPerMTok as number)} output per million tokens`
+    : providerReports
+      ? 'cost reported by the provider (OpenRouter usage accounting)'
+      : null;
+  if (s.maxCostUsd !== undefined) {
+    if (!prices) {
+      return {
+        name: 'Cost',
+        status: 'fail',
+        detail: `MCCA_MAX_COST_USD=${s.maxCostUsd} cannot be enforced: this provider reports no cost and MCCA_PRICE_INPUT_PER_MTOK / MCCA_PRICE_OUTPUT_PER_MTOK are not set (tasks would stop at once)`,
+      };
+    }
+    return { name: 'Cost', status: 'ok', detail: `limit ${formatUsd(s.maxCostUsd)} per task; ${prices}` };
+  }
+  return { name: 'Cost', status: 'ok', detail: prices ? `tokens and ${prices}; no limit (MCCA_MAX_COST_USD)` : 'tokens from the provider usage fields; cost unknown (set MCCA_PRICE_INPUT_PER_MTOK and MCCA_PRICE_OUTPUT_PER_MTOK)' };
+}
+
 function checkAudit(): DoctorCheck {
   const file = AuditLogger.defaultLogFile();
   if (!fs.existsSync(file)) return { name: 'Audit log', status: 'ok', detail: 'empty, no task has run yet' };
@@ -176,6 +210,7 @@ export async function runDoctor(online: boolean): Promise<DoctorCheck[]> {
     await checkStopHotkey(),
     await checkLaunchAllowList(),
     await checkRedaction(),
+    checkCost(),
     checkAudit(),
   ];
 }

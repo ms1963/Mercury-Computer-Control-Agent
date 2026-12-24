@@ -14,6 +14,7 @@ import type { IActionPlanner } from '../planner/IActionPlanner.ts';
 import { EnterpriseSafetyGuardrailsEngine, type UserApprovalHandler } from '../safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
 import { loadConfig, type ResolvedConfig } from '../config/ConfigLoader.ts';
 import { ScreenshotRedactor } from '../safety/vault/ScreenshotRedactor.ts';
+import type { CostSettings } from '../planner/UsageMeter.ts';
 
 export interface AgentRuntimeOptions {
   simulate?: boolean;
@@ -31,6 +32,8 @@ export interface AgentRuntimeOptions {
   settleMs?: number;
   /** Default: from MCCA_REDACT_SCREENSHOTS / MCCA_REDACT_TYPES; null turns redaction off. */
   screenshotRedactor?: ScreenshotRedactor | null;
+  /** Default: MCCA_PRICE_* / MCCA_MAX_COST_USD, validated at the start of every task. */
+  costSettings?: CostSettings;
 }
 
 export interface AgentRuntime {
@@ -74,6 +77,7 @@ export async function createAgentRuntime(opts: AgentRuntimeOptions = {}): Promis
       planner: planner ?? undefined,
       settleMs: opts.settleMs,
       screenshotRedactor: opts.screenshotRedactor !== undefined ? opts.screenshotRedactor : ScreenshotRedactor.fromEnv(),
+      costSettings: opts.costSettings,
     }
   );
   return { os, loop, client: new MercuryAgentClient(loop), audit, killSwitch, validator, planner, simulated, config };

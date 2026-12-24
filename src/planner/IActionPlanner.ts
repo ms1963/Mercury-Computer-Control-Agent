@@ -1,6 +1,7 @@
 import type { IOSController } from '../os/IOSController.ts';
 import type { ActionPrimitive } from '../types/action.ts';
 import type { WindowInfo } from '../types/perception.ts';
+import type { ModelUsage } from './UsageMeter.ts';
 
 /** What happened to one action the planner proposed in the previous step. */
 export interface ActionOutcome {
@@ -46,10 +47,14 @@ export interface IActionPlanner {
   readonly name: string;
   /** True for planners that need real pixels (vision models); false for the scripted demo. */
   readonly needsImage: boolean;
+  /** True when the endpoint reports a per-call cost in its responses (OpenRouter). */
+  readonly reportsCost?: boolean;
   reset(goal: string): void;
   /** Optional one-time setup before the first observation (e.g. launching the demo app). */
   prepare?(os: IOSController, goal: string): Promise<void>;
   decide(observation: PlannerObservation): Promise<PlannerDecision>;
+  /** Usage of the model calls made since the last drain (null entries: the response had no usage fields). */
+  drainUsage?(): Array<ModelUsage | null>;
 }
 
 export class PlannerError extends Error {

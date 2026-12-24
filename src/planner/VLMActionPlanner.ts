@@ -2,6 +2,7 @@ import type { ActionPrimitive, KeyModifier, MouseButton } from '../types/action.
 import { parseLaunchInput } from './LaunchTool.ts';
 import { type IActionPlanner, type PlannerDecision, type PlannerObservation, PlannerError } from './IActionPlanner.ts';
 import { extractJsonObject, postJson, type HttpOptions } from './ModelHttp.ts';
+import { reportsCost, UsageRecorder, type ModelUsage } from './UsageMeter.ts';
 import { splitCombo } from '../os/native/KeyMap.ts';
 
 export interface VLMActionPlannerConfig extends HttpOptions {
@@ -49,6 +50,10 @@ Rules:
  * Works with OpenRouter, OpenAI, Anthropic, Gemini (OpenAI-compatible), Ollama, LM Studio, vLLM, …
  */
 export class VLMActionPlanner implements IActionPlanner {
+  private readonly usage = new UsageRecorder();
+  public get reportsCost(): boolean {
+    return reportsCost(this.cfg.baseUrl);
+  }
   public readonly needsImage = true;
   public readonly name: string;
   private cfg: VLMActionPlannerConfig;
@@ -76,6 +81,10 @@ export class VLMActionPlanner implements IActionPlanner {
     return lines.join('\n');
   }
 
+  public drainUsage(): Array<ModelUsage | null> {
+    return this.usage.drain();
+  }
+
   public async decide(obs: PlannerObservation): Promise<PlannerDecision> {
     if (!obs.mimeType.startsWith('image/')) {
       throw new PlannerError('The vision planner needs a real screenshot; simulated desktops only work with the scripted demo planner.');
@@ -95,6 +104,7 @@ export class VLMActionPlanner implements IActionPlanner {
         model: this.cfg.model,
         temperature: this.cfg.temperature ?? 0,
         max_tokens: 1200,
+        ...(reportsCost(this.cfg.baseUrl) ? { usage: { include: true } } : {}),
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           {
@@ -108,6 +118,7 @@ export class VLMActionPlanner implements IActionPlanner {
       },
       this.cfg
     );
+    this.usage.record(data);
     const content = data.choices?.[0]?.message?.content;
     const text = Array.isArray(content) ? content.map((c: any) => c.text || '').join('') : content;
     if (!text) throw new PlannerError('Model returned an empty reply.');
@@ -134,6 +145,7 @@ export class VLMActionPlanner implements IActionPlanner {
       },
       this.cfg
     );
+    this.usage.record(data);
     const text = (data.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
     if (!text) throw new PlannerError('Model returned an empty reply.');
     return text;

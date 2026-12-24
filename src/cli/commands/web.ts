@@ -14,6 +14,9 @@ import type { UserApprovalRequest } from '../../safety/guardrails/EnterpriseSafe
 import { describeAction } from '../../types/describeAction.ts';
 import { MCCA_VERSION } from '../../version.ts';
 import type { TaskEvent, TaskResult } from '../../types/task.ts';
+import type { UsageTotals } from '../../planner/UsageMeter.ts';
+import { prepareScreenshotForModel } from '../../perception/image/ScreenshotScaler.ts';
+import type { ScreenCapture } from '../../types/perception.ts';
 import { listLearnedProcedures } from './observe.ts';
 import type { CliArgs } from './CliArgs.ts';
 
@@ -53,7 +56,15 @@ interface TaskState {
   events: TaskEvent[];
   result?: TaskResult;
   error?: string;
+  /** Latest token/cost totals reported by the execution loop. */
+  usage?: UsageTotals;
+  /** Small previews of the images sent to the model, per step (memory only, never written to disk). */
+  previews: Map<number, { png: Buffer; redacted: boolean }>;
 }
+
+/** Longest edge of a step preview, and how many previews a task keeps. */
+const PREVIEW_EDGE = 240;
+const PREVIEW_LIMIT = 60;
 
 export interface TaskHistoryEntry {
   taskId: string;
@@ -65,6 +76,7 @@ export interface TaskHistoryEntry {
   outcome: string;
   message: string;
   iterations: number;
+  usage?: UsageTotals;
 }
 
 interface PendingApproval {
@@ -166,7 +178,18 @@ export class WebConsoleServer {
           : await createAgentRuntime({ killSwitch: { handleSignals: false } });
         rt.validator.getGuardrailsEngine().setApprovalHandler((req) => this.awaitOperatorApproval(req));
         rt.client.onEvent((e) => {
-          if (this.task && e.taskId === this.task.taskId) this.task.events.push({ ...e, screenshotBase64: undefined });
+          if (this.task && e.taskId === this.task.taskId) {
+            this.task.events.push({ ...e, screenshotBase64: undefined });
+            if (e.usage) this.task.usage = e.usage;
+          }
+        });
+        // Step previews are made from the image the model received (redacted when redaction is on), so they
+        // never show more than was sent; they stay in memory and are served only behind the token check.
+        rt.loop.setModelImageSink((img) => {
+          const t = this.task;
+          if (!t || img.taskId !== t.taskId || t.previews.size >= PREVIEW_LIMIT) return;
+          const small = prepareScreenshotForModel({ buffer: img.png, width: img.width, height: img.height } as ScreenCapture, PREVIEW_EDGE);
+          t.previews.set(img.step, { png: small.buffer, redacted: img.redacted });
         });
         this.runtime = rt;
         return rt;
@@ -260,6 +283,7 @@ export class WebConsoleServer {
               : 'failed',
       message: state.error ?? state.result?.message ?? '',
       iterations: state.result?.iterations ?? 0,
+      usage: state.result?.usage ?? state.usage,
     };
     this.history = [entry, ...this.history].slice(0, HISTORY_LIMIT);
     const file = this.historyPath();
@@ -405,6 +429,13 @@ export class WebConsoleServer {
       }
       return;
     }
+    if (req.method === 'GET' && url.pathname === '/api/preview') {
+      const p = this.task?.previews.get(Number(url.searchParams.get('step')));
+      if (!p) return this.json(res, 404, { error: 'No preview for this step' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'Content-Length': p.png.length });
+      res.end(p.png);
+      return;
+    }
     if (req.method === 'GET' && url.pathname === '/api/approval') {
       return this.json(res, 200, { approvals: this.pendingList() });
     }
@@ -424,7 +455,7 @@ export class WebConsoleServer {
       if (goal.length > 2000) return this.json(res, 400, { error: 'goal is too long (max 2000 characters)' });
       const steps = Math.max(1, Math.min(200, Number(body.steps) || 25));
       // Claim the slot before awaiting runtime creation so a second POST gets 409 instead of racing.
-      const state: TaskState = { taskId: `web-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, goal, startedAt: Date.now(), running: true, events: [] };
+      const state: TaskState = { taskId: `web-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, goal, startedAt: Date.now(), running: true, events: [], previews: new Map() };
       const previous = this.task;
       this.task = state;
       let runtime: AgentRuntime;
@@ -472,6 +503,8 @@ export class WebConsoleServer {
       eventCount: t.events.length,
       result: t.result ?? null,
       error: t.error ?? null,
+      usage: t.result?.usage ?? t.usage ?? null,
+      previews: [...t.previews.entries()].map(([step, p]) => ({ step, redacted: p.redacted })),
     };
   }
 }

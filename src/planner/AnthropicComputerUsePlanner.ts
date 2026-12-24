@@ -1,6 +1,7 @@
 import type { ActionPrimitive } from '../types/action.ts';
 import { type ActionOutcome, type IActionPlanner, type PlannerDecision, type PlannerObservation, PlannerError } from './IActionPlanner.ts';
 import { postJson, type HttpOptions } from './ModelHttp.ts';
+import { UsageRecorder, type ModelUsage } from './UsageMeter.ts';
 import { splitCombo } from '../os/native/KeyMap.ts';
 import { LAUNCH_INPUT_SCHEMA, LAUNCH_TOOL_DESCRIPTION, LAUNCH_TOOL_NAME, parseLaunchInput } from './LaunchTool.ts';
 
@@ -37,6 +38,7 @@ When the goal is complete, reply with a short summary and stop calling tools. If
  * Coordinates refer to the screenshot we send; the ExecutionLoop maps them back to screen pixels.
  */
 export class AnthropicComputerUsePlanner implements IActionPlanner {
+  private readonly usage = new UsageRecorder();
   public readonly needsImage = true;
   public readonly name: string;
   private cfg: AnthropicComputerUseConfig;
@@ -55,6 +57,10 @@ export class AnthropicComputerUsePlanner implements IActionPlanner {
 
   private image(obs: PlannerObservation) {
     return { type: 'image', source: { type: 'base64', media_type: obs.mimeType, data: obs.screenshot.toString('base64') } };
+  }
+
+  public drainUsage(): Array<ModelUsage | null> {
+    return this.usage.drain();
   }
 
   public async decide(obs: PlannerObservation): Promise<PlannerDecision> {
@@ -90,6 +96,7 @@ export class AnthropicComputerUsePlanner implements IActionPlanner {
       },
       this.cfg
     );
+    this.usage.record(data);
     const content: any[] = data.content || [];
     this.messages.push({ role: 'assistant', content });
     return this.interpret(content);

@@ -17,6 +17,7 @@ import { isSimulatedController } from '../os/IOSController.ts';
 import { prepareScreenshotForModel, type PreparedScreenshot } from '../perception/image/ScreenshotScaler.ts';
 import { isPng } from '../perception/image/PngCodec.ts';
 import type { ScreenshotRedactor } from '../safety/vault/ScreenshotRedactor.ts';
+import { CostTracker, costSettingsFromEnv, formatUsage, pricesConfigured, type CostSettings } from '../planner/UsageMeter.ts';
 
 export interface ExecutionLoopOptions {
   /** Model-driven planner. Without one, only the simulated desktop demo can run. */
@@ -27,6 +28,20 @@ export interface ExecutionLoopOptions {
   maxModelEdge?: number;
   /** Masks sensitive text in screenshots before they reach the model (MCCA_REDACT_SCREENSHOTS). */
   screenshotRedactor?: ScreenshotRedactor | null;
+  /** Prices and spending limit. Default: read and validated from the environment at the start of every task. */
+  costSettings?: CostSettings;
+  /** Receives the image of every step exactly as sent to the model (after redaction and scaling). */
+  onModelImage?: (image: ModelImage) => void;
+}
+
+export interface ModelImage {
+  taskId: string;
+  step: number;
+  png: Buffer;
+  width: number;
+  height: number;
+  /** True when screenshot redaction was active for this image. */
+  redacted: boolean;
 }
 
 /**
@@ -73,6 +88,10 @@ export class ExecutionLoop {
     this.options.planner = planner;
   }
 
+  public setModelImageSink(sink: ((image: ModelImage) => void) | undefined): void {
+    this.options.onModelImage = sink;
+  }
+
   public getPlanner(): IActionPlanner | undefined {
     return this.options.planner;
   }
@@ -98,13 +117,23 @@ export class ExecutionLoop {
   private async runTask(context: TaskContext, onEvent?: (event: TaskEvent) => void): Promise<TaskResult> {
     let eventsCount = 0;
     const simulated = this.isSimulated();
+    let costSettings: CostSettings = {};
+    let costSettingsError: string | null = null;
+    try {
+      costSettings = this.options.costSettings ?? costSettingsFromEnv();
+    } catch (err: any) {
+      costSettingsError = err.message;
+    }
+    const costs = new CostTracker(costSettings);
     const emit = (event: Omit<TaskEvent, 'taskId' | 'timestamp'>) => {
       eventsCount++;
       onEvent?.({ taskId: context.taskId, timestamp: Date.now(), ...event });
     };
     const finish = (success: boolean, message: string, iterations: number, extra: Partial<TaskResult> = {}): TaskResult => {
-      emit({ eventType: success ? 'COMPLETED' : 'FAILED', description: message, isTerminal: true, error: success ? undefined : message });
-      this.audit.log(success ? 'TASK_COMPLETED' : 'TASK_FAILED', { taskId: context.taskId, message, iterations });
+      const totals = costs.get();
+      const usage = totals.calls > 0 ? totals : undefined;
+      emit({ eventType: success ? 'COMPLETED' : 'FAILED', description: message, isTerminal: true, error: success ? undefined : message, usage });
+      this.audit.log(success ? 'TASK_COMPLETED' : 'TASK_FAILED', { taskId: context.taskId, message, iterations, usage });
       return {
         success,
         taskId: context.taskId,
@@ -113,6 +142,7 @@ export class ExecutionLoop {
         auditSignature: this.audit.getLedger().slice(-1)[0]?.signature,
         eventsCount,
         simulated,
+        usage,
         ...extra,
       };
     };
@@ -134,6 +164,8 @@ export class ExecutionLoop {
         this.audit.log('STOP_HOTKEY', { taskId: context.taskId, ...hk });
       }
     }
+
+    if (costSettingsError) return finish(false, costSettingsError, 0);
 
     // 1. Goal-level safety gate (before anything is planned or executed)
     const gate = this.goalGate.assess(context.goal);
@@ -158,6 +190,34 @@ export class ExecutionLoop {
       );
     }
     planner.reset(context.goal);
+    planner.drainUsage?.();
+    if (costs.maxCostUsd !== undefined && planner.drainUsage && !planner.reportsCost && !pricesConfigured(costSettings)) {
+      return finish(
+        false,
+        `MCCA_MAX_COST_USD is set, but the cost of ${planner.name} calls cannot be determined: this provider reports no cost and MCCA_PRICE_INPUT_PER_MTOK / MCCA_PRICE_OUTPUT_PER_MTOK are not set. Set the prices or remove the limit.`,
+        0,
+        { costLimited: true }
+      );
+    }
+    /** Books the usage of the calls made since the last drain; returns a stop reason when the limit applies. */
+    const account = (iteration: number): string | null => {
+      const records = planner.drainUsage?.() ?? [];
+      if (records.length === 0) return null;
+      for (const raw of records) {
+        const u = costs.add(raw);
+        this.audit.log('MODEL_USAGE', {
+          taskId: context.taskId,
+          iteration,
+          inputTokens: u?.inputTokens ?? null,
+          outputTokens: u?.outputTokens ?? null,
+          costUsd: u?.costUsd ?? null,
+          costSource: u ? u.costSource : 'no usage data',
+        });
+      }
+      const usage = costs.get();
+      emit({ eventType: 'USAGE', description: `Step ${iteration}: ${formatUsage(usage)}`, usage });
+      return costs.limitReason();
+    };
     try {
       if (planner.prepare) await this.untilKilled(planner.prepare(this.os, context.goal));
     } catch (err: any) {
@@ -231,6 +291,13 @@ export class ExecutionLoop {
       const prepared: PreparedScreenshot = planner.needsImage
         ? prepareScreenshotForModel(modelCapture, this.options.maxModelEdge ?? 1366)
         : { buffer: capture.buffer, mimeType: 'application/json', width: capture.width, height: capture.height, scaleX: 1, scaleY: 1 };
+      if (prepared.mimeType === 'image/png' && this.options.onModelImage) {
+        try {
+          this.options.onModelImage({ taskId: context.taskId, step: iteration, png: prepared.buffer, width: prepared.width, height: prepared.height, redacted: !!redactor });
+        } catch {
+          // A preview consumer must never break the task.
+        }
+      }
 
       let decision: PlannerDecision;
       try {
@@ -248,9 +315,11 @@ export class ExecutionLoop {
           platform: this.os.getPlatform(),
         }));
       } catch (err: any) {
+        account(iteration);
         if (this.killSwitch.isEmergencyStopped()) return stopped(iteration);
         return finish(false, `Planner error (${planner.name}): ${err.message}`, iteration);
       }
+      const limit = account(iteration);
 
       if (decision.kind === 'done') {
         if (lastAction && previousStateId) {
@@ -259,6 +328,8 @@ export class ExecutionLoop {
         return finish(true, decision.summary, iteration, { generatedArtifactPath: decision.artifactPath });
       }
       if (decision.kind === 'fail') return finish(false, decision.reason, iteration);
+      // The limit stops the task before the actions of the call that reached it are executed.
+      if (limit) return finish(false, limit, iteration, { costLimited: true });
 
       // 5. Guard + execute every proposed action
       const outcomes: ActionOutcome[] = [];
