@@ -1,4 +1,4 @@
-name: MCCA Automated Multi-Platform Release
+name: Release
 
 on:
   push:
@@ -27,25 +27,28 @@ jobs:
       - name: Prepare Release Archives
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$PKG_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION" >&2
+            exit 1
+          fi
           mkdir -p dist/release
+          # Everything the program needs at runtime (assets/ holds the web console logo) plus docs.
+          COMMON="bin src web assets package.json package-lock.json tsconfig.json README.md INSTALL.md GUIDE.md MERCURY_INTEGRATION.md CHANGELOG.md LICENSE env.example env.openrouter.example env.ollama.example"
+          for p in $COMMON install.sh install.ps1; do
+            [ -e "$p" ] || { echo "Missing release path: $p" >&2; exit 1; }
+          done
 
-          # 1. Linux / macOS Tarball bundle
-          tar -czf "dist/release/mcca-${GITHUB_REF_NAME}-unix.tar.gz" \
-            --exclude="node_modules" \
-            --exclude=".git" \
-            --exclude="dist" \
-            bin src web circuits package.json README.md LICENSE install.sh
+          # 1. Linux / macOS tarball
+          tar -czf "dist/release/mcca-${GITHUB_REF_NAME}-unix.tar.gz" $COMMON install.sh
 
-          # 2. Windows Zip bundle
-          zip -r -q "dist/release/mcca-${GITHUB_REF_NAME}-windows.zip" \
-            bin src web circuits package.json README.md LICENSE install.ps1 \
-            -x "node_modules/*" ".git/*" "dist/*"
+          # 2. Windows zip
+          zip -r -q "dist/release/mcca-${GITHUB_REF_NAME}-windows.zip" $COMMON install.ps1
 
-          # 3. Universal Full Project Zip
-          zip -r -q "dist/release/mcca-project-v${VERSION}.zip" . \
-            -x "node_modules/*" ".git/*" "dist/*"
+          # 3. Full project (tracked files only, including tests, Docker files and CI)
+          git archive --format=zip --prefix="mcca-${VERSION}/" -o "dist/release/mcca-project-v${VERSION}.zip" HEAD
 
-          # 4. Generate SHA-256 Checksums
+          # 4. SHA-256 checksums
           cd dist/release
           sha256sum * > SHA256SUMS.txt
           cd ../..
