@@ -19,6 +19,14 @@ export interface PluginExecutionResult {
   executionDurationMs: number;
 }
 
+/**
+ * Registry and runner for small generated helper scripts.
+ *
+ * SECURITY: node:vm is NOT a security sandbox. Code run here can escape the context and access the
+ * host process. Only execute plugin source you trust (or that a human reviewed); never feed raw model
+ * output or untrusted input into executeSandboxed(). The timeout only bounds synchronous execution.
+ * This module is a library component and is not wired into the default agent runtime.
+ */
 export class DynamicMicroPluginSynthesizer extends EventEmitter {
   private registry: Map<string, MicroPlugin> = new Map();
   private maxExecutionTimeoutMs: number = 3000;

@@ -124,7 +124,9 @@ export * from './safety/guardrails/InjectionDetector.ts';
 export * from './safety/guardrails/RiskClassifier.ts';
 export * from './safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
 
-// Cognitive Horizons 1 through 7: Duplex Streaming, Swarm Mesh, In-Process Spy, Video SOP Mining, Micro-Plugins, Audio Monitor, ZK Prover
+// Library / experimental modules (not wired into the default runtime): duplex streaming, swarm mesh over HTTP,
+// in-process accessibility spy, video SOP mining, micro-plugins (node:vm, not a security sandbox), audio monitor,
+// Ed25519 compliance attestation (not zero-knowledge)
 export * from './perception/streaming/DuplexVisualStreamingEngine.ts';
 export * from './agent/swarm/MCCASwarmMesh.ts';
 export * from './perception/accessibility/InProcessAccessibilitySpy.ts';

@@ -170,7 +170,7 @@ export class PrometheusMetricsExporter {
         {
           resource: {
             attributes: [
-              { key: 'service.name', value: { stringValue: 'mcca-core' } },
+              { key: 'service.name', value: { stringValue: 'mcca' } },
               { key: 'telemetry.sdk.language', value: { stringValue: 'typescript' } },
             ],
           },

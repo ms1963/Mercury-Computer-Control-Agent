@@ -88,7 +88,6 @@ describe('MCCA Quality & Enterprise Functionality Measures Test Suite', () => {
     collector.recordAction(4, 'a11y');
     collector.recordAction(1800, 'vlm');
     collector.recordRecovery();
-    collector.recordPipelineSpeedup(4.5);
 
     const snap = collector.getSnapshot();
     assert.strictEqual(snap.totalTasksExecuted, 1);
@@ -97,7 +96,8 @@ describe('MCCA Quality & Enterprise Functionality Measures Test Suite', () => {
     assert.strictEqual(snap.vlmGroundingHits, 1);
     assert.strictEqual(snap.fastPathRatio, 0.67);
     assert.strictEqual(snap.selfHealingRecoveries, 1);
-    assert.strictEqual(snap.averageSpeedupFactor, 4.5);
+    assert.strictEqual(snap.averageActionLatencyMs, 602);
+    assert.ok(!('averageSpeedupFactor' in snap));
 
     const otel = collector.toOpenTelemetryFormat();
     assert.strictEqual(otel.resource.attributes['service.name'], 'mcca-computer-control-agent');

@@ -89,7 +89,13 @@ export class TerminalController {
     let program = file;
     let argv = args;
     if (process.platform === 'win32' && WINDOWS_BUILTINS.has(file.toLowerCase())) {
-      // cmd.exe built-ins have no executable; the arguments were already checked for shell syntax.
+      // cmd.exe built-ins have no executable and must go through cmd.exe /c. cmd.exe re-parses its
+      // command line, so arguments with cmd metacharacters are refused here (runArgs is public and
+      // may be called without the runCommand classifier).
+      const unsafe = [file, ...args].find((a) => /[&|<>^%!"\r\n]/.test(a));
+      if (unsafe !== undefined) {
+        return Promise.resolve({ stdout: '', stderr: `Refused: cmd.exe metacharacters in argument "${unsafe}".`, exitCode: 126, durationMs: 0 });
+      }
       program = 'cmd.exe';
       argv = ['/d', '/c', file, ...args];
     }

@@ -26,6 +26,12 @@ export interface TriageDecision {
   };
 }
 
+/**
+ * Keyword-based heuristic router (System-1 reflex vs. System-2 deliberation).
+ * Routing is by regular expressions only; it does not call a model. When the caller does not pass
+ * `estimatedConfidence`, a heuristic default of 0.90 is assumed (reported in the decision's rationale).
+ * Library component: not wired into the default agent runtime.
+ */
 export class JevReflexTriagePipeline extends EventEmitter {
   private minReflexConfidence: number;
   private highRiskKeywords: RegExp;
@@ -80,7 +86,7 @@ export class JevReflexTriagePipeline extends EventEmitter {
       confidence,
       bypassVlmReasoning: bypassVlm,
       requiresOperatorConfirmation: requiresConfirm,
-      rationale,
+      rationale: request.estimatedConfidence === undefined ? `${rationale} (confidence: heuristic default)` : rationale,
       fastPathAction: bypassVlm ? {
         actionType: request.actionHint || 'launch',
         target: request.targetApp || 'DefaultDesktopTarget'

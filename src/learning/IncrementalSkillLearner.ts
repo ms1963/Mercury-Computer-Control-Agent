@@ -113,7 +113,7 @@ export class IncrementalSkillLearner {
       executionCount: 1,
       successCount: 1,
       confidence: 0.75,
-      averageDurationMs: trace.reduce((acc, t) => acc + (t.durationMs || 300), 0),
+      averageDurationMs: trace.reduce((acc, t) => acc + (t.durationMs ?? 0), 0),
       lastUsed: Date.now(),
     };
 

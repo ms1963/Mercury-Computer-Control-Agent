@@ -111,7 +111,7 @@ export class VisualGrounder {
     targetDescription: string,
     uiContext?: string
   ): Promise<{ element: UIElement; clickCoordinates: { x: number; y: number }; source?: string } | null> {
-    // 1. Ultra-fast local Accessibility Tree Fast-Path (< 5ms)
+    // 1. Local accessibility-tree lookup (no network or model call)
     if (this.a11yGrounder) {
       const a11yResult = this.a11yGrounder.queryElement(targetDescription);
       if (a11yResult.found && a11yResult.confidence >= 0.75 && a11yResult.node) {
@@ -138,7 +138,7 @@ export class VisualGrounder {
       }
     }
 
-    // 2. High-speed local Template & Perceptual Icon Cache (< 10ms)
+    // 2. Local template / perceptual icon cache (no network or model call)
     if (this.templateGrounder) {
       const templateResult = this.templateGrounder.match(targetDescription, {
         screenshot: capture.buffer,

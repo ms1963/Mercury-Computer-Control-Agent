@@ -19,6 +19,9 @@ export interface SelfHealingResult<T> {
  * Self-Healing Action Recovery Engine.
  * Enhances execution reliability by diagnosing failure modes (shifted coordinates,
  * modal dialogs blocking input, stale handles) and applying automated recovery remedies.
+ *
+ * Note: diagnosis returns the NAME of the selected remedy; carrying out the remedy (re-grounding,
+ * dismissing a dialog, ...) is the caller's job. Library component, not wired into the default runtime.
  */
 export class SelfHealingExecutionEngine {
   private options: Required<SelfHealingOptions>;

@@ -193,3 +193,7 @@ export class WebRTCSwarmSignaler extends EventEmitter {
     };
   }
 }
+
+/** Accurate name for the HTTP-based peer signaler (WebRTCSwarmSignaler is kept for compatibility). */
+export const HttpSwarmSignaler = WebRTCSwarmSignaler;
+export type HttpSwarmSignaler = WebRTCSwarmSignaler;
