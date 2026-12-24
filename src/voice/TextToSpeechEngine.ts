@@ -90,23 +90,23 @@ export class TextToSpeechEngine {
 
   private async speakNativeOS(text: string): Promise<void> {
     return new Promise((resolve) => {
-      const sanitized = text.replace(/"/g, '\\"');
-      let command = 'echo';
-      let args = [sanitized];
-
+      // Text is passed as an argument or environment variable, never interpolated into a shell/script.
+      let command = '';
+      let args: string[] = [];
+      const env = { ...process.env, MCCA_TTS_TEXT: text };
       if (process.platform === 'darwin') {
         command = 'say';
-        args = [sanitized];
+        args = ['--', text];
       } else if (process.platform === 'win32') {
         command = 'powershell';
-        args = ['-Command', `Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak("${sanitized}")`];
-      } else if (process.platform === 'linux') {
+        args = ['-NoProfile', '-Command', 'Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:MCCA_TTS_TEXT)'];
+      } else {
         command = 'espeak';
-        args = [sanitized];
+        args = ['--', text];
       }
 
       try {
-        const proc = spawn(command, args, { stdio: 'ignore' });
+        const proc = spawn(command, args, { stdio: 'ignore', env });
         this.activePlaybackProcess = proc;
         proc.on('close', () => {
           this.activePlaybackProcess = null;

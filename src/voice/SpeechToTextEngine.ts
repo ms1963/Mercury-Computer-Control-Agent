@@ -1,7 +1,16 @@
-export type STTProviderType = 'mock' | 'whisper-local' | 'whisper-api' | 'native-os';
+import type { Transcriber } from './WhisperTranscriber.ts';
+
+/** 'text' = transcripts are pushed in via ingestSpokenText(); 'whisper-api' = microphone audio is transcribed. */
+export type STTProviderType = 'text' | 'mock' | 'whisper-api';
 
 export interface STTConfig {
   provider?: STTProviderType;
+  /** Required for audio input: turns finished utterances (PCM) into text. */
+  transcriber?: Transcriber;
+  /** Utterances shorter than this are ignored (ms). Default 300. */
+  minUtteranceMs?: number;
+  /** Utterances are cut after this length (ms). Default 30000. */
+  maxUtteranceMs?: number;
   wakeWords?: string[];
   sampleRate?: number;
   vadEnergyThreshold?: number;
@@ -17,15 +26,22 @@ export interface TranscriptionEvent {
 }
 
 export class SpeechToTextEngine {
-  private config: Required<STTConfig>;
+  private config: Required<Omit<STTConfig, 'transcriber'>>;
+  private transcriber?: Transcriber;
+  private bufferedBytes = 0;
+  private errorListeners: Array<(err: Error) => void> = [];
+  private pending: Promise<void> = Promise.resolve();
   private isListening: boolean = false;
   private currentUtteranceBuffer: Buffer[] = [];
   private lastVoiceTimestamp: number = 0;
   private listeners: Array<(event: TranscriptionEvent) => Promise<void> | void> = [];
 
   constructor(config: STTConfig = {}) {
+    this.transcriber = config.transcriber;
     this.config = {
-      provider: config.provider || 'mock',
+      provider: config.provider || (config.transcriber ? 'whisper-api' : 'text'),
+      minUtteranceMs: config.minUtteranceMs ?? 300,
+      maxUtteranceMs: config.maxUtteranceMs ?? 30000,
       wakeWords: (config.wakeWords || ['mercury', 'hey mercury', 'mcca']).map(w => w.toLowerCase()),
       sampleRate: config.sampleRate ?? 16000,
       vadEnergyThreshold: config.vadEnergyThreshold ?? 0.02,
@@ -54,16 +70,39 @@ export class SpeechToTextEngine {
     };
   }
 
+  public onError(listener: (err: Error) => void): void {
+    this.errorListeners.push(listener);
+  }
+
+  public hasTranscriber(): boolean {
+    return !!this.transcriber;
+  }
+
+  /** Resolves when all utterances handed to the transcriber so far have been processed. */
+  public async flush(): Promise<void> {
+    await this.pending;
+  }
+
+  /**
+   * Feeds raw 16-bit mono PCM. Energy-based voice activity detection groups speech into utterances;
+   * after `silenceTimeoutMs` of silence the utterance is transcribed and dispatched like typed text.
+   */
   public processAudioChunk(chunk: Buffer): void {
     if (!this.isListening) return;
 
     const rms = this.calculateRMS(chunk);
     const now = Date.now();
+    const bytesPerMs = (this.config.sampleRate * 2) / 1000;
 
     if (rms >= this.config.vadEnergyThreshold) {
       this.lastVoiceTimestamp = now;
       this.currentUtteranceBuffer.push(chunk);
+      this.bufferedBytes += chunk.length;
+      if (this.bufferedBytes / bytesPerMs >= this.config.maxUtteranceMs) this.finalizeUtterance();
     } else if (this.currentUtteranceBuffer.length > 0) {
+      // keep trailing silence so word endings are not clipped
+      this.currentUtteranceBuffer.push(chunk);
+      this.bufferedBytes += chunk.length;
       if (now - this.lastVoiceTimestamp >= this.config.silenceTimeoutMs) {
         this.finalizeUtterance();
       }
@@ -107,7 +146,20 @@ export class SpeechToTextEngine {
   }
 
   private finalizeUtterance(): void {
+    const pcm = Buffer.concat(this.currentUtteranceBuffer);
     this.currentUtteranceBuffer = [];
+    this.bufferedBytes = 0;
+    const durationMs = pcm.length / ((this.config.sampleRate * 2) / 1000);
+    if (!this.transcriber || durationMs < this.config.minUtteranceMs) return;
+    const transcriber = this.transcriber;
+    this.pending = this.pending.then(async () => {
+      try {
+        const text = await transcriber.transcribe(pcm, this.config.sampleRate);
+        if (text) await this.ingestSpokenText(text, true, 0.9);
+      } catch (err: any) {
+        for (const l of this.errorListeners) l(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
   }
 
   private calculateRMS(buffer: Buffer): number {

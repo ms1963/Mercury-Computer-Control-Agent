@@ -17,6 +17,10 @@ import type { TaskResult } from '../src/types/task.ts';
 import { MCPServer } from '../src/mcp/MCPServer.ts';
 import { MCCAAgent } from '../src/agent/MCCAAgent.ts';
 import { ConversationalVoiceBridge } from '../src/voice/ConversationalVoiceBridge.ts';
+import { SpeechToTextEngine } from '../src/voice/SpeechToTextEngine.ts';
+import { TextToSpeechEngine } from '../src/voice/TextToSpeechEngine.ts';
+import { WhisperApiTranscriber } from '../src/voice/WhisperTranscriber.ts';
+import { MicrophoneRecorder, detectRecorder } from '../src/voice/MicrophoneRecorder.ts';
 
 const args = process.argv.slice(2);
 const command = args[0]?.toLowerCase() || 'help';
@@ -82,7 +86,8 @@ Usage:
   mcca shell                         # Interactive administrative terminal & REPL
   mcca demo [word|powerpoint]        # Scripted demo on the SIMULATED desktop (no AI, no real OS)
   mcca observe <approve|run|pause|stop|status>  # Multi-screen observational learning mode
-  mcca listen                        # Start hands-free bidirectional duplex voice assistant
+  mcca listen [--no-wake-word]       # Voice commands: microphone + Whisper-compatible STT
+                                     # (needs MCCA_STT_API_KEY or OPENAI_API_KEY, and arecord/sox/ffmpeg)
   mcca mcp [install]                 # Run as Model Context Protocol (MCP) server or install to Claude Desktop
   mcca config                        # Show active configuration settings
   mcca web [--port 3000]             # Serve the web console on 127.0.0.1 only
@@ -181,22 +186,40 @@ async function main() {
     }
 
     case 'listen': {
-      console.log('[MCCA Voice] Initializing bidirectional duplex voice assistant...');
-      const agent = new MCCAAgent({ simulate: SIMULATE, persistAudit: true });
+      // Real voice input: microphone recorder process -> VAD -> Whisper-compatible transcription.
+      const transcriber = WhisperApiTranscriber.fromEnv();
+      if (!transcriber) {
+        console.error('[MCCA Voice] No speech-to-text endpoint configured. Set MCCA_STT_API_KEY (or OPENAI_API_KEY) and optionally MCCA_STT_BASE_URL / MCCA_STT_MODEL.');
+        process.exit(1);
+      }
+      const recorderCmd = await detectRecorder(16000);
+      if (!recorderCmd) {
+        console.error('[MCCA Voice] No audio recorder found. Install arecord (alsa-utils), sox or ffmpeg, or set MCCA_MIC_COMMAND.');
+        process.exit(1);
+      }
+      const agent = new MCCAAgent({ simulate: SIMULATE, persistAudit: true, approvalHandler: async () => false });
       await agent.initialize();
-      // Bridge signature is (stt?, tts?, config); default engines are used here.
-      const bridge = new ConversationalVoiceBridge(undefined, undefined, { wakeWordRequired: true });
-      bridge.onUserCommand(async (command) => {
-        const res = await agent.submitTask({
-          taskId: `voice-${Date.now()}`,
-          goal: command,
-          maxIterations: 12,
-          environment: 'desktop'
-        });
-        return res.success ? `Done: ${command}` : `I could not complete: ${command}`;
+      if (agent.isSimulated()) console.log(SIMULATION_BANNER);
+      const stt = new SpeechToTextEngine({ transcriber, sampleRate: 16000 });
+      const tts = new TextToSpeechEngine({ provider: args.includes('--no-speech') ? 'mock' : 'native-os' });
+      const bridge = new ConversationalVoiceBridge(stt, tts, { wakeWordRequired: !args.includes('--no-wake-word') });
+      bridge.onUserCommand(async (spoken) => {
+        console.log(`[MCCA Voice] Heard: "${spoken}"`);
+        const res = await agent.submitTask({ taskId: `voice-${Date.now()}`, goal: spoken, maxIterations: 25, environment: 'desktop' });
+        printResult(res);
+        return res.success ? `Done: ${spoken}` : `I could not complete that. ${res.message || ''}`;
       });
-      bridge.getSTT().startListening();
-      console.log('[MCCA Voice] Listening. Say "Mercury, <goal>". Press Ctrl+C to stop.');
+      stt.onError((err) => console.error(`[MCCA Voice] ${err.message}`));
+      const mic = new MicrophoneRecorder(recorderCmd);
+      stt.startListening();
+      mic.start((pcm) => stt.processAudioChunk(pcm), (err) => {
+        console.error(`[MCCA Voice] Microphone error: ${err.message}`);
+        process.exit(1);
+      });
+      console.log(`[MCCA Voice] Recording with: ${mic.describe()}`);
+      console.log(`[MCCA Voice] Transcribing with: ${transcriber.name}`);
+      console.log('[MCCA Voice] Say "Mercury, <goal>". Risky goals are denied in voice mode. Press Ctrl+C to stop.');
+      process.on('SIGINT', () => { mic.stop(); process.exit(0); });
       break;
     }
 
