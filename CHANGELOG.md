@@ -5,12 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [0.7.1] - 2026-12-24
 
-Documentation-only patch release; no code changes compared with 0.7.0.
+Documentation patch release; no runtime code changes compared with 0.7.0.
 
 ### Changed
 - The release archives now contain the corrected documentation and the real README captures. The v0.7.0 archives still said that no model API key was available and showed captures from a scripted local endpoint; that was corrected in the repository after the v0.7.0 tag (see the correction note under 0.7.0).
 - Live verification facts, now in the packaged docs: OpenRouter with `anthropic/claude-sonnet-5.6`; `mcca run` on xcalc computed 9*8 = 72 (read back from xcalc; 3 model calls, $0.016908 reported by OpenRouter); a web console task showed step previews, tokens and cost ($0.0170); `MCCA_MAX_COST_USD=0.0001` stopped a task after the first model reply, before any action.
 - Version references and the `git clone --branch` lines point to v0.7.1.
+
+### Fixed
+- Tests: the live Wayland test (headless sway, two `foot` windows) now waits until sway reports the target window as focused before typing and allows more time for the read-back. On a CI run of this release the first keystrokes were lost once (`'' !== 'Grüße B/1'`); the test count stays at 200.
 
 ## [0.7.0] - 2026-12-24
 

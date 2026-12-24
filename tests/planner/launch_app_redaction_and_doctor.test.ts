@@ -379,12 +379,21 @@ describe('Wayland controller', () => {
     const a = wins.find((w) => w.title === 'winA')!;
     const b = wins.find((w) => w.title === 'winB')!;
     assert.ok(a && b, `windows: ${wins.map((w) => w.title)}`);
+    // Wait until sway reports the target window as focused (and give foot a moment) before typing:
+    // on slow CI runners keystrokes sent right after the click were occasionally lost.
+    const waitFocused = async (title: string) => {
+      for (let i = 0; i < 50; i++) {
+        if ((await c.listWindows()).some((w) => w.title === title && w.isFocused)) break;
+        await sleep(100);
+      }
+      await sleep(300);
+    };
     await c.executeAction({ type: 'mouse_click', button: 'left', count: 1, x: Math.round((b.bounds.xmin + b.bounds.xmax) / 2), y: Math.round((b.bounds.ymin + b.bounds.ymax) / 2) });
-    await sleep(200);
+    await waitFocused('winB');
     await c.executeAction({ type: 'key_type_text', text: 'Grüße B/1' });
     await c.executeAction({ type: 'key_press', key: 'enter' } as any);
     assert.ok(await c.focusWindow(a.id));
-    await sleep(200);
+    await waitFocused('winA');
     await c.executeAction({ type: 'key_type_text', text: 'via focus' });
     await c.executeAction({ type: 'key_press', key: 'Return' } as any);
     const { capture, window } = await c.captureActiveWindow();
@@ -393,7 +402,7 @@ describe('Wayland controller', () => {
     assert.ok(decodePng(capture.buffer).width === 1280);
     let A = '';
     let B = '';
-    for (let i = 0; i < 30 && !(A.includes('via focus') && B.includes('B/1')); i++) {
+    for (let i = 0; i < 80 && !(A.includes('via focus') && B.includes('B/1')); i++) {
       await sleep(100);
       A = fs.existsSync(fileA) ? fs.readFileSync(fileA, 'utf8') : '';
       B = fs.existsSync(fileB) ? fs.readFileSync(fileB, 'utf8') : '';
