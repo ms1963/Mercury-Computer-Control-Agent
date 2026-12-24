@@ -69,26 +69,8 @@ export class ObservationalLearningEngine {
     rlEngine?: ReinforcementLearningEngine,
     rag?: DocRAGRetriever
   ) {
-    this.displayManager = displayManager || new DisplayManager([
-      {
-        id: 'display-1',
-        name: 'Primary Workplace Monitor',
-        bounds: { x: 0, y: 0, width: 1920, height: 1080 },
-        workArea: { x: 0, y: 0, width: 1920, height: 1040 },
-        scaleFactor: 1.0,
-        isPrimary: true,
-        orientation: 'landscape'
-      },
-      {
-        id: 'display-2',
-        name: 'Secondary Productivity Monitor',
-        bounds: { x: 1920, y: 0, width: 2560, height: 1440 },
-        workArea: { x: 1920, y: 0, width: 2560, height: 1400 },
-        scaleFactor: 1.0,
-        isPrimary: false,
-        orientation: 'landscape'
-      }
-    ]);
+    // Pass `await DisplayManager.detect()` for the real monitor layout; the default is one assumed display.
+    this.displayManager = displayManager || new DisplayManager();
     this.rlEngine = rlEngine || new ReinforcementLearningEngine();
     this.rag = rag || new DocRAGRetriever();
   }

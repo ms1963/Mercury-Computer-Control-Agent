@@ -228,6 +228,14 @@ export class VirtualOSController extends BaseOSController {
         box: { ymin: 200, xmin: 550, ymax: 350, xmax: 750 },
         isClickable: true,
         confidence: 0.98
+      },
+      {
+        id: 'tmpl-search-input',
+        role: 'input',
+        label: 'Search Templates',
+        box: { ymin: 150, xmin: 300, ymax: 185, xmax: 900 },
+        isClickable: true,
+        confidence: 0.97
       }
     ];
 
