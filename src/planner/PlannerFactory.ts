@@ -31,6 +31,15 @@ function chatEndpoint(baseUrl: string | undefined, fallback: string): string {
   return `${u}/chat/completions`;
 }
 
+/** Normalizes an Anthropic base URL ("https://host", ".../v1" or ".../v1/messages") to the Messages endpoint. */
+export function anthropicMessagesEndpoint(baseUrl: string | undefined): string | undefined {
+  if (!baseUrl) return undefined;
+  const u = baseUrl.replace(/\/+$/, '');
+  if (u.endsWith('/v1/messages')) return u;
+  if (u.endsWith('/v1')) return `${u}/messages`;
+  return `${u}/v1/messages`;
+}
+
 export interface PlannerFactoryOptions {
   approveSafetyChecks?: (checks: Array<{ id: string; code?: string; message?: string }>) => Promise<boolean>;
 }
@@ -52,7 +61,7 @@ export function createPlannerFromConfig(cfg: ResolvedConfig = loadConfig(), opts
       return new AnthropicComputerUsePlanner({
         apiKey: cfg.apiKey || '',
         model: cfg.model || DEFAULT_ANTHROPIC_CU_MODEL,
-        baseUrl: cfg.baseUrl ? cfg.baseUrl.replace(/\/+$/, '').replace(/(\/v1)?$/, '/v1/messages').replace(/\/v1\/messages\/v1\/messages$/, '/v1/messages') : undefined,
+        baseUrl: anthropicMessagesEndpoint(cfg.baseUrl),
       });
     }
     if (provider === 'openai') {

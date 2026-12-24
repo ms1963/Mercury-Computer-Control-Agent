@@ -2,53 +2,84 @@ import { ObservationalLearningEngine } from '../learning/observation/Observation
 import { defaultDocumentPath } from '../config/paths.ts';
 import { FastPersistentMemoryStore } from '../learning/storage/FastPersistentMemoryStore.ts';
 import * as readline from 'node:readline';
-import { VirtualOSController } from '../os/VirtualOSController.ts';
-import { ScreenCapturer } from '../perception/ScreenCapturer.ts';
-import { VisualGrounder, DefaultVLMProvider } from '../perception/VisualGrounder.ts';
-import { ActionValidator } from '../safety/ActionValidator.ts';
-import { EmergencyKillSwitch } from '../safety/EmergencyKillSwitch.ts';
+import type { IOSController } from '../os/IOSController.ts';
 import { AuditLogger } from '../safety/AuditLogger.ts';
 import { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
 import { MercuryAgentClient } from '../integration/MercuryAgentClient.ts';
 import { CredentialVault } from '../safety/vault/CredentialVault.ts';
 import { DocRAGRetriever } from '../learning/multimodal/DocRAGRetriever.ts';
 import { DemonstrationRecorder } from '../learning/multimodal/DemonstrationRecorder.ts';
+import { ReinforcementLearningEngine } from '../learning/ReinforcementLearningEngine.ts';
+import { createAgentRuntime, SIMULATION_BANNER, type AgentRuntime } from '../runtime/AgentRuntime.ts';
+import type { UserApprovalRequest } from '../safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
+
+export interface MCCAShellOptions {
+  /** Use the simulated desktop (default false: real desktop). */
+  simulate?: boolean;
+  /** Pre-built controller (tests). */
+  os?: IOSController;
+}
 
 /**
  * MCCAShell provides an interactive command shell (REPL) for operators and developers.
  */
 export class MCCAShell {
-  private os: VirtualOSController;
-  private loop: ExecutionLoop;
-  private client: MercuryAgentClient;
+  private options: MCCAShellOptions;
+  private runtime: AgentRuntime | null = null;
   private audit: AuditLogger;
   private vault: CredentialVault;
   private rag: DocRAGRetriever;
   private recorder: DemonstrationRecorder;
+  private rlEngine = new ReinforcementLearningEngine();
   private observationEngine: ObservationalLearningEngine;
   private memoryStore: FastPersistentMemoryStore;
+  private rl: readline.Interface | null = null;
 
-  constructor(os?: VirtualOSController) {
-    this.os = os || new VirtualOSController();
-    const capturer = new ScreenCapturer(this.os);
-    const grounder = new VisualGrounder(new DefaultVLMProvider());
-    const validator = new ActionValidator();
-    const killSwitch = new EmergencyKillSwitch();
+  constructor(optionsOrOs?: MCCAShellOptions | IOSController) {
+    this.options = optionsOrOs && typeof (optionsOrOs as IOSController).executeAction === 'function'
+      ? { os: optionsOrOs as IOSController }
+      : ((optionsOrOs as MCCAShellOptions) || {});
     this.audit = new AuditLogger();
     this.vault = new CredentialVault();
     this.rag = new DocRAGRetriever();
     this.recorder = new DemonstrationRecorder();
-
-
-    this.loop = new ExecutionLoop(this.os, grounder, capturer, validator, killSwitch, this.audit);
-    this.observationEngine = new ObservationalLearningEngine(undefined, this.loop.getRLEngine(), this.rag);
+    this.observationEngine = new ObservationalLearningEngine(undefined, this.rlEngine, this.rag);
     this.memoryStore = new FastPersistentMemoryStore();
     this.memoryStore.initialize().catch(() => {});
-    this.client = new MercuryAgentClient(this.loop);
   }
 
   public async initialize(): Promise<void> {
-    await this.os.initialize();
+    if (this.runtime) return;
+    this.runtime = await createAgentRuntime({
+      simulate: this.options.simulate,
+      os: this.options.os,
+      audit: this.audit,
+      rlEngine: this.rlEngine,
+      approvalHandler: (req) => this.askApproval(req),
+    });
+  }
+
+  private async askApproval(req: UserApprovalRequest): Promise<boolean> {
+    if (!this.rl || !process.stdin.isTTY) return false;
+    const answer: string = await new Promise((resolve) =>
+      this.rl!.question(`[MCCA Safety] Approval required: ${req.reason}\nAllow this? [y/N] `, resolve)
+    );
+    return /^y(es)?$/i.test(answer.trim());
+  }
+
+  private get os(): IOSController {
+    if (!this.runtime) throw new Error('Shell not initialized');
+    return this.runtime.os;
+  }
+
+  private get loop(): ExecutionLoop {
+    if (!this.runtime) throw new Error('Shell not initialized');
+    return this.runtime.loop;
+  }
+
+  private get client(): MercuryAgentClient {
+    if (!this.runtime) throw new Error('Shell not initialized');
+    return this.runtime.client;
   }
 
   public async executeLine(input: string): Promise<string> {
@@ -82,6 +113,7 @@ export class MCCAShell {
       case 'run':
       case 'task': {
         if (!rest) return 'Error: Goal required. Example: run Create business letter in Word';
+        await this.initialize();
         const result = await this.client.submitTask({
           taskId: `shell-task-${Date.now()}`,
           goal: rest,
@@ -90,18 +122,21 @@ export class MCCAShell {
           parameters: { targetPath: defaultDocumentPath('mybusinessletter.docx') }
         });
         return [
-          `Task Execution: ${result.success ? 'SUCCESS' : 'FAILED'}`,
+          `Task Execution${result.simulated ? ' [SIMULATED]' : ''}: ${result.success ? 'SUCCESS' : 'FAILED'}`,
+          `Message: ${result.message || ''}`,
           `Iterations: ${result.iterations}`,
           `Artifact: ${result.generatedArtifactPath || 'None'}`
         ].join('\n');
       }
 
       case 'status': {
+        await this.initialize();
         const windows = await this.os.listWindows();
         const active = windows.find(w => w.isFocused);
         const rl = this.loop.getRLEngine().getStats();
         return [
-          `OS Status: ONLINE (VirtualOSController)`,
+          `OS Status: ${this.os.isReady() ? 'ONLINE' : 'OFFLINE'} (${this.runtime!.simulated ? 'SIMULATED desktop' : `real ${this.os.getPlatform()} desktop`})`,
+          `Planner: ${this.loop.getPlanner()?.name ?? (this.runtime!.simulated ? 'scripted demo' : 'none (run mcca setup)')}`,
           `Active Window: "${active ? active.title : 'Desktop Root'}"`,
           `Open Windows: ${windows.length}`,
           `RL Unique States: ${rl.uniqueStates} | Transitions: ${rl.totalTransitions} | Avg Reward: ${rl.averageReward.toFixed(2)}`
@@ -109,8 +144,9 @@ export class MCCAShell {
       }
 
       case 'screenshot': {
+        await this.initialize();
         const { capture, window } = await this.os.captureActiveWindow();
-        return `Captured Window: "${window.title}" | Resolution: ${capture.width}x${capture.height} | pHash: ${capture.perceptualHash}`;
+        return `Captured Window: "${window.title}" | Resolution: ${capture.width}x${capture.height} | pHash: ${capture.pHash || capture.perceptualHash}`;
       }
 
       case 'vault': {
@@ -226,7 +262,7 @@ export class MCCAShell {
         const ledger = this.audit.getLedger();
         const valid = this.audit.verifyIntegrity();
         const lastHash = ledger[ledger.length - 1]?.signature || 'NONE';
-        return `Audit Ledger: ${ledger.length} blocks | Integrity: ${valid ? 'VERIFIED (PASS)' : 'CORRUPTED'} | Merkle Root: ${lastHash}`;
+        return `Audit Ledger: ${ledger.length} entries (this session) | Hash chain + HMAC: ${valid ? 'VERIFIED (PASS)' : 'CORRUPTED'} | Head: ${lastHash}`;
       }
 
       case 'exit':
@@ -245,9 +281,11 @@ export class MCCAShell {
       output: process.stdout,
       prompt: 'mcca> '
     });
+    this.rl = rl;
+    if (this.runtime!.simulated) console.log(SIMULATION_BANNER);
 
     console.log('================================================================');
-    console.log('  MCCA Interactive Command Shell — Type "help" for instructions ');
+    console.log('  MCCA Interactive Command Shell - Type "help" for instructions ');
     console.log('================================================================\n');
 
     rl.prompt();

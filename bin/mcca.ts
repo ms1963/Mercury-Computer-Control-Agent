@@ -6,42 +6,94 @@ import * as readline from 'node:readline';
 import { ObservationalLearningEngine } from '../src/learning/observation/ObservationalLearningEngine.ts';
 import { MCCAShell } from '../src/cli/MCCAShell.ts';
 import { SetupWizard } from '../src/cli/SetupWizard.ts';
-import { VirtualOSController } from '../src/os/VirtualOSController.ts';
-import { ScreenCapturer } from '../src/perception/ScreenCapturer.ts';
-import { VisualGrounder, DefaultVLMProvider } from '../src/perception/VisualGrounder.ts';
-import { ActionValidator } from '../src/safety/ActionValidator.ts';
-import { EmergencyKillSwitch } from '../src/safety/EmergencyKillSwitch.ts';
+import { fileURLToPath } from 'node:url';
 import { AuditLogger } from '../src/safety/AuditLogger.ts';
-import { ExecutionLoop } from '../src/orchestrator/ExecutionLoop.ts';
-import { MercuryAgentClient } from '../src/integration/MercuryAgentClient.ts';
+import { createAgentRuntime, SIMULATION_BANNER } from '../src/runtime/AgentRuntime.ts';
+import { ttyApprovalHandler, askYesNo } from '../src/cli/TtyApproval.ts';
+import { loadConfig, describeConfig } from '../src/config/ConfigLoader.ts';
+import { defaultDocumentPath, mccaPath } from '../src/config/paths.ts';
+import { MCCA_VERSION } from '../src/version.ts';
+import type { TaskResult } from '../src/types/task.ts';
 import { MCPServer } from '../src/mcp/MCPServer.ts';
 import { MCCAAgent } from '../src/agent/MCCAAgent.ts';
 import { ConversationalVoiceBridge } from '../src/voice/ConversationalVoiceBridge.ts';
 
 const args = process.argv.slice(2);
 const command = args[0]?.toLowerCase() || 'help';
+const SIMULATE = args.includes('--simulate');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+function flagValue(name: string): string | undefined {
+  const i = args.indexOf(name);
+  return i !== -1 ? args[i + 1] : undefined;
+}
+
+/** First positional argument after the command, skipping --flags and their values. */
+function positional(startIndex: number): string | undefined {
+  const valueFlags = new Set(['--target', '--steps', '--port', '--app', '--provider', '--key', '--lang']);
+  for (let i = startIndex; i < args.length; i++) {
+    if (valueFlags.has(args[i])) { i++; continue; }
+    if (args[i].startsWith('--')) continue;
+    return args[i];
+  }
+  return undefined;
+}
+
+function printResult(res: TaskResult): void {
+  const tag = res.simulated ? ' [SIMULATED]' : '';
+  const status = res.success ? 'COMPLETED' : res.blocked ? 'BLOCKED' : res.aborted ? 'ABORTED' : 'FAILED';
+  console.log(`Result${tag}: ${status} after ${res.iterations} step(s). ${res.message || ''}`.trim());
+  if (res.generatedArtifactPath) console.log(`Artifact${tag}: ${res.generatedArtifactPath}`);
+}
+
+async function runGoal(goal: string, targetPath: string | undefined, maxSteps: number): Promise<TaskResult> {
+  const runtime = await createAgentRuntime({ simulate: SIMULATE, approvalHandler: ttyApprovalHandler, plannerOptions: {
+    approveSafetyChecks: async (checks) => askYesNo(`[MCCA Safety] The model provider flagged: ${checks.map(c => c.message || c.code).join('; ')}. Continue?`),
+  } });
+  if (runtime.simulated) console.log(SIMULATION_BANNER);
+  else {
+    console.log(`[MCCA] Controlling the REAL ${runtime.os.getPlatform()} desktop with planner: ${runtime.planner?.name ?? 'none'}`);
+    console.log(`[MCCA] Emergency stop: press Ctrl+C or create the file ${runtime.killSwitch.getStopFile() ?? mccaPath('STOP')}`);
+  }
+  runtime.client.onEvent((e) => {
+    if (e.eventType === 'ACTION_EXECUTED' || e.eventType === 'HUMAN_APPROVAL_REQUIRED' || e.eventType === 'STARTED') {
+      console.log(`  - ${e.description}`);
+    }
+  });
+  return runtime.client.submitTask({
+    taskId: `cli-run-${Date.now()}`,
+    goal,
+    maxIterations: maxSteps,
+    environment: 'desktop',
+    parameters: targetPath ? { targetPath } : {},
+  });
+}
 
 function printUsage() {
   console.log(`
 ================================================================
-  MCCA — Mercury Computer Control Agent (CLI) 💠
+  MCCA - Mercury Computer Control Agent v${MCCA_VERSION}
 ================================================================
 Usage:
   mcca setup                         # Interactive 30-sec perception & provider setup wizard
-  mcca run "<goal>" [--target <path>] # Execute an autonomous desktop workflow
+  mcca run "<goal>" [--steps N] [--target <path>] [--simulate]
+                                     # Let the configured model operate the real desktop
+                                     # (--simulate: offline demo on the simulated desktop)
   mcca shell                         # Interactive administrative terminal & REPL
-  mcca demo [--app word|powerpoint]  # Run automated desktop demonstration
+  mcca demo [word|powerpoint]        # Scripted demo on the SIMULATED desktop (no AI, no real OS)
   mcca observe <approve|run|pause|stop|status>  # Multi-screen observational learning mode
   mcca listen                        # Start hands-free bidirectional duplex voice assistant
   mcca mcp [install]                 # Run as Model Context Protocol (MCP) server or install to Claude Desktop
   mcca config                        # Show active configuration settings
-  mcca web [--port 3000]             # Launch embedded web dashboard & live visualizer
-  mcca audit                         # Verify cryptographic SHA-256 Merkle audit ledger
+  mcca web [--port 3000]             # Serve the web console on 127.0.0.1 only
+  mcca audit                         # Verify the signed, persistent audit log
   mcca version                       # Display version info
   mcca help                          # Show this help message
 
 Shortcuts:
-  mcca "<goal>"                      # Directly execute a desktop goal without typing 'run'
+  mcca "<goal>"                      # Same as mcca run "<goal>"
+
+Emergency stop during a run: Ctrl+C, or create the file ~/.mcca/STOP
 `);
 }
 
@@ -56,11 +108,7 @@ async function main() {
     case 'version':
     case '-v':
     case '--version':
-      {
-        const pkgPath = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'package.json');
-        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-        console.log(`Mercury Computer Control Agent (MCCA) v${pkg.version}`);
-      }
+      console.log(`Mercury Computer Control Agent (MCCA) v${MCCA_VERSION}`);
       break;
 
     case 'setup': {
@@ -93,8 +141,8 @@ async function main() {
 
     case 'config': {
       const wizard = new SetupWizard();
-      console.log(`[MCCA Config] Config path: ${wizard.getConfigPath()}`);
-      console.log(JSON.stringify(wizard.loadConfig(), null, 2));
+      console.log(`[MCCA Config] Config file: ${wizard.getConfigPath()}`);
+      console.log(JSON.stringify(describeConfig(loadConfig()), null, 2));
       break;
     }
 
@@ -105,7 +153,7 @@ async function main() {
         const res = wizard.installMcpServer();
         console.log(`[MCCA MCP Install]: ${res.message} ${res.targetFile ? `(${res.targetFile})` : ''}`);
       } else {
-        const server = new MCPServer(new MCCAAgent());
+        const server = new MCPServer(new MCCAAgent({ simulate: SIMULATE }));
         await server.initialize();
 
         const rl = readline.createInterface({
@@ -134,7 +182,7 @@ async function main() {
 
     case 'listen': {
       console.log('[MCCA Voice] Initializing bidirectional duplex voice assistant...');
-      const agent = new MCCAAgent();
+      const agent = new MCCAAgent({ simulate: SIMULATE });
       await agent.initialize();
       // Bridge signature is (stt?, tts?, config); default engines are used here.
       const bridge = new ConversationalVoiceBridge(undefined, undefined, { wakeWordRequired: true });
@@ -148,12 +196,12 @@ async function main() {
         return res.success ? `Done: ${command}` : `I could not complete: ${command}`;
       });
       bridge.getSTT().startListening();
-      console.log('💠 Hands-free voice assistant listening. Say "Mercury, open Word and draft report"...');
+      console.log('[MCCA Voice] Listening. Say "Mercury, <goal>". Press Ctrl+C to stop.');
       break;
     }
 
     case 'shell': {
-      const shell = new MCCAShell();
+      const shell = new MCCAShell({ simulate: SIMULATE });
       await shell.startInteractiveREPL();
       break;
     }
@@ -189,73 +237,34 @@ async function main() {
     }
 
     case 'demo': {
-      const app = args[1] || 'Word';
-      console.log(`[MCCA CLI] Executing automated demonstration for: ${app}...`);
-      const os = new VirtualOSController();
-      await os.initialize();
-      const loop = new ExecutionLoop(
-        os,
-        new VisualGrounder(new DefaultVLMProvider()),
-        new ScreenCapturer(os),
-        new ActionValidator(),
-        new EmergencyKillSwitch(),
-        new AuditLogger()
-      );
-      const client = new MercuryAgentClient(loop);
-
-      const targetPath = app.toLowerCase() === 'powerpoint'
-        ? '/home/michael/documents/mydeck.pptx'
-        : '/home/michael/documents/mybusinessletter.docx';
-
-      const res = await client.submitTask({
+      const app = (positional(1) || flagValue('--app') || 'word').toLowerCase();
+      const isDeck = app === 'powerpoint';
+      const runtime = await createAgentRuntime({ simulate: true });
+      console.log(SIMULATION_BANNER);
+      const targetPath = defaultDocumentPath(isDeck ? 'mydeck.pptx' : 'mybusinessletter.docx');
+      const res = await runtime.client.submitTask({
         taskId: `cli-demo-${Date.now()}`,
-        goal: `Create ${app} document and save to ${targetPath}`,
+        goal: `Create ${isDeck ? 'PowerPoint presentation' : 'Word document'} and save to ${targetPath}`,
         maxIterations: 10,
         environment: 'desktop',
         parameters: { targetPath }
       });
-
-      console.log(`Status: ${res.success ? 'SUCCESS' : 'FAILED'} | Iterations: ${res.iterations} | Target: ${res.generatedArtifactPath}`);
+      printResult(res);
       break;
     }
 
     case 'run':
     default: {
-      // If user typed: mcca run "goal" OR directly mcca "goal"
-      const goal = (command === 'run') ? args[1] : args[0];
-      if (!goal || goal === 'run') {
-        console.error('Error: Please provide a goal in quotes. E.g. mcca run "Create presentation" or mcca "Open calc"');
+      // mcca run "goal"  or  mcca "goal"
+      const goal = command === 'run' ? positional(1) : positional(0);
+      if (!goal) {
+        console.error('Error: Please provide a goal in quotes, e.g. mcca run "Open the calculator"');
         process.exit(1);
       }
-
-      let targetPath = '/home/michael/documents/output.docx';
-      const targetIdx = args.indexOf('--target');
-      if (targetIdx !== -1 && args[targetIdx + 1]) {
-        targetPath = args[targetIdx + 1];
-      }
-
-      console.log(`[MCCA CLI] Running task: "${goal}" -> ${targetPath}`);
-      const os = new VirtualOSController();
-      await os.initialize();
-      const loop = new ExecutionLoop(
-        os,
-        new VisualGrounder(new DefaultVLMProvider()),
-        new ScreenCapturer(os),
-        new ActionValidator(),
-        new EmergencyKillSwitch(),
-        new AuditLogger()
-      );
-      const client = new MercuryAgentClient(loop);
-
-      const res = await client.submitTask({
-        taskId: `cli-run-${Date.now()}`,
-        goal,
-        maxIterations: 12,
-        environment: 'desktop',
-        parameters: { targetPath }
-      });
-
-      console.log(`Result: ${res.success ? 'COMPLETED' : 'FAILED'} in ${res.iterations} iterations. Artifact: ${res.generatedArtifactPath}`);
+      const steps = Math.max(1, Math.min(200, parseInt(flagValue('--steps') || '25', 10) || 25));
+      const res = await runGoal(goal, flagValue('--target'), steps);
+      printResult(res);
+      process.exitCode = res.success ? 0 : 2;
       break;
     }
 
@@ -266,8 +275,7 @@ async function main() {
         port = parseInt(args[portIdx + 1], 10) || 3000;
       }
 
-      const htmlPath = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'index.html');
-      console.log(`[MCCA Web] Serving MCCA Control Console on http://localhost:${port}...`);
+      const htmlPath = path.join(HERE, '..', 'web', 'index.html');
 
       const server = http.createServer((req, res) => {
         if (fs.existsSync(htmlPath)) {
@@ -279,8 +287,9 @@ async function main() {
         }
       });
 
-      server.listen(port, () => {
-        console.log(`MCCA Web Console ready at http://localhost:${port}`);
+      // Bound to loopback only: the console must not be reachable from other machines.
+      server.listen(port, '127.0.0.1', () => {
+        console.log(`MCCA Web Console ready at http://127.0.0.1:${port} (local only)`);
         console.log('Press Ctrl+C to stop.');
       });
       break;
@@ -288,13 +297,20 @@ async function main() {
 
     case 'audit': {
       const audit = new AuditLogger();
-      console.log(`[MCCA Audit] Verified Merkle Integrity: ${audit.verifyIntegrity() ? 'PASS' : 'FAIL'}`);
+      const report = audit.verifyLog();
+      console.log(`[MCCA Audit] Log: ${report.file ?? '(in-memory only)'}`);
+      console.log(`[MCCA Audit] Entries: ${report.entries} | Hash chain + HMAC signatures: ${report.ok ? 'PASS' : 'FAIL'}${report.error ? ` (${report.error})` : ''}`);
+      process.exitCode = report.ok ? 0 : 3;
       break;
     }
   }
 }
 
 main().catch(err => {
-  console.error('[MCCA CLI Error]:', err);
+  if (err?.name === 'OSControllerUnavailableError' || err?.name === 'PlannerError') {
+    console.error(`[MCCA] ${err.message}`);
+  } else {
+    console.error('[MCCA CLI Error]:', process.env.MCCA_DEBUG ? err : err?.message || err);
+  }
   process.exit(1);
 });

@@ -1,72 +1,88 @@
+import type { IOSController } from '../os/IOSController.ts';
 import { VirtualOSController } from '../os/VirtualOSController.ts';
-import { ScreenCapturer } from '../perception/ScreenCapturer.ts';
-import { VisualGrounder, DefaultVLMProvider } from '../perception/VisualGrounder.ts';
-import { ActionValidator } from '../safety/ActionValidator.ts';
-import { EmergencyKillSwitch } from '../safety/EmergencyKillSwitch.ts';
 import { AuditLogger } from '../safety/AuditLogger.ts';
 import { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
-import { MercuryAgentClient } from '../integration/MercuryAgentClient.ts';
 import { CredentialVault } from '../safety/vault/CredentialVault.ts';
 import { DisplayManager } from '../os/display/DisplayManager.ts';
+import { ReinforcementLearningEngine } from '../learning/ReinforcementLearningEngine.ts';
 import { ObservationalLearningEngine, type UserApprovalStatus, type ObservationDialogMode } from '../learning/observation/ObservationalLearningEngine.ts';
 import { FastPersistentMemoryStore, type MemoryEntry } from '../learning/storage/FastPersistentMemoryStore.ts';
 import { InteractiveUserDemoRecorder, type DemoRecordOptions, type UserDemonstrationClarification } from '../learning/multimodal/InteractiveUserDemoRecorder.ts';
 import { EnterpriseSafetyGuardrailsEngine, type UserApprovalHandler } from '../safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
+import { createAgentRuntime, type AgentRuntime, type AgentRuntimeOptions } from '../runtime/AgentRuntime.ts';
+import { MCCA_VERSION } from '../version.ts';
 import type { TaskContext, TaskResult } from '../types/task.ts';
 
+export interface MCCAAgentOptions extends Omit<AgentRuntimeOptions, 'audit'> {
+  displays?: DisplayManager;
+  memoryDbPath?: string;
+}
+
 /**
- * MCCAAgent is the primary enterprise facade for the Mercury Computer Control Agent.
- * It coordinates autonomous task execution, interactive video demonstration mode,
- * multi-screen observational learning, enterprise safety guardrails & PII protection,
- * fast persistent cognitive memory, user consent governance, and cryptographic audit logging.
+ * MCCAAgent is the library facade: task execution, observational learning, memory, vault and audit.
+ * By default it controls the REAL desktop of the current platform (initialize() fails with a clear
+ * message if that is not possible). Pass { simulate: true } for the simulated desktop; results are
+ * then marked `simulated: true`.
  */
 export class MCCAAgent {
-  private os: VirtualOSController;
-  private capturer: ScreenCapturer;
-  private grounder: VisualGrounder;
-  private validator: ActionValidator;
-  private killSwitch: EmergencyKillSwitch;
+  private options: MCCAAgentOptions;
+  private runtime: AgentRuntime | null = null;
+  private initializing: Promise<AgentRuntime> | null = null;
+  private approvalHandler?: UserApprovalHandler;
   private audit: AuditLogger;
   private vault: CredentialVault;
-  private loop: ExecutionLoop;
-  private client: MercuryAgentClient;
+  private rlEngine: ReinforcementLearningEngine;
   private displayManager: DisplayManager;
   private observationEngine: ObservationalLearningEngine;
   private memoryStore: FastPersistentMemoryStore;
   private demoRecorder: InteractiveUserDemoRecorder;
 
-  constructor(os?: VirtualOSController, displays?: DisplayManager, memoryDbPath?: string) {
-    this.os = os || new VirtualOSController();
-    this.capturer = new ScreenCapturer(this.os);
-    this.grounder = new VisualGrounder(new DefaultVLMProvider());
-    this.validator = new ActionValidator();
-    this.killSwitch = new EmergencyKillSwitch();
+  /** Accepts options, or (legacy) a controller instance as first argument. */
+  constructor(optionsOrOs?: MCCAAgentOptions | IOSController, displays?: DisplayManager, memoryDbPath?: string) {
+    const isController = !!optionsOrOs && typeof (optionsOrOs as IOSController).executeAction === 'function';
+    this.options = isController
+      ? { os: optionsOrOs as IOSController, displays, memoryDbPath }
+      : { displays, memoryDbPath, ...((optionsOrOs as MCCAAgentOptions) || {}) };
+    this.approvalHandler = this.options.approvalHandler;
     this.audit = new AuditLogger();
     this.vault = new CredentialVault();
-    this.displayManager = displays || new DisplayManager();
-    this.memoryStore = new FastPersistentMemoryStore(memoryDbPath);
-
-    this.loop = new ExecutionLoop(
-      this.os,
-      this.grounder,
-      this.capturer,
-      this.validator,
-      this.killSwitch,
-      this.audit
-    );
-    this.client = new MercuryAgentClient(this.loop);
-    this.observationEngine = new ObservationalLearningEngine(
-      this.displayManager,
-      this.loop.getRLEngine()
-    );
-    this.demoRecorder = new InteractiveUserDemoRecorder({
-      memoryStore: this.memoryStore,
-    });
+    this.rlEngine = new ReinforcementLearningEngine();
+    this.displayManager = this.options.displays || new DisplayManager();
+    this.memoryStore = new FastPersistentMemoryStore(this.options.memoryDbPath);
+    this.observationEngine = new ObservationalLearningEngine(this.displayManager, this.rlEngine);
+    this.demoRecorder = new InteractiveUserDemoRecorder({ memoryStore: this.memoryStore });
   }
 
+  /** Starts the desktop controller (real or simulated) and the memory store. */
   public async initialize(): Promise<void> {
-    await this.os.initialize();
+    await this.ensureRuntime();
     await this.memoryStore.initialize();
+  }
+
+  private async ensureRuntime(): Promise<AgentRuntime> {
+    if (this.runtime) return this.runtime;
+    if (!this.initializing) {
+      this.initializing = createAgentRuntime({
+        ...this.options,
+        audit: this.audit,
+        rlEngine: this.rlEngine, // shared with observational learning
+        approvalHandler: this.approvalHandler,
+      }).then((rt) => {
+        this.runtime = rt;
+        return rt;
+      });
+      this.initializing.catch(() => { this.initializing = null; });
+    }
+    return this.initializing;
+  }
+
+  private requireRuntime(): AgentRuntime {
+    if (!this.runtime) throw new Error('MCCAAgent is not initialized. Call await agent.initialize() first.');
+    return this.runtime;
+  }
+
+  public isSimulated(): boolean {
+    return this.runtime ? this.runtime.simulated : !!this.options.simulate || this.options.os instanceof VirtualOSController;
   }
 
   /* -------------------------------------------------------------------------- */
@@ -74,7 +90,8 @@ export class MCCAAgent {
   /* -------------------------------------------------------------------------- */
 
   public async submitTask(context: TaskContext): Promise<TaskResult> {
-    return this.client.submitTask(context);
+    const rt = await this.ensureRuntime();
+    return rt.client.submitTask(context);
   }
 
   /* -------------------------------------------------------------------------- */
@@ -106,11 +123,12 @@ export class MCCAAgent {
   /* -------------------------------------------------------------------------- */
 
   public getGuardrailsEngine(): EnterpriseSafetyGuardrailsEngine {
-    return this.validator.getGuardrailsEngine();
+    return this.requireRuntime().validator.getGuardrailsEngine();
   }
 
   public setApprovalHandler(handler: UserApprovalHandler): void {
-    this.validator.getGuardrailsEngine().setApprovalHandler(handler);
+    this.approvalHandler = handler;
+    this.runtime?.validator.getGuardrailsEngine().setApprovalHandler(handler);
   }
 
   /* -------------------------------------------------------------------------- */
@@ -182,16 +200,20 @@ export class MCCAAgent {
   /* -------------------------------------------------------------------------- */
 
   public async getSystemStatus() {
-    const windows = await this.os.listWindows();
+    const rt = await this.ensureRuntime();
+    const windows = await rt.os.listWindows();
     const active = windows.find(w => w.isFocused);
-    const rlStats = this.loop.getRLEngine().getStats();
+    const rlStats = this.rlEngine.getStats();
     const displays = this.displayManager.getDisplays();
     const memoryCount = await this.memoryStore.count();
 
     return {
       agent: 'Mercury Computer Control Agent (MCCA)',
-      version: '0.1.2',
-      osOnline: true,
+      version: MCCA_VERSION,
+      platform: rt.os.getPlatform(),
+      simulated: rt.simulated,
+      planner: rt.loop.getPlanner()?.name ?? (rt.simulated ? 'scripted-demo' : 'none (not configured)'),
+      osOnline: rt.os.isReady(),
       activeWindow: active ? active.title : 'Desktop Root',
       openWindowsCount: windows.length,
       connectedMonitorsCount: displays.length,
@@ -217,11 +239,15 @@ export class MCCAAgent {
     return this.displayManager;
   }
 
-  public getOS(): VirtualOSController {
-    return this.os;
+  public getOS(): IOSController {
+    return this.requireRuntime().os;
   }
 
   public getExecutionLoop(): ExecutionLoop {
-    return this.loop;
+    return this.requireRuntime().loop;
+  }
+
+  public getKillSwitch() {
+    return this.requireRuntime().killSwitch;
   }
 }

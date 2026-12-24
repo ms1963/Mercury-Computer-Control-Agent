@@ -1,3 +1,4 @@
+import { MCCA_VERSION } from '../../version.ts';
 export interface MetricCounter {
   name: string;
   help: string;
@@ -122,8 +123,8 @@ export class PrometheusMetricsExporter {
       name,
       startTimeUnixNano,
       attributes: {
-        'service.name': 'mcca-core',
-        'service.version': '0.1.2',
+        'service.name': 'mcca',
+        'service.version': MCCA_VERSION,
         ...attributes,
       },
       status: { code: 'OK' },

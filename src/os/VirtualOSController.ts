@@ -68,6 +68,11 @@ export class VirtualOSController extends BaseOSController {
     this.ready = true;
   }
 
+  /** The virtual desktop is a simulation; callers must label results accordingly. */
+  public isSimulated(): boolean {
+    return true;
+  }
+
   public getPlatform(): string {
     return process.platform;
   }

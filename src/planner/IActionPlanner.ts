@@ -51,8 +51,10 @@ export interface IActionPlanner {
 }
 
 export class PlannerError extends Error {
-  constructor(message: string, public readonly cause?: unknown) {
+  public readonly cause?: unknown;
+  constructor(message: string, cause?: unknown) {
     super(message);
+    this.cause = cause;
     this.name = 'PlannerError';
   }
 }

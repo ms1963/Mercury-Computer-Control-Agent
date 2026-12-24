@@ -1,4 +1,5 @@
 import { MCCAAgent } from '../agent/MCCAAgent.ts';
+import { MCCA_VERSION } from '../version.ts';
 import type { TaskContext } from '../types/task.ts';
 
 export const MCP_PROTOCOL_VERSION = "2026-07-01";
@@ -98,7 +99,7 @@ export class MCPServer {
             capabilities: { tools: {} },
             serverInfo: {
               name: "mcca-desktop-controller",
-              version: "0.1.2"
+              version: MCCA_VERSION
             }
           }
         });
@@ -167,6 +168,8 @@ export class MCPServer {
           taskId: taskRes.taskId,
           message: taskRes.message,
           iterations: taskRes.iterations,
+          simulated: !!taskRes.simulated,
+          blocked: !!taskRes.blocked,
           auditSignature: taskRes.auditSignature
         };
       }
@@ -176,7 +179,8 @@ export class MCPServer {
         return {
           activeWindow: status.activeWindow,
           openWindowsCount: status.openWindowsCount,
-          connectedMonitorsCount: status.connectedMonitorsCount
+          connectedMonitorsCount: status.connectedMonitorsCount,
+          simulated: status.simulated
         };
       }
 
