@@ -53,7 +53,7 @@ export class MultiSeatWebBridge extends EventEmitter {
     };
   }
 
-  public dispatchWebAction(seatId: string, action: SeatActionDispatch['action'], coordinates?: { x: number; y: number }, text?: string) {
+  public async dispatchWebAction(seatId: string, action: SeatActionDispatch['action'], coordinates?: { x: number; y: number }, text?: string) {
     const dispatch: SeatActionDispatch = {
       actionId: `web-act-${Date.now().toString(36)}`,
       seatId,

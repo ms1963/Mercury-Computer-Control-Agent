@@ -105,7 +105,7 @@ $g.Dispose(); $bmp.Dispose()
     if (!isPng(buffer)) {
       if (!this.isRealExecutor) {
         // Test executors return placeholder text; keep it observable instead of crashing.
-        return { buffer: Buffer.from(out), width: w, height: h, timestamp: Date.now(), perceptualHash: 'mock' };
+        return { buffer: Buffer.from(out), width: w, height: h, timestamp: Date.now(), perceptualHash: 'test-executor' };
       }
       throw new Error('Screenshot did not produce a PNG image.');
     }

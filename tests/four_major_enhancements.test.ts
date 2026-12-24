@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 
 import {
   NativeAudioLoopbackBridge,
@@ -9,6 +10,8 @@ import {
   MultiSeatWebBridge,
   JevReflexTriagePipeline
 } from '../src/index.ts';
+
+const HAS_XVFB = process.platform === 'linux' && ['Xvfb', 'xdotool'].every(b => spawnSync('which', [b]).status === 0);
 
 describe('MCCA Four Major Enhancements Test Suite', () => {
 
@@ -50,34 +53,33 @@ describe('MCCA Four Major Enhancements Test Suite', () => {
   });
 
   describe('2. MultiSeatWebBridge: Interactive HTML5/Canvas MultiSeat Visualizer', () => {
-    it('should maintain real-time snapshots of stealth virtual seats and render standalone HTML', () => {
-      const manager = new MultiSeatDesktopManager();
-      const stealthSeat = manager.createStealthVirtualSeat('Headless Background Worker');
-      manager.assignAppToSeat(stealthSeat.seatId, 'LibreOffice Writer');
+    it('should snapshot real Xvfb seats, dispatch xdotool actions and render standalone HTML', { skip: !HAS_XVFB && 'Xvfb/xdotool not installed' }, async () => {
+      const manager = new MultiSeatDesktopManager({ firstDisplay: 140 });
+      const stealthSeat = await manager.createStealthVirtualSeat('Headless Background Worker', { width: 800, height: 600 });
+      try {
+        const webBridge = new MultiSeatWebBridge(manager);
+        const snapshot = webBridge.getSnapshot();
+        assert.equal(snapshot.activeSeatCount, 2); // 1 physical + 1 Xvfb seat
+        assert.equal(snapshot.seats[1].seatName, 'Headless Background Worker');
+        assert.equal(snapshot.seats[1].isForegroundStolen, false);
+        assert.match(snapshot.seats[1].display, /^:\d+$/);
 
-      const webBridge = new MultiSeatWebBridge(manager);
+        const dispatchRes = await webBridge.dispatchWebAction(stealthSeat.seatId, 'click', { x: 450, y: 320 });
+        assert.equal(dispatchRes.success, true, dispatchRes.error);
+        assert.equal(dispatchRes.executedStealthily, true);
+        assert.equal(dispatchRes.primaryCursorInterrupted, false);
 
-      const snapshot = webBridge.getSnapshot();
-      assert.equal(snapshot.activeSeatCount, 2); // 1 physical + 1 stealth
-      assert.equal(snapshot.seats[1].seatName, 'Headless Background Worker');
-      assert.equal(snapshot.seats[1].isForegroundStolen, false);
-      assert.ok(snapshot.seats[1].windows.includes('LibreOffice Writer'));
+        const updatedSnapshot = webBridge.getSnapshot();
+        assert.equal(updatedSnapshot.recentDispatches.length, 1);
+        assert.equal(updatedSnapshot.seats[1].cursor.x, 450);
+        assert.equal(updatedSnapshot.seats[1].cursor.y, 320);
 
-      // Dispatch web action through bridge
-      const dispatchRes = webBridge.dispatchWebAction(stealthSeat.seatId, 'click', { x: 450, y: 320 });
-      assert.equal(dispatchRes.executedStealthily, true);
-      assert.equal(dispatchRes.primaryCursorInterrupted, false);
-
-      const updatedSnapshot = webBridge.getSnapshot();
-      assert.equal(updatedSnapshot.recentDispatches.length, 1);
-      assert.equal(updatedSnapshot.seats[1].cursor.x, 450);
-      assert.equal(updatedSnapshot.seats[1].cursor.y, 320);
-
-      // Render standalone HTML5 Canvas visualizer string
-      const html = webBridge.renderStandaloneVisualizerHtml();
-      assert.ok(html.includes('MCCA Multi-Seat Desktop Visualizer'));
-      assert.ok(html.includes('<canvas id="virtual-screen"'));
-      assert.ok(html.includes('Stealth Background Execution'));
+        const html = webBridge.renderStandaloneVisualizerHtml();
+        assert.ok(html.includes('MCCA Multi-Seat Desktop Visualizer'));
+        assert.ok(html.includes('<canvas id="virtual-screen"'));
+      } finally {
+        await manager.closeAll();
+      }
     });
   });
 

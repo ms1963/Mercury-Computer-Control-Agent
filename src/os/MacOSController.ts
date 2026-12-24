@@ -70,7 +70,7 @@ export class MacOSController extends BaseOSController {
       const res = await this.executor('screencapture', args);
       ensureOk(res, 'Screenshot (screencapture)');
       if (!fs.existsSync(file)) {
-        if (!this.isRealExecutor) return { buffer: Buffer.from(res.stdout || 'mock'), width: this.screenWidth, height: this.screenHeight, timestamp: Date.now(), perceptualHash: 'mock' };
+        if (!this.isRealExecutor) return { buffer: Buffer.from(res.stdout || 'test-executor'), width: this.screenWidth, height: this.screenHeight, timestamp: Date.now(), perceptualHash: 'test-executor' };
         throw new Error('screencapture produced no file. Grant Screen Recording permission to your terminal.');
       }
       const buffer = fs.readFileSync(file);

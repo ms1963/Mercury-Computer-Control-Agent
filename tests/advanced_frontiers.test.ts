@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { encodePng, decodePng } from '../src/perception/image/PngCodec.ts';
 
 import {
@@ -158,30 +159,31 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
   });
 
   describe('Frontier 6: MultiSeatDesktopManager', () => {
-    it('should create stealth virtual seats and dispatch actions without stealing physical cursor', () => {
-      const manager = new MultiSeatDesktopManager();
+    it('should start a real Xvfb seat, act on it with xdotool and shut it down', { skip: !(process.platform === 'linux' && ['Xvfb', 'xdotool'].every(b => spawnSync('which', [b]).status === 0)) && 'Xvfb/xdotool not installed' }, async () => {
+      const manager = new MultiSeatDesktopManager({ firstDisplay: 150 });
       assert.equal(manager.listSeats().length, 1); // Physical seat registered
 
-      const stealthSeat = manager.createStealthVirtualSeat('SAP Background Automation Worker');
+      const stealthSeat = await manager.createStealthVirtualSeat('SAP Background Automation Worker', { width: 1024, height: 768 });
       assert.equal(stealthSeat.isForegroundStolen, false);
-      assert.ok(stealthSeat.displayIdentifier.length > 0);
+      assert.match(stealthSeat.displayIdentifier, /^:\d+$/);
 
-      manager.assignAppToSeat(stealthSeat.seatId, 'SAP GUI 7.70');
-      assert.ok(stealthSeat.activeWindows.includes('SAP GUI 7.70'));
+      const pid = manager.launchAppOnSeat(stealthSeat.seatId, 'xterm', ['-title', 'MCCA-Seat-Test']);
+      assert.ok(pid > 0);
+      let titles: string[] = [];
+      for (let i = 0; i < 40 && !titles.includes('MCCA-Seat-Test'); i++) {
+        await new Promise(r => setTimeout(r, 100));
+        titles = await manager.listWindowTitles(stealthSeat.seatId);
+      }
+      if (spawnSync('which', ['xterm']).status === 0) assert.ok(titles.includes('MCCA-Seat-Test'), `titles: ${titles}`);
 
-      const result = manager.dispatchStealthAction({
-        actionId: 'act-sap-bg-1',
-        seatId: stealthSeat.seatId,
-        action: 'click',
-        coordinates: { x: 340, y: 520 }
-      });
-
+      const result = await manager.dispatchStealthAction({ actionId: 'act-sap-bg-1', seatId: stealthSeat.seatId, action: 'click', coordinates: { x: 340, y: 520 } });
+      assert.equal(result.success, true, result.error);
       assert.equal(result.executedStealthily, true);
       assert.equal(result.primaryCursorInterrupted, false);
       assert.equal(stealthSeat.virtualCursorPosition.x, 340);
       assert.equal(stealthSeat.virtualCursorPosition.y, 520);
 
-      assert.equal(manager.closeSeat(stealthSeat.seatId), true);
+      assert.equal(await manager.closeSeat(stealthSeat.seatId), true);
       assert.equal(manager.listSeats().length, 1);
     });
   });

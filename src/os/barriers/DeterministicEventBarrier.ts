@@ -9,8 +9,10 @@ export interface BarrierOptions {
 
 /**
  * Deterministic Event & Cursor Barrier.
- * Eliminates fragile arbitrary sleep() calls by waiting on concrete OS and UI state invariants:
- * cursor transitions from busy to ready, spinner disappearance, and perceptual settling.
+ * Waits on UI state instead of fixed sleeps:
+ * - `waitForReady()` polls cursor/spinner state that the CALLER reports via
+ *   setCursorState()/setSpinnerActive() (MCCA does not read the OS cursor shape itself).
+ * - `waitForVisualSettle()` really captures the screen repeatedly until consecutive frames are identical.
  */
 export class DeterministicEventBarrier {
   private currentCursorState: CursorState = 'default';
@@ -50,5 +52,32 @@ export class DeterministicEventBarrier {
       ready: this.isReady(),
       elapsedMs: Math.round(performance.now() - startTime),
     };
+  }
+
+  /**
+   * Captures frames with `capture` until `stableFrames` consecutive frames are byte-identical
+   * (SHA-256), or the timeout elapses.
+   */
+  public async waitForVisualSettle(
+    capture: () => Promise<Buffer>,
+    options: BarrierOptions & { stableFrames?: number } = {}
+  ): Promise<{ ready: boolean; elapsedMs: number; framesCaptured: number }> {
+    const { createHash } = await import('node:crypto');
+    const startTime = performance.now();
+    const timeout = options.maxTimeoutMs || 5000;
+    const interval = options.pollIntervalMs || 100;
+    const needed = Math.max(2, options.stableFrames ?? 2);
+    let last = '';
+    let streak = 0;
+    let frames = 0;
+    while (performance.now() - startTime < timeout) {
+      const h = createHash('sha256').update(await capture()).digest('hex');
+      frames++;
+      streak = h === last ? streak + 1 : 1;
+      last = h;
+      if (streak >= needed) return { ready: true, elapsedMs: Math.round(performance.now() - startTime), framesCaptured: frames };
+      await new Promise(resolve => setTimeout(resolve, interval));
+    }
+    return { ready: false, elapsedMs: Math.round(performance.now() - startTime), framesCaptured: frames };
   }
 }

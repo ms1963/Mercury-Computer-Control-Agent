@@ -84,7 +84,8 @@ Usage:
                                      # Let the configured model operate the real desktop
                                      # (--simulate: offline demo on the simulated desktop)
   mcca shell                         # Interactive administrative terminal & REPL
-  mcca demo [word|powerpoint]        # Scripted demo on the SIMULATED desktop (no AI, no real OS)
+  mcca demo [--steps N]              # REAL demo: the model opens a calculator and computes 6*7 on your desktop
+  mcca demo --simulate [word|powerpoint]  # Scripted offline demo on the SIMULATED desktop (no AI, no real OS)
   mcca observe <approve|run|pause|stop|status>  # Multi-screen observational learning mode
   mcca listen [--no-wake-word]       # Voice commands: microphone + Whisper-compatible STT
                                      # (needs MCCA_STT_API_KEY or OPENAI_API_KEY, and arecord/sox/ffmpeg)
@@ -260,6 +261,18 @@ async function main() {
     }
 
     case 'demo': {
+      if (!SIMULATE) {
+        // Real demo: model-driven control of the actual desktop (needs an LLM provider; see README).
+        const steps = Math.max(1, Math.min(200, parseInt(flagValue('--steps') || '25', 10) || 25));
+        const res = await runGoal(
+          'Open a calculator application (e.g. gnome-calculator, kcalc, xcalc, Calculator.app or calc.exe), compute 6*7 and stop when the result 42 is visible.',
+          undefined,
+          steps
+        );
+        printResult(res);
+        process.exitCode = res.success ? 0 : 2;
+        break;
+      }
       const app = (positional(1) || flagValue('--app') || 'word').toLowerCase();
       const isDeck = app === 'powerpoint';
       const runtime = await createAgentRuntime({ simulate: true });
