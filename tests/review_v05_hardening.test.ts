@@ -233,3 +233,20 @@ describe('Doctor', () => {
     assert.strictEqual(isBlankImage(encodePng({ width: 8, height: 8, data })), false);
   });
 });
+
+describe('CredentialVault key file', () => {
+  test('concurrent processes creating the key file all get the same complete key', async () => {
+    const { execFile } = await import('node:child_process');
+    const keyFile = path.join(tmp('vaultrace'), 'vault.key');
+    const modUrl = new URL('../src/safety/vault/CredentialVault.ts', import.meta.url).href;
+    const code = `import { CredentialVault } from ${JSON.stringify(modUrl)}; process.stdout.write(CredentialVault.loadOrCreateKeyFile(${JSON.stringify(keyFile)}));`;
+    const run = () => new Promise<string>((resolve, reject) => {
+      execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', '--input-type=module', '-e', code], (err, stdout, stderr) => (err ? reject(new Error(stderr || err.message)) : resolve(stdout.trim())));
+    });
+    const keys = await Promise.all(Array.from({ length: 8 }, run));
+    assert.strictEqual(new Set(keys).size, 1, 'all processes must use one key');
+    assert.strictEqual(keys[0], fs.readFileSync(keyFile, 'utf8').trim());
+    assert.ok(keys[0].length >= 64);
+    assert.deepStrictEqual(fs.readdirSync(path.dirname(keyFile)), ['vault.key'], 'no temp files left behind');
+  });
+});
