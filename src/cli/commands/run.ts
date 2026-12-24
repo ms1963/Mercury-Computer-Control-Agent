@@ -3,30 +3,25 @@ import { ttyApprovalHandler, askYesNo } from '../TtyApproval.ts';
 import { defaultDocumentPath, mccaPath } from '../../config/paths.ts';
 import type { TaskResult } from '../../types/task.ts';
 import { MCCAShell } from '../MCCAShell.ts';
-import { type CliArgs, printResult } from './CliArgs.ts';
+import { PRINTED_EVENTS, type CliArgs, printResult } from './CliArgs.ts';
 
 export const REAL_DEMO_GOAL =
   'Open a calculator application (e.g. gnome-calculator, kcalc, xcalc, Calculator.app or calc.exe), compute 6*7 and stop when the result 42 is visible.';
 
-/** Runs one goal on the real desktop (or the simulated one with --simulate). */
-export async function runGoal(goal: string, targetPath: string | undefined, maxSteps: number, simulate: boolean): Promise<TaskResult> {
+
+/** Runs one goal on the real desktop. */
+export async function runGoal(goal: string, targetPath: string | undefined, maxSteps: number): Promise<TaskResult> {
   const runtime = await createAgentRuntime({
-    simulate,
     approvalHandler: ttyApprovalHandler,
     plannerOptions: {
       approveSafetyChecks: async (checks) =>
         askYesNo(`[MCCA Safety] The model provider flagged: ${checks.map((c) => c.message || c.code).join('; ')}. Continue?`),
     },
   });
-  if (runtime.simulated) console.log(SIMULATION_BANNER);
-  else {
-    console.log(`[MCCA] Controlling the REAL ${runtime.os.getPlatform()} desktop with planner: ${runtime.planner?.name ?? 'none'}`);
-    console.log(`[MCCA] Emergency stop: press Ctrl+C or create the file ${runtime.killSwitch.getStopFile() ?? mccaPath('STOP')}`);
-  }
+  console.log(`[MCCA] Controlling the REAL ${runtime.os.getPlatform()} desktop with planner: ${runtime.planner?.name ?? 'none'}`);
+  console.log(`[MCCA] Emergency stop: press Ctrl+C or create the file ${runtime.killSwitch.getStopFile() ?? mccaPath('STOP')}`);
   runtime.client.onEvent((e) => {
-    if (e.eventType === 'ACTION_EXECUTED' || e.eventType === 'HUMAN_APPROVAL_REQUIRED' || e.eventType === 'STARTED') {
-      console.log(`  - ${e.description}`);
-    }
+    if (PRINTED_EVENTS.has(e.eventType)) console.log(`  - ${e.description}`);
   });
   return runtime.client.submitTask({
     taskId: `cli-run-${Date.now()}`,
@@ -45,7 +40,7 @@ export async function cmdRun(cli: CliArgs): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const res = await runGoal(goal, cli.flag('--target'), cli.steps(), cli.simulate);
+  const res = await runGoal(goal, cli.flag('--target'), cli.steps());
   printResult(res);
   process.exitCode = res.success ? 0 : 2;
 }
@@ -53,7 +48,7 @@ export async function cmdRun(cli: CliArgs): Promise<void> {
 /** mcca demo: real calculator demo; --simulate runs the scripted Word/PowerPoint demo offline. */
 export async function cmdDemo(cli: CliArgs): Promise<void> {
   if (!cli.simulate) {
-    const res = await runGoal(REAL_DEMO_GOAL, undefined, cli.steps(), false);
+    const res = await runGoal(REAL_DEMO_GOAL, undefined, cli.steps());
     printResult(res);
     process.exitCode = res.success ? 0 : 2;
     return;
@@ -73,6 +68,6 @@ export async function cmdDemo(cli: CliArgs): Promise<void> {
   printResult(res);
 }
 
-export async function cmdShell(cli: CliArgs): Promise<void> {
-  await new MCCAShell({ simulate: cli.simulate, persistAudit: true }).startInteractiveREPL();
+export async function cmdShell(): Promise<void> {
+  await new MCCAShell({ persistAudit: true }).startInteractiveREPL();
 }

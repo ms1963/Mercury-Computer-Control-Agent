@@ -7,7 +7,7 @@ describe('OpenRouter Universal Multi-Provider VLM Gateway Test Suite', () => {
   test('1. Factory creation: Instantiates OpenRouter provider correctly', () => {
     const provider = VLMProviderFactory.createProvider('openrouter');
     assert.ok(provider instanceof OpenRouterVLMProvider);
-    assert.ok(provider.getProviderName().includes('OpenRouter-Gateway'));
+    assert.ok(provider.getProviderName().includes('OpenRouter'));
   });
 
   test('2. Custom Model & Configuration', () => {
@@ -18,7 +18,7 @@ describe('OpenRouter Universal Multi-Provider VLM Gateway Test Suite', () => {
     });
 
     assert.strictEqual(provider.getModel(), 'google/gemini-2.0-flash-exp:free');
-    assert.strictEqual(provider.getProviderName(), 'OpenRouter-Gateway (google/gemini-2.0-flash-exp:free)');
+    assert.strictEqual(provider.getProviderName(), 'OpenRouter (google/gemini-2.0-flash-exp:free)');
   });
 
   // Fake OpenRouter endpoint (OpenAI chat format) so the REAL request/parse path is exercised offline.

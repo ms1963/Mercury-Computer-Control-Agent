@@ -7,17 +7,19 @@ import { AuditLogger } from '../safety/AuditLogger.ts';
 import { GoalSafetyGate } from '../safety/guardrails/GoalSafetyGate.ts';
 import { ReinforcementLearningEngine } from '../learning/ReinforcementLearningEngine.ts';
 import { ScriptedDemoPlanner } from '../planner/ScriptedDemoPlanner.ts';
-import type { ActionOutcome, IActionPlanner, PlannerHistoryEntry } from '../planner/IActionPlanner.ts';
+import type { ActionOutcome, IActionPlanner, PlannerDecision, PlannerHistoryEntry } from '../planner/IActionPlanner.ts';
 import type { TaskContext, TaskEvent, TaskResult } from '../types/task.ts';
 import type { ActionPrimitive } from '../types/action.ts';
 import type { ScreenCapture } from '../types/perception.ts';
+import { describeAction } from '../types/describeAction.ts';
+import { UISettleDetector } from '../perception/motion/UISettleDetector.ts';
 import { isSimulatedController } from '../os/IOSController.ts';
 import { prepareScreenshotForModel, type PreparedScreenshot } from '../perception/image/ScreenshotScaler.ts';
 
 export interface ExecutionLoopOptions {
   /** Model-driven planner. Without one, only the simulated desktop demo can run. */
   planner?: IActionPlanner;
-  /** Pause after each executed action so the UI can react (ms). Default: 0 simulated, 700 real. */
+  /** Fixed pause after each step (ms). Default: 0 simulated; on a real desktop, wait until the screen stops changing (max 1.5 s). */
   settleMs?: number;
   /** Longest screenshot edge sent to the model (pixels). Default 1366. */
   maxModelEdge?: number;
@@ -111,8 +113,14 @@ export class ExecutionLoop {
       };
     };
 
-    this.killSwitch.assertAlive();
+    const stopped = (iterations: number): TaskResult => {
+      const reason = this.killSwitch.getKillReason();
+      return finish(false, `Stopped by emergency kill switch.${reason ? ` ${reason}` : ''}`, iterations, { aborted: true });
+    };
+
+    // arm() first: it removes a stale stop file from an earlier session, which assertAlive() would trip over.
     this.killSwitch.arm();
+    this.killSwitch.assertAlive();
     emit({ eventType: 'STARTED', description: `Task started: ${context.goal}${simulated ? ' [SIMULATED DESKTOP]' : ''}` });
     this.audit.log('TASK_STARTED', { taskId: context.taskId, goal: context.goal, simulated });
 
@@ -134,24 +142,34 @@ export class ExecutionLoop {
     if (!planner) {
       return finish(
         false,
-        'No AI provider configured. Run "mcca setup" (or set MCCA_LLM_PROVIDER / MCCA_LLM_API_KEY) so a model can plan the steps, or use --simulate for the offline demo.',
+        'No AI provider configured. Run "mcca setup" (or set MCCA_LLM_PROVIDER / MCCA_LLM_API_KEY) so a model can plan the steps.',
         0
       );
     }
     planner.reset(context.goal);
-    await planner.prepare?.(this.os, context.goal);
+    try {
+      if (planner.prepare) await this.untilKilled(planner.prepare(this.os, context.goal));
+    } catch (err: any) {
+      if (this.killSwitch.isEmergencyStopped()) return stopped(0);
+      return finish(false, `Planner could not start (${planner.name}): ${err.message}`, 0);
+    }
 
     const history: PlannerHistoryEntry[] = [];
     let previousStateId: string | null = null;
     let lastAction: ActionPrimitive | null = null;
     let consecutiveBlocked = 0;
-    const settleMs = this.options.settleMs ?? (simulated ? 0 : 700);
 
     for (let iteration = 1; iteration <= context.maxIterations; iteration++) {
-      if (this.killSwitch.isEmergencyStopped()) return finish(false, 'Stopped by emergency kill switch.', iteration - 1, { aborted: true });
+      if (this.killSwitch.isEmergencyStopped()) return stopped(iteration - 1);
 
       // 3. Observe
-      const { capture, window } = await this.os.captureActiveWindow();
+      let observed: Awaited<ReturnType<IOSController['captureActiveWindow']>>;
+      try {
+        observed = await this.os.captureActiveWindow();
+      } catch (err: any) {
+        return finish(false, `Could not capture the screen: ${err.message}`, iteration - 1);
+      }
+      const { capture, window } = observed;
       this.capturer.recordCapture(capture);
       this.audit.logAction({ iteration, windowTitle: window.title }, capture.buffer);
       emit({ eventType: 'SCREEN_CAPTURED', description: `Step ${iteration}: "${window.title}"`, activeWindow: window });
@@ -179,9 +197,9 @@ export class ExecutionLoop {
         ? prepareScreenshotForModel(capture, this.options.maxModelEdge ?? 1366)
         : { buffer: capture.buffer, mimeType: 'application/json', width: capture.width, height: capture.height, scaleX: 1, scaleY: 1 };
 
-      let decision;
+      let decision: PlannerDecision;
       try {
-        decision = await planner.decide({
+        decision = await this.untilKilled(planner.decide({
           goal: context.goal,
           step: iteration,
           maxSteps: context.maxIterations,
@@ -192,9 +210,9 @@ export class ExecutionLoop {
           window,
           history,
           parameters: context.parameters,
-        });
+        }));
       } catch (err: any) {
-        if (this.killSwitch.isEmergencyStopped()) return finish(false, 'Stopped by emergency kill switch.', iteration, { aborted: true });
+        if (this.killSwitch.isEmergencyStopped()) return stopped(iteration);
         return finish(false, `Planner error (${planner.name}): ${err.message}`, iteration);
       }
 
@@ -214,7 +232,7 @@ export class ExecutionLoop {
           outcomes.push({ action: proposed, status: 'skipped', detail: 'Not executed: an earlier action in this step failed or was blocked.' });
           continue;
         }
-        if (this.killSwitch.isEmergencyStopped()) return finish(false, 'Stopped by emergency kill switch.', iteration, { aborted: true });
+        if (this.killSwitch.isEmergencyStopped()) return stopped(iteration);
 
         const action = this.toScreenSpace(proposed, prepared);
         const verdict = await this.validator.getGuardrailsEngine().evaluateAction(action, {
@@ -230,13 +248,17 @@ export class ExecutionLoop {
         }
         try {
           await this.killSwitch.beforeAction();
-          await this.os.executeAction(verdict.sanitizedAction);
+          await this.untilKilled(this.os.executeAction(verdict.sanitizedAction));
           this.audit.log('ACTION_EXECUTED', { iteration, type: verdict.sanitizedAction.type, action: describeAction(verdict.sanitizedAction) }, capture.buffer);
-          outcomes.push({ action: proposed, status: 'executed' });
+          outcomes.push({
+            action: proposed,
+            status: 'executed',
+            detail: verdict.piiRedacted ? 'Sensitive data was masked before typing.' : undefined,
+          });
           lastAction = verdict.sanitizedAction;
           emit({ eventType: 'ACTION_EXECUTED', description: describeAction(verdict.sanitizedAction) });
         } catch (err: any) {
-          if (this.killSwitch.isEmergencyStopped()) return finish(false, 'Stopped by emergency kill switch.', iteration, { aborted: true });
+          if (this.killSwitch.isEmergencyStopped()) return stopped(iteration);
           this.audit.log('ACTION_ERROR', { iteration, type: action.type, error: err.message }, capture.buffer);
           outcomes.push({ action: proposed, status: 'error', detail: err.message });
           halt = true;
@@ -246,10 +268,43 @@ export class ExecutionLoop {
 
       consecutiveBlocked = outcomes.some((o) => o.status === 'blocked') ? consecutiveBlocked + 1 : 0;
       if (consecutiveBlocked >= 3) return finish(false, 'Aborted: the planner kept proposing actions blocked by the safety policy.', iteration, { blocked: true });
-      if (settleMs > 0) await new Promise((r) => setTimeout(r, settleMs));
+      if (iteration < context.maxIterations) await this.settle(simulated);
     }
 
     return finish(false, `Reached the step limit (${context.maxIterations}) before the goal was confirmed as done.`, context.maxIterations);
+  }
+
+  /** Rejects as soon as the kill switch fires, so a slow model request cannot delay an emergency stop. */
+  private async untilKilled<T>(work: Promise<T>): Promise<T> {
+    work.catch(() => {}); // the loser of the race must not surface as an unhandled rejection
+    if (this.killSwitch.isEmergencyStopped()) throw new Error('Emergency stop');
+    let onKill: () => void = () => {};
+    const killed = new Promise<never>((_, reject) => {
+      onKill = () => reject(new Error('Emergency stop'));
+      this.killSwitch.once('kill', onKill);
+    });
+    try {
+      return await Promise.race([work, killed]);
+    } finally {
+      this.killSwitch.removeListener('kill', onKill);
+    }
+  }
+
+  /** Lets the UI react: a fixed pause if configured, otherwise until two consecutive frames match. */
+  private async settle(simulated: boolean): Promise<void> {
+    const fixedMs = this.options.settleMs ?? (simulated ? 0 : undefined);
+    try {
+      if (fixedMs !== undefined) {
+        if (fixedMs > 0) await this.untilKilled(new Promise<void>((r) => setTimeout(r, fixedMs)));
+        return;
+      }
+      await this.untilKilled(new Promise<void>((r) => setTimeout(r, 150)));
+      await this.untilKilled(
+        new UISettleDetector().waitForSettle(this.os, { maxWaitMs: 1500, pollIntervalMs: 150, pHashDistanceThreshold: 2, stableFrameCount: 1 })
+      );
+    } catch {
+      // A stop or a capture failure is reported by the next loop iteration.
+    }
   }
 
   /** Maps coordinates from the (possibly downscaled) model image back to real screen pixels. */
@@ -272,25 +327,5 @@ export class ExecutionLoop {
   }
 }
 
-export function describeAction(a: ActionPrimitive): string {
-  switch (a.type) {
-    case 'mouse_click':
-      return `${a.count === 2 ? 'double-' : ''}${a.button} click${a.x !== undefined ? ` at (${a.x}, ${a.y})` : ''}`;
-    case 'mouse_move':
-      return `move mouse to (${a.x}, ${a.y})`;
-    case 'mouse_drag':
-      return `drag (${a.fromX}, ${a.fromY}) -> (${a.toX}, ${a.toY})`;
-    case 'mouse_scroll':
-      return `scroll ${a.deltaY > 0 ? 'down' : 'up'} ${Math.abs(a.deltaY)}`;
-    case 'key_press':
-      return `press ${[...(a.modifiers || []), a.key].join('+')}`;
-    case 'key_type_text':
-      return `type ${a.text.length} characters`;
-    case 'wait':
-      return `wait ${a.durationMs} ms`;
-    default:
-      return a.type;
-  }
-}
-
+export { describeAction } from '../types/describeAction.ts';
 export type { ScreenCapture };

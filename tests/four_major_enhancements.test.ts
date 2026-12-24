@@ -17,7 +17,7 @@ describe('MCCA Four Major Enhancements Test Suite', () => {
 
   describe('1. LoopbackWhisperBridge: Direct Hardware Audio to Whisper/VAD', () => {
     it('should convert Float32 loopback buffers to PCM16 and stream Whisper transcripts', async () => {
-      const loopback = new NativeAudioLoopbackBridge({ sampleRate: 16000, channels: 1, backend: 'mock' });
+      const loopback = new NativeAudioLoopbackBridge({ sampleRate: 16000, channels: 1, backend: 'feed' });
       const stt = new SpeechToTextEngine({ sampleRate: 16000, vadEnergyThreshold: 0.0001 });
       const bridge = new LoopbackWhisperBridge(loopback, stt, {
         targetSampleRate: 16000,

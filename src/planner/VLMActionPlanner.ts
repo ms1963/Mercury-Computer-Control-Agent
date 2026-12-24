@@ -73,7 +73,7 @@ export class VLMActionPlanner implements IActionPlanner {
 
   public async decide(obs: PlannerObservation): Promise<PlannerDecision> {
     if (!obs.mimeType.startsWith('image/')) {
-      throw new PlannerError('The vision planner needs a real screenshot; the simulated desktop only works with --simulate.');
+      throw new PlannerError('The vision planner needs a real screenshot; simulated desktops only work with the scripted demo planner.');
     }
     const b64 = obs.screenshot.toString('base64');
     const text = this.cfg.provider === 'anthropic' ? await this.callAnthropic(obs, b64) : await this.callChat(obs, b64);

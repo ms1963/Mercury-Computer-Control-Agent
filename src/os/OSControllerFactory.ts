@@ -23,7 +23,7 @@ export class OSControllerUnavailableError extends Error {
 /**
  * Picks the controller for the current platform. There is deliberately no silent fallback to the
  * simulated desktop: if the real controller cannot start, the error explains what is missing and
- * the caller may choose --simulate explicitly.
+ * there is no fallback.
  */
 export async function createOSController(opts: OSControllerOptions = {}): Promise<IOSController> {
   const platform = opts.platform ?? process.platform;
@@ -38,7 +38,7 @@ export async function createOSController(opts: OSControllerOptions = {}): Promis
     os = new MacOSController();
   } else {
     throw new OSControllerUnavailableError(
-      `No desktop controller for platform "${platform}". Supported: linux (X11), win32, darwin. Use --simulate for the offline demo.`
+      `No desktop controller for platform "${platform}". Supported: linux (X11), win32, darwin.`
     );
   }
   if (opts.initialize === false) return os;
@@ -47,7 +47,7 @@ export async function createOSController(opts: OSControllerOptions = {}): Promis
   } catch (err: any) {
     throw new OSControllerUnavailableError(
       `The ${platform} desktop controller could not start: ${String(err?.message || err).replace(/\.+$/, "")}. ` +
-        'Fix the requirement above, or run with --simulate to use the simulated desktop.'
+        'Fix the requirement above, then run "mcca doctor" to check the setup.'
     );
   }
   return os;

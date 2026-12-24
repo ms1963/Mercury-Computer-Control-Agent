@@ -1,5 +1,5 @@
 import type { IOSController } from '../os/IOSController.ts';
-import { VirtualOSController } from '../os/VirtualOSController.ts';
+import { isSimulatedController } from '../os/IOSController.ts';
 import { AuditLogger } from '../safety/AuditLogger.ts';
 import { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
 import { CredentialVault } from '../safety/vault/CredentialVault.ts';
@@ -84,7 +84,7 @@ export class MCCAAgent {
   }
 
   public isSimulated(): boolean {
-    return this.runtime ? this.runtime.simulated : !!this.options.simulate || this.options.os instanceof VirtualOSController;
+    return this.runtime ? this.runtime.simulated : !!this.options.simulate || (!!this.options.os && isSimulatedController(this.options.os));
   }
 
   /* -------------------------------------------------------------------------- */
@@ -93,6 +93,7 @@ export class MCCAAgent {
 
   public async submitTask(context: TaskContext): Promise<TaskResult> {
     const rt = await this.ensureRuntime();
+    rt.killSwitch.reset(); // a stop ends one task, not the agent
     return rt.client.submitTask(context);
   }
 

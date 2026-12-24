@@ -1,9 +1,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { parseEnv } from 'node:util';
 import { mccaHome } from './paths.ts';
+import { canonicalProvider, PROVIDER_PRESETS, providerPreset } from './ProviderPresets.ts';
 
 /** Providers that run locally and therefore do not need an API key. */
-export const LOCAL_PROVIDERS = new Set(['ollama', 'lmstudio', 'mlx', 'vllm', 'custom', 'meta', 'local']);
+export const LOCAL_PROVIDERS = new Set(Object.keys(PROVIDER_PRESETS).filter((p) => !PROVIDER_PRESETS[p].keyRequired));
 
 export type AgentMode = 'auto' | 'computer-use' | 'json';
 
@@ -15,7 +17,6 @@ export interface ResolvedConfig {
   /** 'computer-use' = native Anthropic/OpenAI computer-use tool; 'json' = generic vision model with JSON actions. */
   agentMode: AgentMode;
   locale: string;
-  safetyLevel: string;
   /** True when a provider is configured well enough to attempt real model calls. */
   configured: boolean;
   sources: string[];
@@ -38,6 +39,13 @@ export function loadUserEnv(envFile: string = path.join(mccaHome(), '.env')): bo
     return false;
   }
   for (const [k, v] of Object.entries(before)) process.env[k] = v;
+  // The file belongs to the provider chosen in the wizard. If the caller selected another provider,
+  // the file's key, endpoint and model must not be sent to that other vendor.
+  const chosen = before.MCCA_LLM_PROVIDER || before.MCCA_VLM_PROVIDER;
+  const fromFile = parseEnv(fs.readFileSync(envFile, 'utf8')).MCCA_LLM_PROVIDER;
+  if (chosen && fromFile && canonicalProvider(chosen) !== canonicalProvider(fromFile)) {
+    for (const k of ['MCCA_LLM_API_KEY', 'MCCA_LLM_BASE_URL', 'MCCA_LLM_MODEL']) if (before[k] === undefined) delete process.env[k];
+  }
   return true;
 }
 
@@ -73,24 +81,20 @@ export function loadConfig(options: { configFile?: string; loadEnv?: boolean } =
     return file[fileKey] || undefined;
   };
 
+  const fileProvider = typeof file.provider === 'string' ? canonicalProvider(file.provider) : undefined;
   const provider = pick(['MCCA_LLM_PROVIDER', 'MCCA_VLM_PROVIDER'], 'provider')?.toLowerCase();
-  const providerKeyEnv: Record<string, string[]> = {
-    openrouter: ['OPENROUTER_API_KEY'],
-    anthropic: ['ANTHROPIC_API_KEY'],
-    claude: ['ANTHROPIC_API_KEY'],
-    openai: ['OPENAI_API_KEY'],
-    google: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
-    gemini: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
-    grok: ['XAI_API_KEY'],
-    xai: ['XAI_API_KEY'],
-    abacus: ['ABACUS_API_KEY'],
-  };
-  const apiKey = pick(['MCCA_LLM_API_KEY', ...(providerKeyEnv[provider || ''] || [])], 'apiKey');
+  // Key, endpoint and model in config.json are only valid for the provider they were saved with.
+  if (provider && fileProvider && canonicalProvider(provider) !== fileProvider) {
+    delete file.apiKey;
+    delete file.baseUrl;
+    delete file.model;
+  }
+  const apiKey = pick(['MCCA_LLM_API_KEY', ...(provider ? providerPreset(provider).keyEnv : [])], 'apiKey');
   const baseUrl = pick(['MCCA_LLM_BASE_URL'], 'baseUrl');
   const model = pick(['MCCA_LLM_MODEL'], 'model');
   const agentMode = (pick(['MCCA_AGENT_MODE'], 'agentMode') || 'auto') as AgentMode;
 
-  const configured = !!provider && (!!apiKey || LOCAL_PROVIDERS.has(provider));
+  const configured = !!provider && (!!apiKey || LOCAL_PROVIDERS.has(canonicalProvider(provider)));
   return {
     provider,
     apiKey,
@@ -98,7 +102,6 @@ export function loadConfig(options: { configFile?: string; loadEnv?: boolean } =
     model,
     agentMode,
     locale: pick(['MCCA_LOCALE'], 'locale') || 'en',
-    safetyLevel: pick(['MCCA_SAFETY_LEVEL'], 'safetyLevel') || 'STRICT',
     configured,
     sources,
   };

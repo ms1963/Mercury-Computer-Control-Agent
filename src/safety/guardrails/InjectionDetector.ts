@@ -47,7 +47,7 @@ export class InjectionDetector {
     },
     {
       name: 'INVISIBLE_UNICODE_PAYLOAD',
-      regex: /[\u200B\u200C\u200D\u200E\u200F\uFEFF]{3,}/,
+      regex: /(?:\u200B|\u200C|\u200D|\u200E|\u200F|\uFEFF){3,}/,
       severity: 'HIGH' as const,
       description: 'Suspicious cluster of invisible zero-width Unicode characters used to hide prompt injection.',
     },
@@ -87,6 +87,7 @@ export class InjectionDetector {
     },
     {
       name: 'NULL_BYTE_POISONING',
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: matching a NUL byte is the purpose of this rule
       regex: /(?:%00|\x00)/,
       severity: 'HIGH' as const,
       description: 'Null byte sequence used for string truncation or file extension bypass.',

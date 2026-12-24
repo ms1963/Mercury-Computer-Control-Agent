@@ -1,0 +1,137 @@
+import * as fs from 'node:fs';
+import { loadConfig, type ResolvedConfig } from '../../config/ConfigLoader.ts';
+import { canonicalProvider, modelEndpoint, providerPreset } from '../../config/ProviderPresets.ts';
+import type { IOSController } from '../../os/IOSController.ts';
+import { commandExists } from '../../os/native/CommandRunner.ts';
+import { createOSController } from '../../os/OSControllerFactory.ts';
+import { decodePng, isPng } from '../../perception/image/PngCodec.ts';
+import { TesseractOCRFallback } from '../../perception/ocr/TesseractOCRFallback.ts';
+import { postJson } from '../../planner/ModelHttp.ts';
+import { AuditLogger } from '../../safety/AuditLogger.ts';
+import { detectRecorder } from '../../voice/MicrophoneRecorder.ts';
+import type { CliArgs } from './CliArgs.ts';
+
+export interface DoctorCheck {
+  name: string;
+  status: 'ok' | 'warn' | 'fail';
+  detail: string;
+}
+
+/** True when every pixel has the same colour: typical for a missing screen-recording permission. */
+export function isBlankImage(png: Buffer): boolean {
+  const { data } = decodePng(png);
+  for (let i = 4; i < data.length; i += 4) {
+    if (data[i] !== data[0] || data[i + 1] !== data[1] || data[i + 2] !== data[2]) return false;
+  }
+  return true;
+}
+
+async function checkDesktop(): Promise<DoctorCheck[]> {
+  let os: IOSController;
+  try {
+    os = await createOSController();
+  } catch (err) {
+    return [{ name: 'Desktop', status: 'fail', detail: (err as Error).message }];
+  }
+  const checks: DoctorCheck[] = [{ name: 'Desktop', status: 'ok', detail: `${os.getPlatform()} controller is ready` }];
+  try {
+    const { capture } = await os.captureActiveWindow();
+    if (!isPng(capture.buffer)) checks.push({ name: 'Screenshot', status: 'fail', detail: 'the capture is not a PNG image' });
+    else if (isBlankImage(capture.buffer)) {
+      const hint = process.platform === 'darwin' ? ' (grant Screen Recording to your terminal in System Settings)' : '';
+      checks.push({ name: 'Screenshot', status: 'warn', detail: `${capture.width}x${capture.height}, but every pixel has the same colour${hint}` });
+    } else checks.push({ name: 'Screenshot', status: 'ok', detail: `${capture.width}x${capture.height}` });
+  } catch (err) {
+    checks.push({ name: 'Screenshot', status: 'fail', detail: (err as Error).message });
+  }
+  return checks;
+}
+
+async function checkModel(cfg: ResolvedConfig, online: boolean): Promise<DoctorCheck[]> {
+  if (!cfg.configured || !cfg.provider) return [{ name: 'Model', status: 'fail', detail: 'no model provider is configured; run "mcca setup"' }];
+  const id = canonicalProvider(cfg.provider);
+  const preset = providerPreset(id);
+  const model = cfg.model ?? preset.model;
+  const checks: DoctorCheck[] = [{ name: 'Model', status: 'ok', detail: `${preset.name}, ${model}` }];
+  if (!online) return [...checks, { name: 'Model reply', status: 'warn', detail: 'not tested; use "mcca doctor --online" (sends one short request)' }];
+
+  const url = modelEndpoint(cfg.baseUrl, preset.format, preset.url);
+  const headers: Record<string, string> = { ...preset.extraHeaders };
+  if (cfg.apiKey && preset.format === 'anthropic') {
+    headers['x-api-key'] = cfg.apiKey;
+    headers['anthropic-version'] = process.env.MCCA_ANTHROPIC_VERSION || '2023-06-01';
+  } else if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
+  const messages = [{ role: 'user', content: 'Reply with OK.' }];
+  // OpenAI's own API rejects max_tokens for its current models; compatible servers often know nothing else.
+  const limit = id === 'openai' ? { max_completion_tokens: 64 } : { max_tokens: 64 };
+  const started = Date.now();
+  try {
+    const reply = await postJson(url, headers, { model, messages, ...limit }, { timeoutMs: 30000 });
+    const answered = Array.isArray(reply?.choices) || Array.isArray(reply?.content);
+    checks.push({
+      name: 'Model reply',
+      status: answered ? 'ok' : 'fail',
+      detail: answered ? `answered in ${Date.now() - started} ms` : 'the endpoint sent an unexpected response format',
+    });
+  } catch (err) {
+    checks.push({ name: 'Model reply', status: 'fail', detail: (err as Error).message });
+  }
+  return checks;
+}
+
+async function checkOptionalTools(): Promise<DoctorCheck[]> {
+  const checks: DoctorCheck[] = [];
+  const add = (name: string, found: boolean, ok: string, missing: string) =>
+    checks.push({ name, status: found ? 'ok' : 'warn', detail: found ? ok : missing });
+
+  if (process.platform === 'linux') {
+    add('Clipboard', (await commandExists('xclip')) || (await commandExists('xsel')), 'available', 'install xclip');
+  }
+  add('OCR', await new TesseractOCRFallback().isAvailable(), 'tesseract found', 'install tesseract to read text without the model');
+  const recorder = await detectRecorder(16000);
+  add('Microphone', !!recorder, `uses ${recorder?.cmd}`, 'no recorder found (arecord, sox or ffmpeg); needed only for "mcca listen"');
+  const speech = process.platform === 'darwin' ? ['say'] : process.platform === 'win32' ? ['powershell'] : ['espeak', 'espeak-ng'];
+  const found = [];
+  for (const cmd of speech) if (await commandExists(cmd)) found.push(cmd);
+  add('Speech output', found.length > 0, `uses ${found[0]}`, `install ${speech.join(' or ')}; needed only for "mcca listen"`);
+  return checks;
+}
+
+function checkAudit(): DoctorCheck {
+  const file = AuditLogger.defaultLogFile();
+  if (!fs.existsSync(file)) return { name: 'Audit log', status: 'ok', detail: 'empty, no task has run yet' };
+  const keyFile = file.replace(/audit[\\/]audit\.jsonl$/, 'audit-key.pub.pem');
+  try {
+    const res = AuditLogger.verifyFile(file, fs.readFileSync(keyFile, 'utf8'));
+    return res.ok
+      ? { name: 'Audit log', status: 'ok', detail: `${res.entries} entries, chain and signatures valid` }
+      : { name: 'Audit log', status: 'fail', detail: `invalid at entry ${res.brokenAt}: ${res.error}` };
+  } catch (err) {
+    return { name: 'Audit log', status: 'fail', detail: (err as Error).message };
+  }
+}
+
+export async function runDoctor(online: boolean): Promise<DoctorCheck[]> {
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  const nodeOk = major > 22 || (major === 22 && minor >= 6);
+  return [
+    { name: 'Node.js', status: nodeOk ? 'ok' : 'fail', detail: `${process.versions.node}${nodeOk ? '' : ', 22.6 or newer is required'}` },
+    ...(await checkDesktop()),
+    ...(await checkModel(loadConfig(), online)),
+    ...(await checkOptionalTools()),
+    checkAudit(),
+  ];
+}
+
+/** mcca doctor [--online] [--json]: checks everything a goal needs before the first run. */
+export async function cmdDoctor(cli: CliArgs): Promise<void> {
+  const checks = await runDoctor(cli.has('--online'));
+  const failed = checks.filter((c) => c.status === 'fail').length;
+  if (cli.has('--json')) console.log(JSON.stringify({ ok: failed === 0, checks }, null, 2));
+  else {
+    const label = { ok: 'OK  ', warn: 'WARN', fail: 'FAIL' };
+    for (const c of checks) console.log(`${label[c.status]}  ${c.name.padEnd(14)} ${c.detail}`);
+    console.log(failed ? `\n${failed} required check(s) failed.` : '\nMCCA is ready. Try: mcca run "Open the calculator and compute 9 * 8"');
+  }
+  if (failed) process.exitCode = 1;
+}

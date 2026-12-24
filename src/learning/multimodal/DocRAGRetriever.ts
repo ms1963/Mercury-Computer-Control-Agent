@@ -76,7 +76,9 @@ export class DocRAGRetriever {
     if (this.embeddings && added.length) {
       try {
         const vectors = await this.embeddings.embed(added.map((c) => `${c.title}\n${c.text}`));
-        added.forEach((c, i) => (c.embedding = vectors[i]));
+        added.forEach((c, i) => {
+          c.embedding = vectors[i];
+        });
         this.lastError = null;
       } catch (err: any) {
         this.lastError = err?.message || String(err);

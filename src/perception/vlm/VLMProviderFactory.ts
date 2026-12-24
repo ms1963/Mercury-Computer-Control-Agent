@@ -1,67 +1,32 @@
-import type { IVLMProvider } from './IVLMProvider.ts';
+import { canonicalProvider, PROVIDER_PRESETS } from '../../config/ProviderPresets.ts';
 import { ClaudeVLMProvider } from './ClaudeVLMProvider.ts';
-import { OpenAIVLMProvider } from './OpenAIVLMProvider.ts';
+import type { IVLMProvider } from './IVLMProvider.ts';
 import { LocalOllamaVLMProvider } from './LocalOllamaVLMProvider.ts';
+import { OpenAIVLMProvider } from './OpenAIVLMProvider.ts';
 import { OpenRouterVLMProvider } from './OpenRouterVLMProvider.ts';
-import { UniversalLLMProvider, type SupportedLLMProvider, type UniversalLLMConfig } from './UniversalLLMProvider.ts';
+import { type SupportedLLMProvider, UniversalLLMProvider, type UniversalLLMConfig } from './UniversalLLMProvider.ts';
 
-export type VLMProviderType =
-  | 'claude'
-  | 'anthropic'
-  | 'openai'
-  | 'ollama'
-  | 'local'
-  | 'openrouter'
-  | 'abacus'
-  | 'chatllm'
-  | 'meta'
-  | 'llama'
-  | 'google'
-  | 'gemini'
-  | 'grok'
-  | 'xai'
-  | 'lmstudio'
-  | 'mlx'
-  | 'vllm'
-  | 'custom'
-  | 'default';
+export type VLMProviderType = SupportedLLMProvider | 'claude' | 'local' | 'chatllm' | 'llama' | 'gemini' | 'xai';
 
 export class VLMProviderFactory {
-  public static createProvider(type?: VLMProviderType, config?: UniversalLLMConfig): IVLMProvider {
-    const selected = (type || process.env.MCCA_LLM_PROVIDER || process.env.MCCA_VLM_PROVIDER || 'claude').toLowerCase() as VLMProviderType;
-
-    switch (selected) {
+  /** Creates the provider named by `type`, or the configured one (MCCA_LLM_PROVIDER, default anthropic). */
+  public static createProvider(type?: VLMProviderType, config: UniversalLLMConfig = {}): IVLMProvider {
+    const requested = type || process.env.MCCA_LLM_PROVIDER || process.env.MCCA_VLM_PROVIDER || 'anthropic';
+    const provider = canonicalProvider(requested);
+    if (!PROVIDER_PRESETS[provider]) {
+      throw new Error(`Unknown model provider "${requested}". Supported: ${Object.keys(PROVIDER_PRESETS).join(', ')}.`);
+    }
+    switch (provider) {
       case 'openrouter':
-        return config ? new UniversalLLMProvider({ provider: 'openrouter', ...config }) : new OpenRouterVLMProvider();
+        return new OpenRouterVLMProvider(config);
       case 'openai':
-        return config ? new UniversalLLMProvider({ provider: 'openai', ...config }) : new OpenAIVLMProvider();
-      case 'ollama':
-      case 'local':
-        return config ? new UniversalLLMProvider({ provider: 'ollama', ...config }) : new LocalOllamaVLMProvider();
-      case 'claude':
+        return new OpenAIVLMProvider(config);
       case 'anthropic':
-        return config ? new UniversalLLMProvider({ provider: 'anthropic', ...config }) : new ClaudeVLMProvider();
-      case 'abacus':
-      case 'chatllm':
-        return new UniversalLLMProvider({ provider: 'abacus', ...config });
-      case 'meta':
-      case 'llama':
-        return new UniversalLLMProvider({ provider: 'meta', ...config });
-      case 'google':
-      case 'gemini':
-        return new UniversalLLMProvider({ provider: 'google', ...config });
-      case 'grok':
-      case 'xai':
-        return new UniversalLLMProvider({ provider: 'grok', ...config });
-      case 'lmstudio':
-        return new UniversalLLMProvider({ provider: 'lmstudio', ...config });
-      case 'mlx':
-        return new UniversalLLMProvider({ provider: 'mlx', ...config });
-      case 'vllm':
-        return new UniversalLLMProvider({ provider: 'vllm', ...config });
-      case 'custom':
+        return new ClaudeVLMProvider(config);
+      case 'ollama':
+        return new LocalOllamaVLMProvider(config);
       default:
-        return new UniversalLLMProvider({ provider: selected, ...config });
+        return new UniversalLLMProvider({ ...config, provider });
     }
   }
 }

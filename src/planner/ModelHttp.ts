@@ -12,6 +12,7 @@ export async function postJson(url: string, headers: Record<string, string>, bod
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 120000);
   const doFetch = opts.fetchImpl ?? fetch;
   let res: Response;
+  let text: string;
   try {
     res = await doFetch(url, {
       method: 'POST',
@@ -19,12 +20,13 @@ export async function postJson(url: string, headers: Record<string, string>, bod
       body: JSON.stringify(body),
       signal: controller.signal,
     });
+    // Read the body inside the timeout: a server can send headers and then stall.
+    text = await res.text();
   } catch (err: any) {
     throw new PlannerError(err?.name === 'AbortError' ? `Request to ${url} timed out` : `Request to ${url} failed: ${err?.message || err}`, err);
   } finally {
     clearTimeout(timer);
   }
-  const text = await res.text();
   if (!res.ok) {
     let detail = text.slice(0, 500);
     try {

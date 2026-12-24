@@ -73,11 +73,10 @@ export class DuckDuckGoSearchProvider implements ISearchProvider {
     const out: SearchDocResult[] = [];
     const linkRe = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
     const snippetRe = /<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
-    const snippets: string[] = [];
-    let m: RegExpExecArray | null;
-    while ((m = snippetRe.exec(html))) snippets.push(stripTags(m[1]));
+    const snippets = [...html.matchAll(snippetRe)].map((m) => stripTags(m[1]));
     let i = 0;
-    while ((m = linkRe.exec(html)) && out.length < 10) {
+    for (const m of html.matchAll(linkRe)) {
+      if (out.length >= 10) break;
       let url = decodeEntities(m[1]);
       const uddg = /[?&]uddg=([^&]+)/.exec(url);
       if (uddg) url = decodeURIComponent(uddg[1]);

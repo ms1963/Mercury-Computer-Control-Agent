@@ -8,6 +8,8 @@ import { cmdListen } from '../src/cli/commands/listen.ts';
 import { cmdWeb } from '../src/cli/commands/web.ts';
 import { cmdAudit } from '../src/cli/commands/audit.ts';
 import { cmdObserve } from '../src/cli/commands/observe.ts';
+import { cmdDoctor } from '../src/cli/commands/doctor.ts';
+import { closestCommand } from '../src/cli/commands/suggest.ts';
 
 function printUsage(): void {
   console.log(`
@@ -16,9 +18,10 @@ function printUsage(): void {
 ================================================================
 Usage:
   mcca setup                         # Interactive provider setup wizard (writes ~/.mcca/config.json + .env)
-  mcca run "<goal>" [--steps N] [--target <path>] [--simulate]
+  mcca setup --provider P [--key K] [--model M] [--base-url U] [--lang en|de]   # Non-interactive setup
+  mcca doctor [--online]             # Check desktop access, tools and configuration (--online: test the model)
+  mcca run "<goal>" [--steps N] [--target <path>]
                                      # Let the configured model operate the real desktop
-                                     # (--simulate: offline demo on the simulated desktop)
   mcca shell                         # Interactive administrative terminal & REPL
   mcca demo [--steps N]              # REAL demo: the model opens a calculator and computes 6*7 on your desktop
   mcca demo --simulate [word|powerpoint]  # Scripted offline demo on the SIMULATED desktop (no AI, no real OS)
@@ -42,6 +45,11 @@ Emergency stop during a run: Ctrl+C, or create the file ~/.mcca/STOP
 
 async function main(): Promise<void> {
   const cli = new CliArgs(process.argv.slice(2));
+  if (cli.simulate && cli.command !== 'demo') {
+    console.error('--simulate is only available for "mcca demo". Every other command works on the real desktop.');
+    process.exitCode = 1;
+    return;
+  }
   switch (cli.command) {
     case 'help':
     case '--help':
@@ -61,7 +69,7 @@ async function main(): Promise<void> {
     case 'listen':
       return cmdListen(cli);
     case 'shell':
-      return cmdShell(cli);
+      return cmdShell();
     case 'observe':
       return cmdObserve(cli);
     case 'demo':
@@ -70,9 +78,17 @@ async function main(): Promise<void> {
       return cmdWeb(cli);
     case 'audit':
       return cmdAudit();
+    case 'doctor':
+      return cmdDoctor(cli);
     case 'run':
-    default:
       return cmdRun(cli);
+    default: {
+      // Only a quoted sentence is a goal; a single unknown word is a typo and must not start the agent.
+      if (/\s/.test(cli.args[0])) return cmdRun(cli);
+      const hint = closestCommand(cli.command);
+      console.error(`Unknown command "${cli.args[0]}".${hint ? ` Did you mean "mcca ${hint}"?` : ''} Run "mcca help" for all commands, or mcca run "<goal>".`);
+      process.exitCode = 1;
+    }
   }
 }
 

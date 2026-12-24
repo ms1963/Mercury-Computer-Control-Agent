@@ -2,9 +2,9 @@ import { EventEmitter } from 'node:events';
 import { spawn, type ChildProcess } from 'node:child_process';
 
 /**
- * 'feed' (alias 'mock') = no device; samples arrive only through pushSamples() (tests, custom sources).
+ * 'feed' = no device; samples arrive only through pushSamples() (tests, custom sources).
  */
-export type LoopbackDriverBackend = 'wasapi' | 'coreaudio' | 'pulseaudio' | 'pipewire' | 'feed' | 'mock';
+export type LoopbackDriverBackend = 'wasapi' | 'coreaudio' | 'pulseaudio' | 'pipewire' | 'feed';
 
 export interface LoopbackDeviceConfig {
   sampleRate: number; // e.g. 16000, 44100, 48000
@@ -101,7 +101,7 @@ export class NativeAudioLoopbackBridge extends EventEmitter {
   }
 
   private isFeedBackend(): boolean {
-    return this.activeBackend === 'feed' || this.activeBackend === 'mock';
+    return this.activeBackend === 'feed';
   }
 
   /** Starts capture. For device backends this spawns the recorder; resolves false if it cannot start. */

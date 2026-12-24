@@ -1,4 +1,3 @@
-import { SIMULATION_BANNER } from '../../runtime/AgentRuntime.ts';
 import { MCCAAgent } from '../../agent/MCCAAgent.ts';
 import { ConversationalVoiceBridge } from '../../voice/ConversationalVoiceBridge.ts';
 import { SpeechToTextEngine } from '../../voice/SpeechToTextEngine.ts';
@@ -19,12 +18,11 @@ export async function cmdListen(cli: CliArgs): Promise<void> {
     console.error('[MCCA Voice] No audio recorder found. Install arecord (alsa-utils), sox or ffmpeg, or set MCCA_MIC_COMMAND.');
     process.exit(1);
   }
-  const agent = new MCCAAgent({ simulate: cli.simulate, persistAudit: true, approvalHandler: async () => false });
+  const agent = new MCCAAgent({ persistAudit: true, approvalHandler: async () => false });
   await agent.initialize();
-  if (agent.isSimulated()) console.log(SIMULATION_BANNER);
   const stt = new SpeechToTextEngine({ transcriber, sampleRate: 16000 });
   // --no-speech: answers are printed only (the silent TTS backend), nothing is spoken.
-  const tts = new TextToSpeechEngine({ provider: cli.has('--no-speech') ? 'mock' : 'native-os' });
+  const tts = new TextToSpeechEngine({ provider: cli.has('--no-speech') ? 'silent' : 'native-os' });
   const bridge = new ConversationalVoiceBridge(stt, tts, { wakeWordRequired: !cli.has('--no-wake-word') });
   bridge.onUserCommand(async (spoken) => {
     console.log(`[MCCA Voice] Heard: "${spoken}"`);

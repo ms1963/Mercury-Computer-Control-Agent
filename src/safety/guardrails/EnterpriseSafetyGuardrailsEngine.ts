@@ -1,3 +1,4 @@
+import { describeAction } from '../../types/describeAction.ts';
 import type { ActionPrimitive } from '../../types/action.ts';
 import { PIIScanner, type PIIFinding } from './PIIScanner.ts';
 import { InjectionDetector, type InjectionThreat } from './InjectionDetector.ts';
@@ -40,7 +41,7 @@ export interface PerceptionGuardrailResult {
  * - Enforces explicit user approval protocol before proceeding with dangerous tasks.
  * - Detects and redacts all forms of PII (SSNs, credit cards, credentials, tokens) across perceptions and actions.
  * - Neutralizes Prompt Injections and blocks Command Injections before execution.
- * - Logs all security decisions cryptographically in the immutable AuditLogger.
+ * - Logs all security decisions in the signed, hash-chained AuditLogger.
  */
 export class EnterpriseSafetyGuardrailsEngine {
   private piiScanner: PIIScanner;
@@ -49,7 +50,6 @@ export class EnterpriseSafetyGuardrailsEngine {
   private auditLogger: AuditLogger;
   private approvalHandler: UserApprovalHandler;
 
-  private pendingApprovals: Map<string, UserApprovalRequest> = new Map();
 
   constructor(options?: {
     piiScanner?: PIIScanner;
@@ -124,8 +124,8 @@ export class EnterpriseSafetyGuardrailsEngine {
         const threatSummary = injectionResult.threats.map(t => `${t.type}: ${t.description}`).join('; ');
         this.auditLogger.log('ACTION_BLOCKED', {
           reason: `Injection threat detected in action text: ${threatSummary}`,
-          action,
-          threats: injectionResult.threats,
+          action: describeAction(action),
+          threats: injectionResult.threats.map((t) => ({ type: t.type, description: t.description })),
         });
 
         return {
@@ -164,7 +164,7 @@ export class EnterpriseSafetyGuardrailsEngine {
     if (assessment.riskLevel === 'CRITICAL_BLOCKED') {
       this.auditLogger.log('ACTION_BLOCKED', {
         reason: assessment.reason,
-        action: sanitizedAction,
+        action: describeAction(sanitizedAction),
         category: assessment.category,
       });
 
@@ -190,11 +190,9 @@ export class EnterpriseSafetyGuardrailsEngine {
         context,
       };
 
-      this.pendingApprovals.set(requestId, request);
 
       // Dispatch to approval handler
       const approved = await this.approvalHandler(request);
-      this.pendingApprovals.delete(requestId);
 
       if (approved) {
         this.auditLogger.log('ACTION_APPROVED', {
@@ -202,7 +200,7 @@ export class EnterpriseSafetyGuardrailsEngine {
           reason: assessment.reason,
           category: assessment.category,
           operatorDecision: 'APPROVED',
-          action: sanitizedAction,
+          action: describeAction(sanitizedAction),
         });
 
         return {
@@ -221,7 +219,7 @@ export class EnterpriseSafetyGuardrailsEngine {
           reason: assessment.reason,
           category: assessment.category,
           operatorDecision: 'DENIED',
-          action: sanitizedAction,
+          action: describeAction(sanitizedAction),
         });
 
         return {

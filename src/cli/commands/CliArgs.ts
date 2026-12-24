@@ -1,6 +1,9 @@
 import type { TaskResult } from '../../types/task.ts';
 
-const VALUE_FLAGS = new Set(['--target', '--steps', '--port', '--app', '--provider', '--key', '--lang']);
+const VALUE_FLAGS = new Set(['--target', '--steps', '--port', '--app', '--provider', '--key', '--lang', '--model', '--base-url']);
+
+/** Task events shown on the terminal while a goal runs. */
+export const PRINTED_EVENTS = new Set(['STARTED', 'HUMAN_APPROVAL_REQUIRED', 'ACTION_EXECUTED', 'MILESTONE']);
 
 /** Parsed command line shared by all `mcca` commands. */
 export class CliArgs {

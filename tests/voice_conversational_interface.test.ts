@@ -30,7 +30,7 @@ describe('MCCA Bidirectional Voice & Speech Interface Test Suite', () => {
   });
 
   test('2. TextToSpeechEngine: Synthesis, speech history, and barge-in interruption', async () => {
-    const tts = new TextToSpeechEngine({ provider: 'mock' });
+    const tts = new TextToSpeechEngine({ provider: 'silent' });
 
     const utt = await tts.speak('Executing export task in background');
     assert.ok(utt.id.startsWith('utt_'));
@@ -47,7 +47,7 @@ describe('MCCA Bidirectional Voice & Speech Interface Test Suite', () => {
 
   test('3. ConversationalVoiceBridge: Duplex voice loop, command dispatch, and spoken feedback', async () => {
     const stt = new SpeechToTextEngine();
-    const tts = new TextToSpeechEngine({ provider: 'mock' });
+    const tts = new TextToSpeechEngine({ provider: 'silent' });
     const bridge = new ConversationalVoiceBridge(stt, tts, { autoSpeakStatusUpdates: true });
 
     stt.startListening();

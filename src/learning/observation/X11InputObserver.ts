@@ -55,18 +55,25 @@ export class XI2EventParser {
       return;
     }
     if (!this.current) return;
-    let m: RegExpExecArray | null;
-    if ((m = /^\s+device:\s*(\d+)\s*\((\d+)\)/.exec(line))) {
-      this.current.device = Number(m[1]);
-      this.current.source = Number(m[2]);
-    } else if ((m = /^\s+detail:\s*(\d+)/.exec(line))) {
-      this.current.detail = Number(m[1]);
-    } else if ((m = /^\s+root:\s*([\d.-]+)\/([\d.-]+)/.exec(line))) {
-      this.current.x = Math.round(Number(m[1]));
-      this.current.y = Math.round(Number(m[2]));
-    } else if ((m = /^\s+modifiers:.*effective:\s*(0x[0-9a-fA-F]+|\d+)/.exec(line))) {
-      this.current.mods = Number(m[1]);
+    const device = /^\s+device:\s*(\d+)\s*\((\d+)\)/.exec(line);
+    if (device) {
+      this.current.device = Number(device[1]);
+      this.current.source = Number(device[2]);
+      return;
     }
+    const detail = /^\s+detail:\s*(\d+)/.exec(line);
+    if (detail) {
+      this.current.detail = Number(detail[1]);
+      return;
+    }
+    const root = /^\s+root:\s*([\d.-]+)\/([\d.-]+)/.exec(line);
+    if (root) {
+      this.current.x = Math.round(Number(root[1]));
+      this.current.y = Math.round(Number(root[2]));
+      return;
+    }
+    const mods = /^\s+modifiers:.*effective:\s*(0x[0-9a-fA-F]+|\d+)/.exec(line);
+    if (mods) this.current.mods = Number(mods[1]);
   }
 
   private emit(now: number, out: XI2RawEvent[]): void {
@@ -143,7 +150,10 @@ export class InputActionAssembler {
   }
 
   public handle(ev: XI2RawEvent): void {
-    if (ev.kind === 'button') return this.handleButton(ev);
+    if (ev.kind === 'button') {
+      this.handleButton(ev);
+      return;
+    }
     const syms = this.keymap.get(ev.detail);
     if (!syms) return;
     const shift = (ev.mods & 0x1) !== 0;

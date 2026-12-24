@@ -1,7 +1,7 @@
 import type { Transcriber } from './WhisperTranscriber.ts';
 
 /** 'text' = transcripts are pushed in via ingestSpokenText(); 'whisper-api' = microphone audio is transcribed. */
-export type STTProviderType = 'text' | 'mock' | 'whisper-api';
+export type STTProviderType = 'text' | 'whisper-api';
 
 export interface STTConfig {
   provider?: STTProviderType;
@@ -52,11 +52,13 @@ export class SpeechToTextEngine {
   public startListening(): void {
     this.isListening = true;
     this.currentUtteranceBuffer = [];
+    this.bufferedBytes = 0;
   }
 
   public stopListening(): void {
     this.isListening = false;
     this.currentUtteranceBuffer = [];
+    this.bufferedBytes = 0;
   }
 
   public isActive(): boolean {
@@ -110,7 +112,6 @@ export class SpeechToTextEngine {
   }
 
   public async ingestSpokenText(rawTranscript: string, isFinal: boolean = true, confidence: number = 0.95): Promise<TranscriptionEvent> {
-    const lower = rawTranscript.toLowerCase().trim();
     let hasWakeWord = false;
     let cleanText = rawTranscript.trim();
 
@@ -118,16 +119,14 @@ export class SpeechToTextEngine {
     const sortedWakeWords = [...this.config.wakeWords].sort((a, b) => b.length - a.length);
 
     for (const wake of sortedWakeWords) {
-      if (lower.startsWith(wake)) {
-        hasWakeWord = true;
-        cleanText = rawTranscript.slice(wake.length).replace(/^[,.:\s]+/, '').trim();
-        break;
-      } else if (lower.includes(wake)) {
-        hasWakeWord = true;
-        const idx = lower.indexOf(wake);
-        cleanText = (rawTranscript.slice(0, idx) + ' ' + rawTranscript.slice(idx + wake.length)).replace(/^[,.:\s]+/, '').trim();
-        break;
-      }
+      // Whole words only: "mercury" must not match inside "mercurybank".
+      const match = new RegExp(`(^|[^\\p{L}\\p{N}])${wake.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').exec(cleanText);
+      if (!match) continue;
+      hasWakeWord = true;
+      const start = match.index + match[1].length;
+      const end = match.index + match[0].length;
+      cleanText = `${cleanText.slice(0, start)} ${cleanText.slice(end)}`.replace(/^[,.:;!?\s]+/, '').replace(/\s+/g, ' ').trim();
+      break;
     }
 
     const event: TranscriptionEvent = {

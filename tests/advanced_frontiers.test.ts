@@ -18,7 +18,7 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
       const bridge = new NativeAudioLoopbackBridge({
         sampleRate: 48000,
         channels: 2,
-        backend: 'mock'
+        backend: 'feed'
       });
 
       const status = bridge.getStatus();

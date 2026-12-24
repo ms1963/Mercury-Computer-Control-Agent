@@ -166,7 +166,7 @@ export class SessionTraceReplayer {
           }
           break;
 
-        case 'screen_assert':
+        case 'screen_assert': {
           const currentScreen = await targetOS.captureScreen();
           if (evt.expectedScreenHash && currentScreen.perceptualHash !== evt.expectedScreenHash) {
             driftedEvents++;
@@ -184,6 +184,7 @@ export class SessionTraceReplayer {
             }
           }
           break;
+        }
       }
 
       executedEvents++;

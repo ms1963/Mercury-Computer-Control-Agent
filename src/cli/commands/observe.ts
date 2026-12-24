@@ -8,7 +8,7 @@ import { LinuxController } from '../../os/LinuxController.ts';
 import { execFileExecutor } from '../../os/native/CommandRunner.ts';
 import { mccaPath } from '../../config/paths.ts';
 import { askYesNo } from '../TtyApproval.ts';
-import { createAgentRuntime, SIMULATION_BANNER } from '../../runtime/AgentRuntime.ts';
+import { createAgentRuntime } from '../../runtime/AgentRuntime.ts';
 import { ttyApprovalHandler } from '../TtyApproval.ts';
 import type { ObservedSOPStep } from '../../learning/observation/ObservationalLearningEngine.ts';
 import type { CliArgs } from './CliArgs.ts';
@@ -170,8 +170,7 @@ async function replay(cli: CliArgs): Promise<void> {
   const id = cli.positional(2);
   if (!id) throw new Error('Usage: mcca observe replay <id>');
   const proc = loadLearnedProcedure(id);
-  const rt = await createAgentRuntime({ simulate: cli.simulate, approvalHandler: ttyApprovalHandler });
-  if (rt.simulated) console.log(SIMULATION_BANNER);
+  const rt = await createAgentRuntime({ approvalHandler: ttyApprovalHandler });
   rt.killSwitch.reset();
   rt.killSwitch.arm();
   rt.audit.log('TASK_STARTED', { taskId: `replay-${proc.id}`, goal: `Replay learned procedure "${proc.name}"`, simulated: rt.simulated });
@@ -219,6 +218,6 @@ export async function cmdObserve(cli: CliArgs): Promise<void> {
     return;
   }
   if (sub === 'replay') return replay(cli);
-  console.error('Usage: mcca observe [record ["name"]] | list | show <id> | replay <id> [--simulate]');
+  console.error('Usage: mcca observe [record ["name"]] | list | show <id> | replay <id>');
   process.exitCode = 1;
 }

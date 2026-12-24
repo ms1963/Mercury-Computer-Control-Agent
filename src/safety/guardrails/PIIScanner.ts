@@ -94,9 +94,7 @@ export class PIIScanner {
     if (!text) return findings;
 
     for (const pattern of this.piiPatterns) {
-      pattern.regex.lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = pattern.regex.exec(text)) !== null) {
+      for (const match of text.matchAll(pattern.regex)) {
         findings.push({
           type: pattern.type,
           matchedText: match[0],
@@ -123,24 +121,10 @@ export class PIIScanner {
       };
     }
 
+    const findings = this.scan(text);
     let sanitized = text;
-    const findings: PIIFinding[] = [];
-
-    for (const pattern of this.piiPatterns) {
-      pattern.regex.lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = pattern.regex.exec(text)) !== null) {
-        findings.push({
-          type: pattern.type,
-          matchedText: match[0],
-          index: match.index,
-          length: match[0].length,
-          confidence: 0.95,
-        });
-      }
-
-      // Replace pattern matches with placeholder
-      sanitized = sanitized.replace(pattern.regex, pattern.placeholder);
+    if (findings.length) {
+      for (const pattern of this.piiPatterns) sanitized = sanitized.replace(pattern.regex, pattern.placeholder);
     }
 
     return {

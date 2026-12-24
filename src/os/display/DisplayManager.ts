@@ -206,8 +206,7 @@ function mk(id: string, name: string, x: number, y: number, width: number, heigh
 export function parseXrandr(out: string): DisplayInfo[] {
   const res: DisplayInfo[] = [];
   const re = /^(\S+) connected( primary)? (\d+)x(\d+)\+(-?\d+)\+(-?\d+)/gm;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(out))) {
+  for (const m of out.matchAll(re)) {
     res.push(mk(`display-${res.length + 1}`, m[1], Number(m[5]), Number(m[6]), Number(m[3]), Number(m[4]), Boolean(m[2])));
   }
   if (res.length && !res.some(d => d.isPrimary)) res[0].isPrimary = true;

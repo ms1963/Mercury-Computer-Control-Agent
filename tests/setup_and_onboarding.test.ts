@@ -25,8 +25,6 @@ describe('MCCA Setup Wizard & Onboarding Test Suite', () => {
 
     assert.equal(config.locale, 'en');
     assert.equal(config.provider, 'openrouter');
-    assert.equal(config.multiSeatEnabled, true);
-    assert.equal(config.piiShielding, true);
   });
 
   it('2. should save and re-load configuration seamlessly', () => {
@@ -36,16 +34,11 @@ describe('MCCA Setup Wizard & Onboarding Test Suite', () => {
       provider: 'ollama',
       baseUrl: 'http://localhost:11434/v1/chat/completions',
       model: 'llama3.2-vision',
-      airGapped: true,
-      multiSeatEnabled: true,
-      piiShielding: true,
-      safetyLevel: 'STRICT'
     });
 
     const loaded = wizard.loadConfig();
     assert.equal(loaded.locale, 'de');
     assert.equal(loaded.provider, 'ollama');
-    assert.equal(loaded.airGapped, true);
     assert.equal(loaded.model, 'llama3.2-vision');
   });
 
@@ -60,16 +53,24 @@ describe('MCCA Setup Wizard & Onboarding Test Suite', () => {
 
   it('4. installMcpServer should generate valid MCP server configuration', () => {
     const wizard = new SetupWizard(tempDir);
-    const res = wizard.installMcpServer();
+    const file = path.join(tempDir, 'claude.json');
+    fs.writeFileSync(file, JSON.stringify({ mcpServers: { other: { command: 'x' } } }));
+    const res = wizard.installMcpServer(file);
 
-    assert.equal(typeof res.success, 'boolean');
-    assert.ok(res.message.length > 0);
+    assert.equal(res.success, true, res.message);
+    const written = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(written.mcpServers.other.command, 'x', 'existing servers must be kept');
+    assert.equal(Object.keys(written.mcpServers).length, 2);
+
+    fs.writeFileSync(file, '{ not json');
+    assert.equal(wizard.installMcpServer(file).success, false);
+    assert.equal(fs.readFileSync(file, 'utf8'), '{ not json', 'an unreadable config must not be overwritten');
   });
   it('5. should write .env into the config directory, never into the working directory', () => {
     const cwdEnv = path.join(process.cwd(), '.env');
     const before = fs.existsSync(cwdEnv) ? fs.readFileSync(cwdEnv, 'utf8') : null;
     const wizard = new SetupWizard(tempDir);
-    wizard.saveConfig({ locale: 'en', provider: 'openrouter', apiKey: 'test-key-123', multiSeatEnabled: true, piiShielding: true, safetyLevel: 'STRICT' });
+    wizard.saveConfig({ locale: 'en', provider: 'openrouter', apiKey: 'test-key-123' });
 
     assert.equal(wizard.getEnvPath(), path.join(tempDir, '.env'));
     assert.match(fs.readFileSync(wizard.getEnvPath(), 'utf8'), /MCCA_LLM_API_KEY=test-key-123/);

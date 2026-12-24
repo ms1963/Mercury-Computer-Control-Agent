@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-export type TTSProviderType = 'mock' | 'native-os' | 'neural-cloud';
+export type TTSProviderType = 'silent' | 'native-os' | 'neural-cloud';
 
 export interface TTSConfig {
   provider?: TTSProviderType;
@@ -29,8 +29,8 @@ export interface SpeechUtterance {
 /**
  * Text-To-Speech (TTS) Engine.
  * - 'native-os' (default): `say` (macOS), System.Speech (Windows), `espeak`/`espeak-ng` (Linux).
- * - 'neural-cloud': OpenAI-compatible POST /audio/speech, played with afplay/ffplay/aplay.
- * - 'mock': silent, for tests only (must be selected explicitly).
+ * - 'neural-cloud': OpenAI-compatible POST /audio/speech, played with afplay/aplay/SoundPlayer.
+ * - 'silent': no audio output; used by `mcca listen --no-speech`.
  * Failures (missing synthesizer, HTTP error) are thrown, never silently swallowed.
  */
 export class TextToSpeechEngine {
@@ -101,10 +101,7 @@ export class TextToSpeechEngine {
         await this.speakNativeOS(utterance.text);
       } else if (this.config.provider === 'neural-cloud') {
         await this.speakNeuralCloud(utterance.text);
-      } else {
-        // 'mock' (tests only): no audio output.
-        await new Promise(r => setTimeout(r, 20));
-      }
+      } // 'silent': the utterance is only recorded in the history
     } finally {
       this.isSpeakingNow = false;
     }

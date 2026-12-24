@@ -1,5 +1,6 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { mccaPath } from '../../config/paths.ts';
 import type { IOSController } from '../../os/IOSController.ts';
 
@@ -18,10 +19,22 @@ export interface VaultSecretEntry {
 export class CredentialVault {
   private masterKey: Buffer;
   private entries: Map<string, VaultSecretEntry> = new Map();
+  private readonly storageFile?: string;
 
-  constructor(masterSecret?: string) {
+  /** With `storageFile` the encrypted entries (never plaintext) survive restarts; otherwise they live in memory. */
+  constructor(masterSecret?: string, storageFile?: string) {
     const rawSecret = masterSecret || process.env.MCCA_VAULT_KEY || CredentialVault.loadOrCreateKeyFile();
     this.masterKey = crypto.createHash('sha256').update(rawSecret).digest();
+    this.storageFile = storageFile;
+    if (storageFile && fs.existsSync(storageFile)) {
+      let stored: VaultSecretEntry[];
+      try {
+        stored = JSON.parse(fs.readFileSync(storageFile, 'utf8'));
+      } catch (err) {
+        throw new Error(`Vault file ${storageFile} is not readable: ${(err as Error).message}`);
+      }
+      for (const entry of stored) this.entries.set(entry.key, entry);
+    }
   }
 
   /**
@@ -55,6 +68,22 @@ export class CredentialVault {
       tag,
       updatedAt: Date.now(),
     });
+    this.persist();
+  }
+
+  public deleteSecret(key: string): boolean {
+    const removed = this.entries.delete(key);
+    if (removed) this.persist();
+    return removed;
+  }
+
+  /** Writes a temporary file and renames it, so a crash never leaves a half-written vault. */
+  private persist(): void {
+    if (!this.storageFile) return;
+    fs.mkdirSync(path.dirname(this.storageFile), { recursive: true, mode: 0o700 });
+    const tmp = `${this.storageFile}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify([...this.entries.values()], null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, this.storageFile);
   }
 
   public retrieveSecret(key: string): string | null {
@@ -84,6 +113,7 @@ export class CredentialVault {
   public listKeys(): string[] {
     return Array.from(this.entries.keys());
   }
+
   public hasSecret(key: string): boolean {
     return this.entries.has(key);
   }

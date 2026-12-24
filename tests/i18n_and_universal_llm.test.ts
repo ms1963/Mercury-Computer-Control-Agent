@@ -77,12 +77,16 @@ describe('MCCA Internationalization (i18n) & Universal LLM Providers Test Suite'
     ] as const;
 
     for (const p of providers) {
-      it(`should instantiate and ground coordinates via ${p} (explicit MCCA_MOCK_VLM test mode)`, async (t) => {
-        // Unit test without network/API keys: mock mode must be requested explicitly.
-        const prev = process.env.MCCA_MOCK_VLM;
-        process.env.MCCA_MOCK_VLM = '1';
-        t.after(() => { if (prev === undefined) delete process.env.MCCA_MOCK_VLM; else process.env.MCCA_MOCK_VLM = prev; });
-        const provider = VLMProviderFactory.createProvider(p as any);
+      it(`should send a grounding request and parse the reply via ${p}`, async (t) => {
+        // No network in unit tests: only the HTTP layer is replaced.
+        const realFetch = globalThis.fetch;
+        t.after(() => { globalThis.fetch = realFetch; });
+        const text = JSON.stringify({ found: true, x: 640, y: 360, confidence: 0.95, reasoning: 'visible' });
+        globalThis.fetch = (async () => {
+          const body = p === 'anthropic' ? { content: [{ type: 'text', text }] } : { choices: [{ message: { content: text } }], message: { content: text } };
+          return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+        }) as typeof fetch;
+        const provider = VLMProviderFactory.createProvider(p, { apiKey: 'unit-test' });
         assert.ok(provider.getProviderName().length > 0);
 
         const res = await provider.groundTarget({
@@ -95,7 +99,7 @@ describe('MCCA Internationalization (i18n) & Universal LLM Providers Test Suite'
         assert.equal(typeof res.y, 'number');
         assert.ok(res.x >= 0 && res.x <= 1920);
         assert.ok(res.y >= 0 && res.y <= 1080);
-        assert.ok(res.confidence > 0.8);
+        assert.ok((res.confidence ?? 1) > 0.8);
       });
     }
 
