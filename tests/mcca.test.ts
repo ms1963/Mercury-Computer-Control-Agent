@@ -120,7 +120,16 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     assert.strictEqual(capturer.hasScreenChanged(capture), false);
     assert.ok(capturer.getLastCapture() !== null);
 
-    const grounder = new VisualGrounder(new DefaultVLMProvider());
+    // Offline DefaultVLMProvider never guesses coordinates.
+    assert.strictEqual(await new VisualGrounder(new DefaultVLMProvider()).ground(capture, 'Start Menu'), null);
+    // VLM double (real providers need network/API keys).
+    const vlmDouble = {
+      groundElement: async (_b64: string, target: string) => ({
+        found: true, label: target, role: 'button', box: { xmin: 0, ymin: 860, xmax: 60, ymax: 900 },
+        clickPoint: { x: 30, y: 880 }, confidence: 0.9,
+      }),
+    };
+    const grounder = new VisualGrounder(vlmDouble as any);
     const grounded = await grounder.ground(capture, 'Start Menu');
     assert.ok(grounded !== null);
     assert.strictEqual(grounded?.element.label, 'Start Menu');

@@ -6,6 +6,7 @@ import type {
   VLMWindowAnalysisResponse,
 } from './IVLMProvider.ts';
 import { isMockMode, VLMUnavailableError } from './MockMode.ts';
+import { analyzeWindowWithModel } from './WindowAnalysis.ts';
 
 export interface OllamaVLMConfig {
   baseUrl?: string; // default: 'http://localhost:11434/api/chat'
@@ -89,7 +90,7 @@ export class LocalOllamaVLMProvider implements IVLMProvider {
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
     if (!isMockMode()) {
-      throw new VLMUnavailableError(this.getProviderName(), 'window analysis is not implemented for this provider; MCCA plans actions with src/planner instead');
+      return analyzeWindowWithModel({ providerName: this.getProviderName(), format: 'ollama', url: this.baseUrl, model: this.model, headers: {}, request });
     }
     return {
       summary: `On-premise VLM analyzed "${request.windowTitle || 'Local App'}"`,

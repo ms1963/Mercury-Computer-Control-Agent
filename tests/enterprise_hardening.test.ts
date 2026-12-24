@@ -1,4 +1,9 @@
 import { test, describe } from 'node:test';
+import * as fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { encodePng, decodePng } from '../src/perception/image/PngCodec.ts';
+
+const HAS = (bin: string) => spawnSync('which', [bin]).status === 0;
 import * as assert from 'node:assert/strict';
 
 import { DisplayManager } from '../src/os/display/DisplayManager.ts';
@@ -66,7 +71,7 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     assert.strictEqual(combined.width, 5760);
   });
 
-  test('2. NativeOSBridge: Low-latency binding abstraction', async () => {
+  test('2. NativeOSBridge: Low-latency binding abstraction', { skip: !(process.platform === 'linux' && process.env.DISPLAY && HAS('xdotool')) && 'needs a Linux X display with xdotool' }, async () => {
     const bridge = new NativeOSBridge();
     assert.ok(bridge.getPlatform());
     const binding = bridge.getBinding();
@@ -84,12 +89,10 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const claude = VLMProviderFactory.createProvider('claude');
     assert.ok(claude.getProviderName().includes('Claude'));
 
-    const resClaude = await claude.groundTarget({
-      screenshot: Buffer.from('mock-png'),
-      targetDescription: 'Save Button',
-    });
-    assert.strictEqual(resClaude.label, 'Save Button');
-    assert.ok(resClaude.confidence > 0.9);
+    // Without an API key the real provider refuses instead of inventing an answer.
+    if (!process.env.ANTHROPIC_API_KEY && !process.env.MCCA_LLM_API_KEY) {
+      await assert.rejects(claude.groundTarget({ screenshot: Buffer.from('not-a-png'), targetDescription: 'Save Button' }), /no API key/);
+    }
 
     const openai = VLMProviderFactory.createProvider('openai');
     assert.ok(openai.getProviderName().includes('OpenAI'));
@@ -145,15 +148,23 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
   });
 
   test('5. OCR & Edge Detection Fallback Engine', async () => {
+    const png = fs.readFileSync(new URL('./fixtures/ocr_save_button.png', import.meta.url));
     const segmenter = new EdgeDetectionSegmenter();
-    const contours = segmenter.segmentInteractiveRegions(Buffer.alloc(2048));
-    assert.ok(contours.length >= 3);
-    assert.ok(contours.some(c => c.estimatedRole === 'button'));
+    const contours = segmenter.segmentInteractiveRegions(png);
+    assert.ok(contours.length >= 1);
+    // The drawn button (40,90)-(200,140) is found as a region.
+    assert.ok(contours.some(c => c.box.xmin <= 50 && c.box.xmax >= 190 && c.box.ymin <= 100 && c.box.ymax >= 130), JSON.stringify(contours));
+    assert.deepStrictEqual(segmenter.segmentInteractiveRegions(Buffer.alloc(2048)), []); // non-PNG: nothing invented
 
-    const ocr = new TesseractOCRFallback();
-    const result = await ocr.recognize(Buffer.from('sample-screen'));
-    assert.ok(result.items.length > 0);
-    assert.ok(result.fullText.includes('Save'));
+    const parsed = TesseractOCRFallback.parseTsv('level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n5\t1\t1\t1\t1\t1\t70\t100\t60\t30\t95.5\tSave\n');
+    assert.strictEqual(parsed.items.length, 1);
+    assert.strictEqual(parsed.items[0].text, 'Save');
+
+    if (HAS('tesseract')) {
+      const result = await new TesseractOCRFallback().recognize(png);
+      assert.ok(result.items.length > 0);
+      assert.ok(result.fullText.includes('Save'), result.fullText);
+    }
   });
 
   test('6. HumanTakeoverManager: HITL takeover, timer, and resolution', async () => {
@@ -227,8 +238,12 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     ]);
     assert.strictEqual(sensitive.length, 1);
 
-    const redactedBuf = redactor.redactBuffer(Buffer.alloc(100, 0xff), sensitive);
-    assert.ok(redactedBuf);
+    const white = encodePng({ width: 500, height: 300, data: Buffer.alloc(500 * 300 * 4, 0xff) });
+    const redacted = decodePng(redactor.redactBuffer(white, sensitive));
+    const px = (x: number, y: number) => redacted.data[(y * 500 + x) * 4];
+    assert.strictEqual(px(250, 225), 0);   // inside the password box: blacked out
+    assert.strictEqual(px(50, 50), 0xff);  // outside: untouched
+    assert.throws(() => redactor.redactBuffer(Buffer.alloc(100, 0xff), sensitive), /PNG/);
   });
 
   test('9. BacktrackingManager: Cycle detection and multi-stage recovery', async () => {

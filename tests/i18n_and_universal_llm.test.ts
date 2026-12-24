@@ -77,7 +77,11 @@ describe('MCCA Internationalization (i18n) & Universal LLM Providers Test Suite'
     ] as const;
 
     for (const p of providers) {
-      it(`should instantiate and ground coordinates via ${p}`, async () => {
+      it(`should instantiate and ground coordinates via ${p} (explicit MCCA_MOCK_VLM test mode)`, async (t) => {
+        // Unit test without network/API keys: mock mode must be requested explicitly.
+        const prev = process.env.MCCA_MOCK_VLM;
+        process.env.MCCA_MOCK_VLM = '1';
+        t.after(() => { if (prev === undefined) delete process.env.MCCA_MOCK_VLM; else process.env.MCCA_MOCK_VLM = prev; });
         const provider = VLMProviderFactory.createProvider(p as any);
         assert.ok(provider.getProviderName().length > 0);
 
@@ -95,7 +99,24 @@ describe('MCCA Internationalization (i18n) & Universal LLM Providers Test Suite'
       });
     }
 
-    it('should allow custom BaseURL, API Key, and Model configuration', async () => {
+    it('should allow custom BaseURL, API Key, and Model configuration', async (t) => {
+      // Fake HTTP endpoint (no network): verifies the request really targets the configured URL/key/model.
+      const realFetch = globalThis.fetch;
+      const seen: { url?: string; auth?: string; model?: string } = {};
+      (globalThis as any).fetch = async (url: any, init: any) => {
+        seen.url = String(url);
+        const h = init?.headers || {};
+        seen.auth = h.Authorization || h.authorization;
+        seen.model = JSON.parse(init.body).model;
+        const content = JSON.stringify({
+          summary: 'Enterprise Accounting Portal main ledger view',
+          elements: [{ label: 'Save', role: 'button', x: 35, y: 20, confidence: 0.9 }]
+        });
+        return new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      };
+      t.after(() => { (globalThis as any).fetch = realFetch; });
       const customProvider = new UniversalLLMProvider({
         provider: 'custom',
         baseUrl: 'http://127.0.0.1:9000/v1/chat/completions',
@@ -114,6 +135,9 @@ describe('MCCA Internationalization (i18n) & Universal LLM Providers Test Suite'
 
       assert.ok(analysis.summary.includes('Enterprise Accounting Portal'));
       assert.ok(analysis.detectedElements.length > 0);
+      assert.equal(seen.url, 'http://127.0.0.1:9000/v1/chat/completions');
+      assert.equal(seen.auth, 'Bearer custom-secret-token');
+      assert.equal(seen.model, 'deepseek-ai/DeepSeek-VL2');
     });
   });
 

@@ -6,6 +6,7 @@ import type {
   VLMWindowAnalysisResponse,
 } from './IVLMProvider.ts';
 import { isMockMode, VLMUnavailableError } from './MockMode.ts';
+import { analyzeWindowWithModel } from './WindowAnalysis.ts';
 
 export interface OpenRouterVLMConfig {
   apiKey?: string;
@@ -123,7 +124,8 @@ export class OpenRouterVLMProvider implements IVLMProvider {
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
     if (!isMockMode(this.apiKey)) {
-      throw new VLMUnavailableError(this.getProviderName(), 'window analysis is not implemented for this provider; MCCA plans actions with src/planner instead');
+      if (!this.apiKey) throw new VLMUnavailableError(this.getProviderName(), 'no API key configured (set it with "mcca setup")');
+      return analyzeWindowWithModel({ providerName: this.getProviderName(), format: 'openai', url: this.baseUrl, model: this.model, headers: { Authorization: `Bearer ${this.apiKey}`, 'HTTP-Referer': this.siteUrl, 'X-Title': this.siteName }, request });
     }
     return {
       summary: `OpenRouter (${this.model}) visual window analysis for "${request.windowTitle || 'Desktop Canvas'}"`,

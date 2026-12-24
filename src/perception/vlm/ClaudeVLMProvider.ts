@@ -6,6 +6,7 @@ import type {
   VLMWindowAnalysisResponse,
 } from './IVLMProvider.ts';
 import { isMockMode, VLMUnavailableError } from './MockMode.ts';
+import { analyzeWindowWithModel } from './WindowAnalysis.ts';
 
 export interface ClaudeVLMConfig {
   apiKey?: string;
@@ -120,7 +121,8 @@ export class ClaudeVLMProvider implements IVLMProvider {
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
     if (!isMockMode(this.apiKey)) {
-      throw new VLMUnavailableError(this.getProviderName(), 'window analysis is not implemented for this provider; MCCA plans actions with src/planner instead');
+      if (!this.apiKey) throw new VLMUnavailableError(this.getProviderName(), 'no API key configured (set it with "mcca setup")');
+      return analyzeWindowWithModel({ providerName: this.getProviderName(), format: 'anthropic', url: this.baseUrl, model: this.model, headers: { 'x-api-key': this.apiKey, 'anthropic-version': '2023-06-01' }, request });
     }
     return {
       summary: `Active window "${request.windowTitle || 'Application'}" analyzed via Claude Vision.`,

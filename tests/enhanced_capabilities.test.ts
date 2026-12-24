@@ -30,7 +30,15 @@ describe('MCCA Enhanced Capabilities Test Suite', () => {
     ];
 
     const a11y = new AccessibilityGrounder(mockTree);
-    const grounder = new VisualGrounder(undefined, a11y);
+    // VLM double: the real providers need network/API keys; this one records the fallback call.
+    let vlmCalls = 0;
+    const vlm = {
+      groundElement: async (_b64: string, target: string) => {
+        vlmCalls++;
+        return { found: true, label: target, role: 'button', box: { xmin: 10, ymin: 10, xmax: 30, ymax: 30 }, clickPoint: { x: 20, y: 20 }, confidence: 0.9 };
+      },
+    };
+    const grounder = new VisualGrounder(vlm as any, a11y);
 
     const dummyCapture = {
       buffer: Buffer.from('dummy-screenshot'),
@@ -50,6 +58,11 @@ describe('MCCA Enhanced Capabilities Test Suite', () => {
     const resVLM = await grounder.ground(dummyCapture, 'Non-existent element');
     assert.ok(resVLM);
     assert.strictEqual(resVLM.source, 'vlm-grounding');
+    assert.strictEqual(vlmCalls, 1);
+
+    // The offline default provider never guesses on non-simulated frames.
+    const offline = new VisualGrounder(undefined, a11y);
+    assert.strictEqual(await offline.ground(dummyCapture, 'Non-existent element'), null);
   });
 
   test('3. FoveatedScreenCropper: High-DPI lossless zoom and coordinate mapping', () => {
