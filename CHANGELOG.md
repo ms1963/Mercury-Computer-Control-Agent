@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 Documentation patch release; no runtime code changes compared with 0.7.0.
 
+> **Live verification after the tag** (repository docs only, no release file changed): with OpenRouter `anthropic/claude-sonnet-5.6` on Xvfb, the model started xcalc itself with the `launch` action and computed 6*7 = 42 (read back from xcalc); with `MCCA_LAUNCH_ALLOW=none` the web console approval card for `launch gedit` worked both ways (approved: gedit contained exactly the typed text; denied: gedit not started, task ended with the reason); Ctrl+Alt+Escape stopped a running task 27 ms after the key press; screenshot redaction blacked out a made-up API key so the model never saw it; the model's `ctrl+alt+delete` was blocked. 8 live runs, $0.095 reported by OpenRouter, `mcca audit` passed (76 entries at the hotkey check).
+
 ### Changed
 - The release archives now contain the corrected documentation and the real README captures. The v0.7.0 archives still said that no model API key was available and showed captures from a scripted local endpoint; that was corrected in the repository after the v0.7.0 tag (see the correction note under 0.7.0).
 - Live verification facts, now in the packaged docs: OpenRouter with `anthropic/claude-sonnet-5.6`; `mcca run` on xcalc computed 9*8 = 72 (read back from xcalc; 3 model calls, $0.016908 reported by OpenRouter); a web console task showed step previews, tokens and cost ($0.0170); `MCCA_MAX_COST_USD=0.0001` stopped a task after the first model reply, before any action.
