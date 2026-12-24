@@ -19,7 +19,7 @@ export function processPerceptionTask(task: WorkerTaskMessage): WorkerTaskResult
       }
 
       case 'perception_analyze': {
-        const { bufferString, targetQuery } = task.payload;
+        const { bufferString } = task.payload;
         let elements: UIElement[] = [];
         try {
           const parsed = JSON.parse(bufferString);
@@ -27,17 +27,13 @@ export function processPerceptionTask(task: WorkerTaskMessage): WorkerTaskResult
             elements = parsed.elements;
           }
         } catch {
-          // Synthetic text parse
-          elements = [
-            {
-              id: 'el-detected-1',
-              role: 'button',
-              label: targetQuery || 'Interactive Element',
-              box: { ymin: 100, xmin: 100, ymax: 150, xmax: 250 },
-              isClickable: true,
-              confidence: 0.92
-            }
-          ];
+          // No synthetic elements: input that is not an element list is reported as an error.
+          return {
+            id: task.id,
+            success: false,
+            error: 'perception_analyze expects a JSON payload with an "elements" array',
+            durationMs: Date.now() - startTime
+          };
         }
 
         return {

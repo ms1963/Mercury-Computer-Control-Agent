@@ -9,7 +9,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -43,7 +43,33 @@ function sh(cmd: string, args: string[]): string {
   return r.status === 0 ? r.stdout.trim() : '';
 }
 
-test('live X11: LinuxController computes 9*8 = 72 in a real xcalc', { skip: reason, timeout: 60000 }, async () => {
+/**
+ * Other test files run in parallel and may use the shared display, so when Xvfb is installed the
+ * test runs on its own private server (this file runs in its own process, so changing DISPLAY here
+ * affects only this test).
+ */
+async function privateDisplay(): Promise<ChildProcess | undefined> {
+  if (!has('Xvfb')) return undefined;
+  for (let n = 140; n < 160; n++) {
+    if (fs.existsSync(`/tmp/.X11-unix/X${n}`) || fs.existsSync(`/tmp/.X${n}-lock`)) continue;
+    const server = spawn('Xvfb', [`:${n}`, '-screen', '0', '1024x768x24', '-nolisten', 'tcp'], { stdio: 'ignore' });
+    for (let i = 0; i < 50; i++) {
+      await sleep(100);
+      if (spawnSync('xdpyinfo', ['-display', `:${n}`], { stdio: 'ignore' }).status === 0 || fs.existsSync(`/tmp/.X11-unix/X${n}`)) {
+        process.env.DISPLAY = `:${n}`;
+        await sleep(200);
+        return server;
+      }
+    }
+    server.kill();
+  }
+  return undefined;
+}
+
+test('live X11: LinuxController computes 9*8 = 72 in a real xcalc', { skip: reason, timeout: 60000 }, async (t) => {
+  const xvfb = await privateDisplay();
+  t.after(() => xvfb?.kill());
+  console.log(`[live-x11] display ${process.env.DISPLAY}${xvfb ? ' (private Xvfb)' : ' (shared)'}`);
   const controller = new LinuxController();
   await controller.initialize();
   const before = new Set(sh('xdotool', ['search', '--class', 'xcalc']).split('\n').filter(Boolean));

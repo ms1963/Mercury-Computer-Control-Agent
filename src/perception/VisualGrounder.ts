@@ -68,7 +68,7 @@ export class SimulatedDesktopGrounder implements IVLMProvider {
             label: matched.label,
             box,
             clickPoint,
-            confidence: matched.confidence || 0.98,
+            confidence: matched.confidence ?? 0, // 0 = not reported; never invent a score
           };
         }
       }
@@ -179,7 +179,7 @@ export class VisualGrounder {
       label: response.label || targetDescription,
       box: response.box,
       isClickable: true,
-      confidence: response.confidence || 0.9,
+      confidence: response.confidence ?? 0, // 0 = not reported by the model
     };
 
     return {
