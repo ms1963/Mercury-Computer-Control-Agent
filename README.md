@@ -8,13 +8,13 @@
 
 [![CI](https://github.com/ms1963/Mercury-Computer-Control-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/ms1963/Mercury-Computer-Control-Agent/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D22.6-brightgreen.svg)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.5.1** (see [CHANGELOG.md](CHANGELOG.md)).
+Current release: **v0.5.2** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ```bash
-git clone --branch v0.5.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.5.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
@@ -96,7 +96,7 @@ every step: kill-switch check, signed audit entry
 
 ## Requirements per operating system
 
-Node.js **22.6 or newer** on all systems (MCCA runs TypeScript directly with `--experimental-strip-types` and uses `node:sqlite`).
+Node.js **22.13 or newer** on all systems (MCCA runs TypeScript directly with `--experimental-strip-types` and uses `node:sqlite`, which needs no flag from 22.13 on; on Node 23 use 23.4 or newer).
 
 | OS | Required | Optional |
 |---|---|---|

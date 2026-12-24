@@ -29,11 +29,11 @@ OS="$(uname -s)"
 ARCH="$(uname -m)"
 echo -e "${CYAN}➜${RESET} Detected Platform: ${BOLD}${OS} (${ARCH})${RESET}"
 
-# 2. Check Node.js >= 22.6.0
+# 2. Check Node.js >= 22.13.0 (node:sqlite without a flag; 23.x needs 23.4+)
 echo -e "${CYAN}➜${RESET} Checking Node.js runtime..."
 if ! command -v node >/dev/null 2>&1; then
   echo -e "${RED}✖ Node.js is not installed.${RESET}"
-  echo -e "MCCA requires Node.js >= 22.6.0. Please install it via:"
+  echo -e "MCCA requires Node.js >= 22.13.0. Please install it via:"
   echo -e "  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs"
   echo -e "  or via nvm: nvm install 22 && nvm use 22"
   exit 1
@@ -43,9 +43,9 @@ NODE_VERSION=$(node -v | sed 's/v//')
 MAJOR_VERSION=$(echo "$NODE_VERSION" | cut -d'.' -f1)
 MINOR_VERSION=$(echo "$NODE_VERSION" | cut -d'.' -f2)
 
-if [ "$MAJOR_VERSION" -lt 22 ] || { [ "$MAJOR_VERSION" -eq 22 ] && [ "$MINOR_VERSION" -lt 6 ]; }; then
-  echo -e "${YELLOW}⚠ Detected Node.js v${NODE_VERSION}. MCCA requires Node.js >= 22.6.0 (for native TypeScript strip-types & SQLite).${RESET}"
-  echo -e "Please upgrade to Node.js 22+ (e.g. nvm install 22 && nvm use 22)."
+if [ "$MAJOR_VERSION" -lt 22 ] || { [ "$MAJOR_VERSION" -eq 22 ] && [ "$MINOR_VERSION" -lt 13 ]; } || { [ "$MAJOR_VERSION" -eq 23 ] && [ "$MINOR_VERSION" -lt 4 ]; }; then
+  echo -e "${YELLOW}⚠ Detected Node.js v${NODE_VERSION}. MCCA requires Node.js >= 22.13.0 (TypeScript stripping and node:sqlite without flags).${RESET}"
+  echo -e "Please upgrade to Node.js 22.13+ (e.g. nvm install 22 && nvm use 22)."
   exit 1
 fi
 echo -e "${GREEN}✔ Node.js v${NODE_VERSION} satisfied.${RESET}"
@@ -58,7 +58,9 @@ mkdir -p "${BIN_DIR}"
 if [ -d "${INSTALL_DIR}/.git" ]; then
   echo -e "${CYAN}➜${RESET} Updating existing MCCA installation in ${INSTALL_DIR}..."
   cd "${INSTALL_DIR}"
-  git pull --quiet origin main || true
+  if ! git pull --quiet --ff-only origin main; then
+    echo -e "${YELLOW}⚠ Could not update ${INSTALL_DIR} (network error or local changes). The existing version stays installed; run 'git -C ${INSTALL_DIR} status' to see why.${RESET}"
+  fi
 else
   echo -e "${CYAN}➜${RESET} Cloning MCCA repository into ${INSTALL_DIR}..."
   rm -rf "${INSTALL_DIR}"

@@ -1,6 +1,6 @@
 {
   "name": "mcca-core",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Mercury Computer Control Agent (MCCA): a vision-language-model agent that operates the real desktop (Linux X11, macOS, Windows) through screenshots, mouse and keyboard, with safety gates, a signed audit log, a CLI, a local web console and an MCP server.",
   "main": "src/index.ts",
   "type": "module",
@@ -39,7 +39,7 @@
     "url": "https://github.com/ms1963/Mercury-Computer-Control-Agent/issues"
   },
   "engines": {
-    "node": ">=22.6.0"
+    "node": ">=22.13.0"
   },
   "bin": {
     "mcca": "./bin/mcca.ts"

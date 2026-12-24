@@ -123,9 +123,10 @@ function checkAudit(): DoctorCheck {
 
 export async function runDoctor(online: boolean): Promise<DoctorCheck[]> {
   const [major, minor] = process.versions.node.split('.').map(Number);
-  const nodeOk = major > 22 || (major === 22 && minor >= 6);
+  // node:sqlite is available without a flag from 22.13 (and 23.4); TypeScript stripping from 22.6.
+  const nodeOk = major >= 24 || (major === 22 && minor >= 13) || (major === 23 && minor >= 4);
   return [
-    { name: 'Node.js', status: nodeOk ? 'ok' : 'fail', detail: `${process.versions.node}${nodeOk ? '' : ', 22.6 or newer is required'}` },
+    { name: 'Node.js', status: nodeOk ? 'ok' : 'fail', detail: `${process.versions.node}${nodeOk ? '' : ', 22.13 or newer is required (node:sqlite)'}` },
     ...(await checkDesktop()),
     ...(await checkModel(loadConfig(), online)),
     ...(await checkOptionalTools()),

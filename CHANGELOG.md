@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.2] - 2026-12-24
+
+Fixes found in a post-release audit.
+
+### Fixed
+- **Minimum Node.js version was wrong.** MCCA needs `node:sqlite`, which is only available without a flag from Node.js 22.13 (23.4 on the 23 line). On 22.6–22.12 the SQLite memory fell back to RAM and document search could not open its store (8 test files failed on 22.6.0). The minimum is now 22.13 in `package.json`, both installers, `mcca doctor` and the documents.
+- Installers no longer ignore a failed update (`install.sh` used `git pull ... || true`; `install.ps1` ignored the exit code of `git pull` and `git clone`). A failed update now prints a warning; a failed clone stops the Windows installer.
+
+### Changed
+- CI runs the suite additionally on the oldest supported Node.js (22.13.0) and no longer cancels the other operating systems when one job fails.
+
 ## [0.5.1] - 2026-12-24
 
 Closes the two remaining items of the v0.1.2 review: a global emergency-stop hotkey and persisted document-search embeddings.
@@ -107,6 +118,7 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
+[0.5.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.1.2...v0.5.0
 [0.1.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.1.2
