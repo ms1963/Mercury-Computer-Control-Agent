@@ -3,6 +3,24 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-24
+
+Covers the open items of the v0.5.3 review.
+
+### Added
+- **Linux Wayland controller** (`WaylandController`): on sway it uses sway IPC for the pointer and windows, `wtype` for the keyboard and `grim` for screenshots. On other compositors it uses `ydotool` 1.x (needs `ydotoold` and `/dev/uinput`) with `grim`, `gnome-screenshot` or `spectacle`. It is chosen automatically in a Wayland session; `MCCA_LINUX_BACKEND=auto|x11|wayland` forces a backend and `MCCA_WAYLAND_KEYBOARD=wtype` selects the keyboard on Hyprland, river and labwc. A live test runs a headless sway with two `foot` terminals, types into them (including umlauts), focuses a window by id and reads the text back. The `ydotool` path is tested with recorded commands only.
+- **Screenshot redaction** (`MCCA_REDACT_SCREENSHOTS=1`, `MCCA_REDACT_TYPES`): Tesseract reads every screenshot, and private keys, JWTs, API keys, passwords, SSNs, card numbers and IBANs (email and phone on request) are blacked out before the image reaches the model. Each redaction is written to the audit log (`SCREENSHOT_REDACTED`). If Tesseract is missing or redaction fails, the task stops; screenshots are never sent unredacted. A live test uses real Tesseract on a fixture image.
+- **`launch_app` tool for the Anthropic and OpenAI computer-use planners** (custom tool and function tool respectively). It goes through the same launch policy and operator approval as the JSON planner's `launch` action.
+- **`mcca doctor`** checks the launch allow-list (fails on `MCCA_LAUNCH_ALLOW` entries that are always blocked or not plain names; lists which entries are installed) and the redaction setup (Tesseract present when redaction is on).
+- **Web console approval card** shows the action type and, for launches, the program and arguments.
+- **`src/experimental.ts`**: library modules the runtime (CLI, shell, web console, MCP server) does not use are now exported from here and documented in the README. A test checks that none of them leaks into the runtime and that no source file is orphaned.
+- CI: job `desktop-live` runs a live smoke test on `windows-latest` and `macos-latest` (real screenshot, start Notepad / TextEdit, type, read back through the clipboard; must pass, not skip). Job `linux-e2e` adds the live Wayland test on headless sway and the live Tesseract redaction test.
+- Repository description and topics are set on GitHub.
+- Tests: 225 (224 run on Linux; the desktop smoke test runs only in `desktop-live`).
+
+### Changed
+- `src/index.ts` exports the runtime modules plus `WaylandController` and `ScreenshotRedactor`. It re-exports `src/experimental.ts`, so existing imports keep working.
+
 ## [0.5.3] - 2026-12-24
 
 ### Added
@@ -131,6 +149,7 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
+[0.6.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.0...v0.5.1

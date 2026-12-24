@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.5.3)
+# MCCA User & Developer Guide (v0.6.0)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)
@@ -35,7 +35,7 @@ mcca "Open a terminal and show the current date"     # shortcut
 mcca run "Write a short letter" --target ~/Documents/letter.txt
 ```
 
-`MCCA_AGENT_MODE` selects the planner: `auto` (native computer-use API for Anthropic/OpenAI when available, otherwise JSON), `computer-use` or `json`. The planner can click, drag, scroll, type, press keys and wait; it cannot start programs directly, so a desktop with a launcher, terminal or window manager is needed.
+`MCCA_AGENT_MODE` selects the planner: `auto` (native computer-use API for Anthropic/OpenAI when available, otherwise JSON), `computer-use` or `json`. The planner can click, drag, scroll, type, press keys, wait and start programs by name (JSON planner: `launch` action; Anthropic/OpenAI computer-use planners: the extra `launch_app` tool, offered next to the vendor computer tool). Program starts go through the launch guardrails described in section 7.
 
 ## 3. Web console
 
@@ -44,7 +44,7 @@ mcca run "Write a short letter" --target ~/Documents/letter.txt
 - **New task**: goal, step limit, example goals; `Ctrl+Enter` runs.
 - **Live desktop**: real screenshots (`/api/screenshot`), click to enlarge; the simulated desktop is never shown as real.
 - **Current task and step timeline**: every screen, action, approval and result.
-- **Approvals**: risky actions show an approve/deny card with a countdown; no answer = deny. `A` / `D` answer from the keyboard.
+- **Approvals**: risky actions show an approve/deny card with a countdown; no answer = deny. `A` / `D` answer from the keyboard. For a program start the card lists the program and every argument separately (`GET /api/approval` returns them as `launch: {app, args}`).
 - **Tabs**: History (reuse a goal, kept in `~/.mcca/web/history.json`), Audit (verified log), Learned (procedures), System (version, desktop, model).
 - **Stop** (`Esc`) triggers the kill switch.
 
@@ -92,10 +92,11 @@ await agent.deleteMemory('vpn-steps');
 
 - **Emergency stop**: global hotkey Ctrl+Alt+Escape in every window (`MCCA_STOP_HOTKEY`, `off` disables; X11 via `xinput`/`xmodmap`, Windows via PowerShell, macOS via JXA; Windows/macOS not verified live), Ctrl+C / SIGINT / SIGTERM, `touch ~/.mcca/STOP` (checked before every action), web Stop button, MCP `mcca_stop`.
 - **Approvals**: terminal prompt in `mcca run`, browser card in `mcca web`, or your own `approvalHandler`.
-- **Starting programs**: the planner's `launch` action (`{"type":"launch","app":"xcalc"}`) starts a program by plain name through the controller (`spawn` without a shell on Linux, `open -a` on macOS, `Start-Process` on Windows). Shells, interpreters and system tools are blocked; allow-listed programs (default: calculators, simple editors, LibreOffice; `MCCA_LAUNCH_ALLOW`) start without asking; others and any launch with arguments need approval.
+- **Starting programs**: the planner's `launch` action (`{"type":"launch","app":"xcalc"}`) starts a program by plain name through the controller (`spawn` without a shell on Linux, `open -a` on macOS, `Start-Process` on Windows). The computer-use planners call the same action through their `launch_app` tool (`{"app": "xcalc", "args": []}`, at most 8 arguments); blocked or failed starts are reported back to the model as tool errors. Shells, interpreters and system tools are blocked; allow-listed programs (default: calculators, simple editors, LibreOffice; `MCCA_LAUNCH_ALLOW`) start without asking; others and any launch with arguments need approval. `mcca doctor` checks the list.
 - **Audit**: `~/.mcca/audit/audit.jsonl`, SHA-256 hash chain, Ed25519 signatures; `mcca audit` verifies it.
 - **Vault**: AES-256-GCM, `~/.mcca/vault.json`; key from `MCCA_VAULT_KEY` or `~/.mcca/vault.key` (random, 0600).
-- **PII**: `PIIScanner` detects and redacts private keys, JWTs, API keys, passwords, SSNs, card numbers, IBANs, e-mail addresses and phone numbers in text; `PIIRedactor` blanks regions in PNG screenshots. Both are library components; screenshots sent to the model are currently not redacted automatically.
+- **PII**: `PIIScanner` detects and redacts private keys, JWTs, API keys, passwords, SSNs, card numbers, IBANs, e-mail addresses and phone numbers in text; `PIIRedactor` blanks regions in PNG screenshots. `MCCA_REDACT_SCREENSHOTS=1` combines them with Tesseract (`ScreenshotRedactor`): every screenshot is OCR-read and the words that form a match are blacked out before the image is scaled and sent to the model. Default types: private keys, JWTs, API keys, passwords, SSNs, card numbers (also when OCR splits the digit groups), IBANs; `MCCA_REDACT_TYPES=all` or a comma list (e.g. `CREDIT_CARD,IBAN,EMAIL`) changes them. Missing Tesseract or an OCR error stops the task before anything is sent; each masking is audited as `SCREENSHOT_REDACTED`. Text OCR cannot read (tiny, low contrast, images of text) is not masked.
+- **Wayland**: `WaylandController` uses sway IPC (`swaymsg seat - cursor ...`, window list and focus by con id), `wtype` and `grim`; without sway it falls back to `ydotool` (needs `ydotoold`) and `grim`/`gnome-screenshot`/`spectacle`. `MCCA_LINUX_BACKEND=x11|wayland|auto` overrides the automatic choice.
 
 ## 8. Programmatic TypeScript API
 
@@ -119,7 +120,7 @@ const result = await agent.submitTask({
 console.log(result.success, result.message, result.iterations);
 ```
 
-Run with `node --experimental-strip-types your-script.ts`. Other entry points: `createAgentRuntime()` (`src/runtime/AgentRuntime.ts`), `createOSController()` (`src/os/OSControllerFactory.ts`), `MCPServer` (`src/mcp/MCPServer.ts`).
+Run with `node --experimental-strip-types your-script.ts`. Other entry points: `createAgentRuntime()` (`src/runtime/AgentRuntime.ts`, option `screenshotRedactor`), `createOSController()` (`src/os/OSControllerFactory.ts`), `MCPServer` (`src/mcp/MCPServer.ts`). Modules exported through `src/experimental.ts` are not used by the runtime and may change in any release.
 
 ## 9. Simulation (tests and offline demo only)
 

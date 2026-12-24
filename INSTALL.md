@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA Installation Guide (v0.5.3)
+# MCCA Installation Guide (v0.6.0)
 
 ## 1. Requirements
 
@@ -13,17 +13,20 @@
 | OS | Required | Optional |
 |---|---|---|
 | Linux (X11) | X11 session with `DISPLAY`, `xdotool`, ImageMagick (`import`) or `scrot`/`gnome-screenshot` | `xinput` + `xmodmap` (global stop hotkey, `mcca observe`), `tesseract-ocr`, `xclip`/`xsel`, `Xvfb` (headless), `arecord`/`sox`/`ffmpeg` (voice) |
-| Linux (Wayland) | XWayland with `DISPLAY` set (native Wayland input is not supported) | `wl-copy`/`wl-paste` |
+| Linux (Wayland) | sway: `grim` + `wtype` (live-tested). GNOME/KDE: `ydotool` 1.x with `ydotoold` and `/dev/uinput` access, plus `grim`/`gnome-screenshot`/`spectacle` (not verified live). Selected automatically in a Wayland session; force with `MCCA_LINUX_BACKEND=wayland` or `x11` | `wl-copy`/`wl-paste` |
 | Windows 10/11 | Windows PowerShell | Tesseract, `ffmpeg` |
 | macOS | Accessibility + Screen Recording permission for your terminal (System Settings → Privacy & Security) | `brew install tesseract sox` |
 
 Debian/Ubuntu in one line:
 
 ```bash
-sudo apt install xdotool imagemagick xinput x11-xserver-utils tesseract-ocr xclip xvfb
+sudo apt install xdotool imagemagick xinput x11-xserver-utils tesseract-ocr xclip xvfb   # X11
+sudo apt install grim wtype wl-clipboard tesseract-ocr                                    # sway (Wayland)
 ```
 
-Windows and macOS controllers are implemented but **not verified live** on real desktops yet.
+Tesseract is also required if you turn on screenshot redaction (`MCCA_REDACT_SCREENSHOTS=1`).
+
+Windows and macOS controllers are **not verified on a personal desktop** yet; a smoke test (screenshot, start Notepad/TextEdit, type, read back) passes on the GitHub-hosted `windows-latest` and `macos-latest` runners (CI job `desktop-live`).
 
 ## 2. Install
 
@@ -41,7 +44,7 @@ The installer checks Node.js, clones (or updates) the repository in `~/.mcca/rep
 ### Option B: clone a release
 
 ```bash
-git clone --branch v0.5.3 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.6.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install
 alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
@@ -49,7 +52,7 @@ alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
 
 ### Option C: release archive
 
-Download `mcca-v0.5.3-unix.tar.gz` (Linux/macOS) or `mcca-v0.5.3-windows.zip` (Windows) from the [v0.5.3 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.5.3) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.5.3.zip` contains the full repository including tests.
+Download `mcca-v0.6.0-unix.tar.gz` (Linux/macOS) or `mcca-v0.6.0-windows.zip` (Windows) from the [v0.6.0 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.6.0) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.6.0.zip` contains the full repository including tests.
 
 ## 3. Configure a model
 
@@ -64,7 +67,7 @@ This writes `~/.mcca/config.json` and `~/.mcca/.env` (both 0600). Local servers 
 ## 4. Check the installation
 
 ```bash
-mcca doctor            # desktop, real screenshot, tools, configuration, audit log
+mcca doctor            # desktop, real screenshot, tools, configuration, launch list, redaction, audit log
 mcca doctor --online   # additionally sends one short request to the model
 mcca demo              # the model opens a calculator and computes 6*7 on your desktop
 ```
@@ -78,6 +81,11 @@ npm run typecheck
 npm run lint
 npm test                 # live X11 tests are skipped with a reason when DISPLAY or tools are missing
 DISPLAY=:99 npm test     # runs them against real xdotool/xcalc/Tesseract
+```
+
+The live Wayland test runs when `sway`, `grim`, `wtype` and `foot` are installed (it starts its own headless sway). `MCCA_LIVE_DESKTOP=1` enables the Windows/macOS smoke test, which takes over keyboard and clipboard.
+
+```bash
 ```
 
 ## 6. Update and uninstall

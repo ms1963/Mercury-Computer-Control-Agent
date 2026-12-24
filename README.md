@@ -75,7 +75,7 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 - Library modules that the runtime does not use are collected in `src/experimental.ts` (see [Experimental modules](#experimental-modules)).
 
 **Not verified live (implemented, but nobody has run them end to end on real systems yet):**
-- Windows controller (PowerShell) and macOS controller (Accessibility / Screen Recording) on a personal desktop. Their unit tests use recorded command executors; CI job `desktop-live` runs a smoke test on the GitHub-hosted Windows and macOS runners (screenshot, start Notepad / TextEdit, type, read the text back through the clipboard), see the CI page for its current result.
+- Windows controller (PowerShell) and macOS controller (Accessibility / Screen Recording) on a personal desktop. A smoke test does pass on the GitHub-hosted `windows-latest` and `macos-latest` runners (CI job `desktop-live`: real screenshot, start Notepad / TextEdit, type, read the text back through the clipboard). Clicks, window focus and permission prompts on a normal user desktop have not been checked.
 - The global stop hotkey on Windows (PowerShell `GetAsyncKeyState`) and macOS (JXA `CGEventSourceKeyState`, may need Input Monitoring permission).
 - Anthropic and OpenAI computer-use planners and the default model ids on the direct vendor APIs (live tests used OpenRouter), including their `launch_app` tool, which is tested against recorded API replies only.
 - The Wayland `ydotool` backend (GNOME, KDE and other compositors without sway IPC / virtual-keyboard support).
