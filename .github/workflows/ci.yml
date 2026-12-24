@@ -62,6 +62,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick x11-apps xinput x11-xserver-utils x11-utils tesseract-ocr xclip
+          sudo apt-get install -y --no-install-recommends sway grim wtype foot
 
       - name: Start Xvfb on :99
         run: |
@@ -90,6 +91,51 @@ jobs:
           grep -q '^# pass 1' launch.log
           grep -q '^# skipped 0' launch.log
 
+      - name: Live Wayland test on headless sway (must run, not skip)
+        run: |
+          node --test --experimental-strip-types --test-name-pattern='LIVE WAYLAND' tests/v06_open_items.test.ts 2>&1 | tee wayland.log
+          grep -q '^# pass 1' wayland.log
+          grep -q '^# skipped 0' wayland.log
+
+      - name: Live screenshot redaction with Tesseract (must run, not skip)
+        run: |
+          node --test --experimental-strip-types --test-name-pattern='LIVE OCR' tests/v06_open_items.test.ts 2>&1 | tee ocr.log
+          grep -q '^# pass 1' ocr.log
+          grep -q '^# skipped 0' ocr.log
+
       - name: Full suite with a display
         timeout-minutes: 10
         run: node --test --test-timeout=120000 --experimental-strip-types tests/*.test.ts
+
+  desktop-live:
+    name: Live desktop smoke on ${{ matrix.os }} (real screenshot, editor, keyboard, clipboard)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    env:
+      MCCA_LIVE_DESKTOP: '1'
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: Install Dependencies
+        run: npm install --no-audit
+
+      - name: mcca doctor (real controller)
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning bin/mcca.ts doctor
+        continue-on-error: true
+
+      - name: Live desktop test (must run, not skip)
+        shell: bash
+        run: |
+          node --test --experimental-strip-types tests/live_desktop_smoke.test.ts 2>&1 | tee live.log
+          grep -q '^# pass 1' live.log
+          grep -q '^# skipped 0' live.log

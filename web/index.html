@@ -137,6 +137,9 @@
   .approval.show { display:block; animation: rise .2s ease-out; }
   @keyframes rise { from { transform: translateY(6px); opacity: 0 } to { transform: none; opacity: 1 } }
   .approval h2 { color: var(--warn) !important; }
+  .approval .launch { margin: 4px 0 8px; font-family: var(--mono, ui-monospace, monospace); font-size: 13px; }
+  .approval .launch div { padding: 2px 0; word-break: break-all; }
+  .approval .launch span { color: var(--muted, inherit); display: inline-block; min-width: 82px; font-family: inherit; }
   .approval .what { font-size: 15px; font-weight: 600; margin: 0 0 6px; word-break: break-word; }
   .countdown { height: 4px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 12px 0; }
   .countdown > i { display:block; height: 100%; background: var(--warn); width: 100%; transition: width 1s linear; }
@@ -215,6 +218,7 @@
       <div class="hd"><h2 id="h-appr">Approval required</h2><div class="spacer"></div><span class="muted mono" id="apprLeft"></span></div>
       <div class="bd">
         <p class="what" id="apprWhat"></p>
+        <div id="apprLaunch" class="launch" hidden></div>
         <div class="muted" id="apprMeta"></div>
         <div class="countdown" aria-hidden="true"><i id="apprBar"></i></div>
         <div class="row">
@@ -425,6 +429,15 @@
     const isNew = card.dataset.id !== p.requestId;
     card.dataset.id = p.requestId;
     $('apprWhat').textContent = p.description || p.reason;
+    const launch = $('apprLaunch');
+    launch.replaceChildren();
+    launch.hidden = !p.launch;
+    if (p.launch) {
+      const line = (label, value) => { const d = document.createElement('div'); const s = document.createElement('span'); s.textContent = label; d.append(s, value); launch.append(d); };
+      line('Program', p.launch.app);
+      if (p.launch.args.length) p.launch.args.forEach((a, i) => line(i ? '' : 'Arguments', JSON.stringify(a)));
+      else line('Arguments', 'none');
+    }
     $('apprMeta').textContent = [p.category && `Category: ${p.category}`, p.windowTitle && `Window: ${p.windowTitle}`, pending.length > 1 && `${pending.length - 1} more waiting`].filter(Boolean).join(' · ');
     if (isNew) {
       card.classList.add('show');

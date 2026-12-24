@@ -2,6 +2,7 @@ import type { ActionPrimitive, KeyModifier, MouseButton } from '../types/action.
 import { type IActionPlanner, type PlannerDecision, type PlannerObservation, PlannerError } from './IActionPlanner.ts';
 import { postJson, type HttpOptions } from './ModelHttp.ts';
 import { splitCombo } from '../os/native/KeyMap.ts';
+import { LAUNCH_INPUT_SCHEMA, LAUNCH_TOOL_DESCRIPTION, LAUNCH_TOOL_NAME, parseLaunchInput } from './LaunchTool.ts';
 
 export interface OpenAIComputerUseConfig extends HttpOptions {
   apiKey: string;
@@ -29,6 +30,8 @@ export class OpenAIComputerUsePlanner implements IActionPlanner {
   private cfg: OpenAIComputerUseConfig;
   private previousResponseId: string | null = null;
   private pendingCall: { callId: string; safetyChecks: any[] } | null = null;
+  /** launch_app function calls of the last response: where their action sits in the step, or why it was rejected. */
+  private pendingFunctions: Array<{ callId: string; actionIndex: number; error?: string }> = [];
 
   constructor(cfg: OpenAIComputerUseConfig) {
     this.cfg = cfg;
@@ -38,6 +41,7 @@ export class OpenAIComputerUsePlanner implements IActionPlanner {
   public reset(): void {
     this.previousResponseId = null;
     this.pendingCall = null;
+    this.pendingFunctions = [];
   }
 
   public async decide(obs: PlannerObservation): Promise<PlannerDecision> {
@@ -45,22 +49,40 @@ export class OpenAIComputerUsePlanner implements IActionPlanner {
     const imageUrl = `data:${obs.mimeType};base64,${obs.screenshot.toString('base64')}`;
 
     let input: any[];
-    if (!this.previousResponseId || !this.pendingCall) {
+    if (!this.previousResponseId || (!this.pendingCall && this.pendingFunctions.length === 0)) {
       input = [
         {
           role: 'user',
           content: [
-            { type: 'input_text', text: `Goal: ${obs.goal}${obs.parameters ? `\nParameters: ${JSON.stringify(obs.parameters)}` : ''}\nCurrent screen (${obs.width}x${obs.height}):` },
+            { type: 'input_text', text: `Goal: ${obs.goal}${obs.parameters ? `\nParameters: ${JSON.stringify(obs.parameters)}` : ''}${obs.platform ? `\nOperating system: ${obs.platform}` : ''}\nCurrent screen (${obs.width}x${obs.height}):` },
             { type: 'input_image', image_url: imageUrl },
           ],
         },
       ];
     } else {
-      const item: any = { type: 'computer_call_output', call_id: this.pendingCall.callId, output: { type: 'computer_screenshot', image_url: imageUrl } };
-      if (this.pendingCall.safetyChecks.length) item.acknowledged_safety_checks = this.pendingCall.safetyChecks;
-      input = [item];
       const last = obs.history[obs.history.length - 1];
-      const problems = last?.outcomes.filter((o) => o.status !== 'executed') || [];
+      const outcomes = last?.outcomes || [];
+      input = this.pendingFunctions.map((f) => {
+        const o = f.actionIndex >= 0 ? outcomes[f.actionIndex] : undefined;
+        const output = f.error
+          ? `Error: ${f.error}`
+          : !o
+            ? 'Not executed.'
+            : o.status === 'executed'
+              ? 'Started. Check the screenshot for its window.'
+              : o.status === 'blocked'
+                ? `Blocked by MCCA safety policy: ${o.detail || ''}`
+                : `${o.status === 'skipped' ? 'Not executed' : 'Failed'}: ${o.detail || 'unknown error'}`;
+        return { type: 'function_call_output', call_id: f.callId, output };
+      });
+      if (this.pendingCall) {
+        const item: any = { type: 'computer_call_output', call_id: this.pendingCall.callId, output: { type: 'computer_screenshot', image_url: imageUrl } };
+        if (this.pendingCall.safetyChecks.length) item.acknowledged_safety_checks = this.pendingCall.safetyChecks;
+        input.push(item);
+      } else {
+        input.push({ role: 'user', content: [{ type: 'input_text', text: 'Current screen:' }, { type: 'input_image', image_url: imageUrl }] });
+      }
+      const problems = outcomes.filter((o) => o.status !== 'executed');
       if (problems.length) {
         input.push({
           role: 'user',
@@ -71,7 +93,10 @@ export class OpenAIComputerUsePlanner implements IActionPlanner {
 
     const body: any = {
       model: this.cfg.model,
-      tools: [{ type: 'computer' }],
+      tools: [
+        { type: 'computer' },
+        { type: 'function', name: LAUNCH_TOOL_NAME, description: LAUNCH_TOOL_DESCRIPTION, parameters: LAUNCH_INPUT_SCHEMA, strict: false },
+      ],
       instructions: INSTRUCTIONS,
       input,
       truncation: 'auto',
@@ -93,22 +118,41 @@ export class OpenAIComputerUsePlanner implements IActionPlanner {
       .join('\n')
       .trim();
     const call = output.find((o) => o.type === 'computer_call');
-    if (!call) {
-      this.pendingCall = null;
+    const fnCalls = output.filter((o) => o.type === 'function_call');
+    this.pendingCall = null;
+    this.pendingFunctions = [];
+    if (!call && fnCalls.length === 0) {
       return { kind: 'done', summary: text || 'The model reported the task as finished.' };
     }
-    const checks: any[] = call.pending_safety_checks || [];
-    if (checks.length) {
-      const approve = this.cfg.approveSafetyChecks || (async () => false);
-      if (!(await approve(checks))) {
-        return { kind: 'fail', reason: `OpenAI safety check not acknowledged: ${checks.map((c) => c.message || c.code).join('; ')}` };
+    const actions: ActionPrimitive[] = [];
+    for (const f of fnCalls) {
+      if (f.name !== LAUNCH_TOOL_NAME) {
+        this.pendingFunctions.push({ callId: f.call_id, actionIndex: -1, error: `Unknown function "${f.name}".` });
+        continue;
+      }
+      try {
+        const parsed = parseLaunchInput(typeof f.arguments === 'string' ? JSON.parse(f.arguments || '{}') : f.arguments);
+        this.pendingFunctions.push({ callId: f.call_id, actionIndex: actions.length });
+        actions.push(parsed);
+      } catch (err: any) {
+        this.pendingFunctions.push({ callId: f.call_id, actionIndex: -1, error: err.message });
       }
     }
-    this.pendingCall = { callId: call.call_id, safetyChecks: checks };
-    const rawActions: any[] = Array.isArray(call.actions) ? call.actions : call.action ? [call.action] : [];
-    const actions = rawActions.flatMap((a) => OpenAIComputerUsePlanner.mapAction(a));
+    if (call) {
+      const checks: any[] = call.pending_safety_checks || [];
+      if (checks.length) {
+        const approve = this.cfg.approveSafetyChecks || (async () => false);
+        if (!(await approve(checks))) {
+          return { kind: 'fail', reason: `OpenAI safety check not acknowledged: ${checks.map((c) => c.message || c.code).join('; ')}` };
+        }
+      }
+      this.pendingCall = { callId: call.call_id, safetyChecks: checks };
+      const rawActions: any[] = Array.isArray(call.actions) ? call.actions : call.action ? [call.action] : [];
+      actions.push(...rawActions.flatMap((a) => OpenAIComputerUsePlanner.mapAction(a)));
+    }
     if (actions.length === 0) actions.push({ type: 'wait', durationMs: 0 });
-    return { kind: 'actions', actions, reasoning: text || rawActions.map((a) => a.type).join(', ') };
+    const names = [...fnCalls.map((f) => f.name), ...(call ? (Array.isArray(call.actions) ? call.actions : call.action ? [call.action] : []).map((a: any) => a.type) : [])];
+    return { kind: 'actions', actions, reasoning: text || names.join(', ') };
   }
 
   /** Maps one OpenAI computer action to MCCA primitives (screenshot -> none). */

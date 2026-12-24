@@ -1,4 +1,5 @@
 import type { ActionPrimitive, KeyModifier, MouseButton } from '../types/action.ts';
+import { parseLaunchInput } from './LaunchTool.ts';
 import { type IActionPlanner, type PlannerDecision, type PlannerObservation, PlannerError } from './IActionPlanner.ts';
 import { extractJsonObject, postJson, type HttpOptions } from './ModelHttp.ts';
 import { splitCombo } from '../os/native/KeyMap.ts';
@@ -193,15 +194,8 @@ export function toPrimitive(a: any): ActionPrimitive {
       return { type: 'wait', durationMs: Math.min(10000, Math.max(0, num(a.ms ?? 1000, 'ms'))) };
     case 'launch':
     case 'launch_app':
-    case 'open_app': {
-      const app = typeof a.app === 'string' ? a.app.trim() : '';
-      if (!app) throw new PlannerError('Action "launch" needs an "app" string.');
-      if (a.args !== undefined && (!Array.isArray(a.args) || a.args.some((x: unknown) => typeof x !== 'string'))) {
-        throw new PlannerError('Action "launch": "args" must be an array of strings.');
-      }
-      const args = (a.args as string[] | undefined)?.slice(0, 8);
-      return args?.length ? { type: 'launch_app', app, args } : { type: 'launch_app', app };
-    }
+    case 'open_app':
+      return parseLaunchInput(a);
     default:
       throw new PlannerError(`Unknown action type "${a?.type}".`);
   }

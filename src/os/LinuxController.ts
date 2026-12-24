@@ -18,7 +18,7 @@ type ScreenshotTool = 'import' | 'scrot' | 'gnome-screenshot';
  * Real Linux/X11 controller.
  *  - input: xdotool (mouse, keyboard, window focus)
  *  - screenshots: ImageMagick `import` (PNG on stdout), falling back to scrot or gnome-screenshot
- * Requires an X11 session (DISPLAY set). Wayland sessions need XWayland apps or are unsupported.
+ * Requires an X11 session (DISPLAY set). Wayland sessions use WaylandController (MCCA_LINUX_BACKEND).
  * Every command is run with execFile (no shell); failures raise errors instead of being ignored.
  */
 export class LinuxController extends BaseOSController {
@@ -40,7 +40,7 @@ export class LinuxController extends BaseOSController {
 
   public async initialize(): Promise<void> {
     if (this.isRealExecutor && !process.env.DISPLAY) {
-      throw new Error('No X11 display found (DISPLAY is not set). MCCA\'s Linux controller needs an X11 session (or Xvfb).');
+      throw new Error('No X11 display found (DISPLAY is not set). MCCA\'s Linux controller needs an X11 session (or Xvfb); for Wayland set MCCA_LINUX_BACKEND=wayland.');
     }
     const hasXdotool = await this.run('which', ['xdotool']);
     if (hasXdotool.exitCode !== 0) {

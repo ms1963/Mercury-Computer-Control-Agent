@@ -2,6 +2,7 @@ import type { ActionPrimitive } from '../types/action.ts';
 import { type ActionOutcome, type IActionPlanner, type PlannerDecision, type PlannerObservation, PlannerError } from './IActionPlanner.ts';
 import { postJson, type HttpOptions } from './ModelHttp.ts';
 import { splitCombo } from '../os/native/KeyMap.ts';
+import { LAUNCH_INPUT_SCHEMA, LAUNCH_TOOL_DESCRIPTION, LAUNCH_TOOL_NAME, parseLaunchInput } from './LaunchTool.ts';
 
 export interface AnthropicComputerUseConfig extends HttpOptions {
   apiKey: string;
@@ -63,7 +64,7 @@ export class AnthropicComputerUsePlanner implements IActionPlanner {
       this.messages.push({
         role: 'user',
         content: [
-          { type: 'text', text: `Goal: ${obs.goal}${obs.parameters ? `\nParameters: ${JSON.stringify(obs.parameters)}` : ''}\nThe current screen (${obs.width}x${obs.height}) is attached.` },
+          { type: 'text', text: `Goal: ${obs.goal}${obs.parameters ? `\nParameters: ${JSON.stringify(obs.parameters)}` : ''}${obs.platform ? `\nOperating system: ${obs.platform}` : ''}\nThe current screen (${obs.width}x${obs.height}) is attached.` },
           this.image(obs),
         ],
       });
@@ -81,7 +82,10 @@ export class AnthropicComputerUsePlanner implements IActionPlanner {
         model: this.cfg.model,
         max_tokens: this.cfg.maxTokens ?? 2048,
         system: SYSTEM,
-        tools: [{ type: this.cfg.toolset || process.env.MCCA_ANTHROPIC_TOOLSET || 'computer_toolset_20260801' }],
+        tools: [
+          { type: this.cfg.toolset || process.env.MCCA_ANTHROPIC_TOOLSET || 'computer_toolset_20260801' },
+          { name: LAUNCH_TOOL_NAME, description: LAUNCH_TOOL_DESCRIPTION, input_schema: LAUNCH_INPUT_SCHEMA },
+        ],
         messages: this.messages,
       },
       this.cfg
@@ -136,7 +140,8 @@ export class AnthropicComputerUsePlanner implements IActionPlanner {
               ? 'Not executed: an earlier computer action in this turn failed.'
               : `Action failed: ${outcome.detail || 'unknown error'}`;
       }
-      const block: any = { type: 'tool_result', tool_use_id: p.id, toolset_name: 'computer' };
+      // Results for the custom launch tool carry no toolset name; computer-toolset members do.
+      const block: any = p.name === LAUNCH_TOOL_NAME ? { type: 'tool_result', tool_use_id: p.id } : { type: 'tool_result', tool_use_id: p.id, toolset_name: 'computer' };
       if (errorText) {
         block.is_error = true;
         block.content = [{ type: 'text', text: errorText }];
@@ -156,6 +161,8 @@ export class AnthropicComputerUsePlanner implements IActionPlanner {
     const xy = (c: any): { x?: number; y?: number } => (Array.isArray(c) && c.length === 2 ? { x: Math.round(c[0]), y: Math.round(c[1]) } : {});
     const click = (button: 'left' | 'right' | 'middle', count: 1 | 2 | 3): ActionPrimitive[] => [{ type: 'mouse_click', button, count, ...xy(input.coordinate) }];
     switch (name) {
+      case LAUNCH_TOOL_NAME:
+        return [parseLaunchInput(input)];
       case 'screenshot':
       case 'zoom':
         return null;

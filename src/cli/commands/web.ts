@@ -215,6 +215,9 @@ export class WebConsoleServer {
       reason: p.request.reason,
       description: p.description,
       windowTitle: p.request.context?.windowTitle ?? null,
+      actionType: p.request.action?.type ?? null,
+      // Program starts show exactly what would run, argument by argument.
+      launch: p.request.action?.type === 'launch_app' ? { app: p.request.action.app, args: p.request.action.args ?? [] } : null,
       createdAt: p.createdAt,
       expiresAt: p.expiresAt,
     }));

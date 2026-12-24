@@ -9,6 +9,8 @@ import { TesseractOCRFallback } from '../../perception/ocr/TesseractOCRFallback.
 import { postJson } from '../../planner/ModelHttp.ts';
 import { AuditLogger } from '../../safety/AuditLogger.ts';
 import { GlobalStopHotkey } from '../../safety/GlobalStopHotkey.ts';
+import { assessLaunch, launchAllowList } from '../../safety/guardrails/RiskClassifier.ts';
+import { ScreenshotRedactor } from '../../safety/vault/ScreenshotRedactor.ts';
 import { detectRecorder } from '../../voice/MicrophoneRecorder.ts';
 import type { CliArgs } from './CliArgs.ts';
 
@@ -107,6 +109,47 @@ async function checkStopHotkey(): Promise<DoctorCheck> {
   return { name: 'Stop hotkey', status: 'warn', detail: `not available: ${st.reason}; Ctrl+C and ~/.mcca/STOP still work` };
 }
 
+/** Checks MCCA_LAUNCH_ALLOW: entries that can never start are errors; on Linux/Windows reports which are installed. */
+export async function checkLaunchAllowList(
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (cmd: string) => Promise<boolean> = commandExists,
+  platform: NodeJS.Platform = process.platform
+): Promise<DoctorCheck> {
+  const list = launchAllowList(env);
+  const custom = !!env.MCCA_LAUNCH_ALLOW?.trim();
+  if (list.length === 0) return { name: 'Launch list', status: 'ok', detail: 'MCCA_LAUNCH_ALLOW=none: every program start asks for approval' };
+  const invalid = custom ? list.filter((a) => assessLaunch(a, [], env).riskLevel === 'CRITICAL_BLOCKED') : [];
+  if (invalid.length) {
+    return { name: 'Launch list', status: 'fail', detail: `MCCA_LAUNCH_ALLOW contains programs that are always blocked or not plain names: ${invalid.join(', ')}` };
+  }
+  const source = custom ? 'MCCA_LAUNCH_ALLOW' : 'default list';
+  // macOS entries are application names ("Calculator"), which a PATH lookup cannot find.
+  if (platform === 'darwin') return { name: 'Launch list', status: 'ok', detail: `${source}: ${list.join(', ')} start without asking` };
+  const installed: string[] = [];
+  for (const a of list) if (await exists(a)) installed.push(a);
+  if (installed.length === 0) {
+    return { name: 'Launch list', status: 'warn', detail: `${source}: none of ${list.join(', ')} is installed; other programs still start after approval` };
+  }
+  return { name: 'Launch list', status: 'ok', detail: `${source}: ${installed.join(', ')} start without asking (${list.length - installed.length} other entries not installed)` };
+}
+
+/** MCCA_REDACT_SCREENSHOTS needs Tesseract; a broken setting is an error because tasks would refuse to start. */
+export async function checkRedaction(env: NodeJS.ProcessEnv = process.env, redactor?: ScreenshotRedactor | null): Promise<DoctorCheck> {
+  let r: ScreenshotRedactor | null;
+  try {
+    r = redactor !== undefined ? redactor : ScreenshotRedactor.fromEnv(env);
+  } catch (err) {
+    return { name: 'Redaction', status: 'fail', detail: (err as Error).message };
+  }
+  if (!r) return { name: 'Redaction', status: 'ok', detail: 'off (MCCA_REDACT_SCREENSHOTS=1 masks secrets and card/IBAN numbers before screenshots leave the machine)' };
+  try {
+    await r.assertReady();
+    return { name: 'Redaction', status: 'ok', detail: `on: ${r.types.join(', ')} are masked in screenshots sent to the model` };
+  } catch (err) {
+    return { name: 'Redaction', status: 'fail', detail: (err as Error).message };
+  }
+}
+
 function checkAudit(): DoctorCheck {
   const file = AuditLogger.defaultLogFile();
   if (!fs.existsSync(file)) return { name: 'Audit log', status: 'ok', detail: 'empty, no task has run yet' };
@@ -131,6 +174,8 @@ export async function runDoctor(online: boolean): Promise<DoctorCheck[]> {
     ...(await checkModel(loadConfig(), online)),
     ...(await checkOptionalTools()),
     await checkStopHotkey(),
+    await checkLaunchAllowList(),
+    await checkRedaction(),
     checkAudit(),
   ];
 }

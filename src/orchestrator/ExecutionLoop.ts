@@ -15,6 +15,8 @@ import { describeAction } from '../types/describeAction.ts';
 import { UISettleDetector } from '../perception/motion/UISettleDetector.ts';
 import { isSimulatedController } from '../os/IOSController.ts';
 import { prepareScreenshotForModel, type PreparedScreenshot } from '../perception/image/ScreenshotScaler.ts';
+import { isPng } from '../perception/image/PngCodec.ts';
+import type { ScreenshotRedactor } from '../safety/vault/ScreenshotRedactor.ts';
 
 export interface ExecutionLoopOptions {
   /** Model-driven planner. Without one, only the simulated desktop demo can run. */
@@ -23,6 +25,8 @@ export interface ExecutionLoopOptions {
   settleMs?: number;
   /** Longest screenshot edge sent to the model (pixels). Default 1366. */
   maxModelEdge?: number;
+  /** Masks sensitive text in screenshots before they reach the model (MCCA_REDACT_SCREENSHOTS). */
+  screenshotRedactor?: ScreenshotRedactor | null;
 }
 
 /**
@@ -161,6 +165,16 @@ export class ExecutionLoop {
       return finish(false, `Planner could not start (${planner.name}): ${err.message}`, 0);
     }
 
+    const redactor = planner.needsImage && !simulated ? this.options.screenshotRedactor ?? null : null;
+    if (redactor) {
+      try {
+        await redactor.assertReady();
+      } catch (err: any) {
+        return finish(false, err.message, 0);
+      }
+      emit({ eventType: 'MILESTONE', description: `Screenshot redaction on: ${redactor.types.join(', ')} are masked before images are sent to the model.` });
+    }
+
     const history: PlannerHistoryEntry[] = [];
     let previousStateId: string | null = null;
     let lastAction: ActionPrimitive | null = null;
@@ -199,9 +213,23 @@ export class ExecutionLoop {
       }
       previousStateId = stateNode.stateId;
 
-      // 4. Decide
+      // 4. Decide (optionally mask sensitive text first; a failed redaction stops the task, it is never skipped)
+      let modelCapture = capture;
+      if (redactor && isPng(capture.buffer)) {
+        try {
+          const red = await this.untilKilled(redactor.redact(capture.buffer));
+          modelCapture = { ...capture, buffer: red.buffer };
+          if (red.masked > 0) {
+            this.audit.log('SCREENSHOT_REDACTED', { taskId: context.taskId, iteration, masked: red.masked, types: red.types });
+            emit({ eventType: 'MILESTONE', description: `Step ${iteration}: masked ${red.masked} sensitive text region(s) (${red.types.join(', ')}) before sending the screenshot.` });
+          }
+        } catch (err: any) {
+          if (this.killSwitch.isEmergencyStopped()) return stopped(iteration);
+          return finish(false, `Screenshot redaction failed, nothing was sent to the model: ${err.message}`, iteration);
+        }
+      }
       const prepared: PreparedScreenshot = planner.needsImage
-        ? prepareScreenshotForModel(capture, this.options.maxModelEdge ?? 1366)
+        ? prepareScreenshotForModel(modelCapture, this.options.maxModelEdge ?? 1366)
         : { buffer: capture.buffer, mimeType: 'application/json', width: capture.width, height: capture.height, scaleX: 1, scaleY: 1 };
 
       let decision: PlannerDecision;

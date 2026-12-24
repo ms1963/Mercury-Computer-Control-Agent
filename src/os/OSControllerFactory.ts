@@ -1,6 +1,7 @@
 import type { IOSController } from './IOSController.ts';
 import { VirtualOSController } from './VirtualOSController.ts';
 import { LinuxController } from './LinuxController.ts';
+import { WaylandController, selectLinuxBackend } from './WaylandController.ts';
 import { WindowsController } from './WindowsController.ts';
 import { MacOSController } from './MacOSController.ts';
 
@@ -31,14 +32,14 @@ export async function createOSController(opts: OSControllerOptions = {}): Promis
   if (opts.simulate) {
     os = new VirtualOSController();
   } else if (platform === 'linux') {
-    os = new LinuxController();
+    os = selectLinuxBackend() === 'wayland' ? new WaylandController() : new LinuxController();
   } else if (platform === 'win32') {
     os = new WindowsController();
   } else if (platform === 'darwin') {
     os = new MacOSController();
   } else {
     throw new OSControllerUnavailableError(
-      `No desktop controller for platform "${platform}". Supported: linux (X11), win32, darwin.`
+      `No desktop controller for platform "${platform}". Supported: linux (X11 or Wayland), win32, darwin.`
     );
   }
   if (opts.initialize === false) return os;

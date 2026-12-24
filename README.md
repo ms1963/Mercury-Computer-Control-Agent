@@ -11,10 +11,10 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.5.3** (see [CHANGELOG.md](CHANGELOG.md)).
+Current release: **v0.6.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ```bash
-git clone --branch v0.5.3 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.6.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
@@ -46,8 +46,9 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 10. [Data and configuration](#data-and-configuration)
 11. [Docker sandbox](#docker-sandbox)
 12. [Development and tests](#development-and-tests)
-13. [Known limitations](#known-limitations)
-14. [License](#license)
+13. [Experimental modules](#experimental-modules)
+14. [Known limitations](#known-limitations)
+15. [License](#license)
 
 ---
 
@@ -62,6 +63,8 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 - Encrypted credential vault (AES-256-GCM), persistent SQLite memory, `mcca doctor`, `mcca setup`, MCP server over stdio.
 - Observation recording and replay on Linux X11 (`xinput`, `xmodmap`); replays go through the guardrails.
 - Tesseract OCR, system clipboard (xclip/xsel, wl-copy, pbcopy, PowerShell).
+- Linux Wayland controller on wlroots compositors: sway IPC for the pointer and windows, `wtype` for the keyboard, `grim` for screenshots. A live test starts a headless sway, types into two `foot` terminals (including umlauts), focuses a window by id and reads the typed text back (CI job `linux-e2e`).
+- Optional screenshot redaction (`MCCA_REDACT_SCREENSHOTS=1`): Tesseract reads the screenshot and card numbers, IBANs, API keys, tokens, passwords, private keys and SSNs are blacked out before the image goes to the model. Live-tested with real Tesseract on a fixture image (CI job `linux-e2e`).
 
 **Experimental (implemented, limited testing):**
 - Voice commands (`mcca listen`): microphone capture, voice-activity detection and Whisper-compatible transcription.
@@ -69,11 +72,13 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 - Chrome DevTools Protocol bridge and accessibility spy, template matching, semantic document search (embeddings stored in SQLite at `~/.mcca/memory/rag.sqlite` and reused while the text and model are unchanged; checked live with OpenRouter `openai/text-embedding-3-small`; the TF-IDF fallback is labelled as such), web search through SearXNG (`MCCA_SEARXNG_URL`), Brave Search (`BRAVE_API_KEY`) or, without either, DuckDuckGo's HTML page.
 - Extra virtual seats with Xvfb (`MultiSeatDesktopManager`), HTTP swarm links between MCCA instances, Ed25519 compliance attestations.
 - Self-healing, reinforcement-learning and skill-learning modules: heuristics, documented as such in the code.
+- Library modules that the runtime does not use are collected in `src/experimental.ts` (see [Experimental modules](#experimental-modules)).
 
 **Not verified live (implemented, but nobody has run them end to end on real systems yet):**
-- Windows controller (PowerShell) and macOS controller (Accessibility / Screen Recording) on a real desktop. Their unit tests use recorded command executors.
+- Windows controller (PowerShell) and macOS controller (Accessibility / Screen Recording) on a personal desktop. Their unit tests use recorded command executors; CI job `desktop-live` runs a smoke test on the GitHub-hosted Windows and macOS runners (screenshot, start Notepad / TextEdit, type, read the text back through the clipboard), see the CI page for its current result.
 - The global stop hotkey on Windows (PowerShell `GetAsyncKeyState`) and macOS (JXA `CGEventSourceKeyState`, may need Input Monitoring permission).
-- Anthropic and OpenAI computer-use planners and the default model ids on the direct vendor APIs (live tests used OpenRouter).
+- Anthropic and OpenAI computer-use planners and the default model ids on the direct vendor APIs (live tests used OpenRouter), including their `launch_app` tool, which is tested against recorded API replies only.
+- The Wayland `ydotool` backend (GNOME, KDE and other compositors without sway IPC / virtual-keyboard support).
 - Real microphone and loopback devices, native text-to-speech output.
 - The Docker image.
 - DuckDuckGo web search.
@@ -89,7 +94,7 @@ goal ─► goal safety gate ─► loop: screenshot ─► model (planner) ─�
 every step: kill-switch check, signed audit entry
 ```
 
-- **OS controllers** (`src/os`): `LinuxController` (X11), `WindowsController`, `MacOSController`. A simulated desktop (`VirtualOSController`) exists for tests and is only used with `--simulate` or the API option `simulate: true`; results are then marked `simulated`.
+- **OS controllers** (`src/os`): `LinuxController` (X11), `WaylandController`, `WindowsController`, `MacOSController`. A simulated desktop (`VirtualOSController`) exists for tests and is only used with `--simulate` or the API option `simulate: true`; results are then marked `simulated`.
 - **Planners** (`src/planner`): a JSON planner for any vision chat model, plus native computer-use planners for Anthropic and OpenAI (`MCCA_AGENT_MODE=auto|computer-use|json`).
 - **Safety** (`src/safety`): goal gate, risk classifier, injection detector, PII scanner, approval flow, kill switch, audit logger, vault.
 - **Learning** (`src/learning`): observation recorder, learned procedures, memory store, knowledge graph.
@@ -101,13 +106,13 @@ Node.js **22.13 or newer** on all systems (MCCA runs TypeScript directly with `-
 | OS | Required | Optional |
 |---|---|---|
 | **Linux (X11)** | an X11 session (`DISPLAY` set), `xdotool`, ImageMagick (`import`; `scrot` or `gnome-screenshot` also work) | `xinput` + `xmodmap` (global stop hotkey, observe/record), `tesseract-ocr` (OCR), `xclip` or `xsel` (clipboard), `Xvfb` (headless / extra seats), `arecord`/`sox`/`ffmpeg` (voice) |
-| **Linux (Wayland)** | run under XWayland with `DISPLAY` set; native Wayland input is not supported | `wl-copy`/`wl-paste` for the clipboard |
+| **Linux (Wayland)** | sway: `grim` + `wtype` (pointer and windows through sway IPC). GNOME/KDE/others: `ydotool` 1.x with `ydotoold` running and access to `/dev/uinput`, plus `grim`, `gnome-screenshot` or `spectacle` (not verified live). Chosen automatically when `WAYLAND_DISPLAY` is set and there is no `DISPLAY` or `XDG_SESSION_TYPE=wayland`; force with `MCCA_LINUX_BACKEND=wayland` or `x11` | `wl-copy`/`wl-paste` for the clipboard, `MCCA_WAYLAND_KEYBOARD=wtype` on other wlroots compositors (Hyprland, river, labwc) |
 | **Windows 10/11** | Windows PowerShell (built in) | Tesseract, `ffmpeg` (voice) |
 | **macOS** | grant the terminal (or Node) **Accessibility** and **Screen Recording** permission in System Settings → Privacy & Security | Tesseract (`brew install tesseract`), `sox`/`ffmpeg` (voice) |
 
-Debian/Ubuntu: `sudo apt install xdotool imagemagick xinput x11-xserver-utils tesseract-ocr xclip xvfb`
+Debian/Ubuntu: `sudo apt install xdotool imagemagick xinput x11-xserver-utils tesseract-ocr xclip xvfb` (X11) or `sudo apt install grim wtype wl-clipboard` (sway)
 
-Run `mcca doctor` after installing; it checks the desktop, a real screenshot, the tools, the model configuration and the audit log (`--online` also sends one short request to the model).
+Run `mcca doctor` after installing; it checks the desktop, a real screenshot, the tools, the model configuration, the launch allow-list, screenshot redaction and the audit log (`--online` also sends one short request to the model).
 
 ## Model providers
 
@@ -164,7 +169,8 @@ Security: the server binds 127.0.0.1 only, every API call needs the per-start to
 
 - **Goal gate**: clearly destructive or exfiltrating goals are refused before any action.
 - **Action guardrails**: each proposed action is classified; risky actions (e.g. typing into a terminal, deleting) need operator approval in the terminal, the web console or through your own handler. No answer within the timeout counts as deny. Ctrl+Alt+Delete and Ctrl+Alt+Backspace are always blocked.
-- **Starting programs**: the model can start an application by name (`launch` action, e.g. `xcalc`, `libreoffice`, `notepad`). Plain names only, no paths or shell syntax; shells, interpreters and system tools (`bash`, `cmd`, `powershell`, `python`, `sudo`, `rm`, `curl`, ...) are always blocked. Calculators, simple text editors and LibreOffice start without asking; anything else, and any launch with arguments, needs operator approval. Set your own list with `MCCA_LAUNCH_ALLOW=xcalc,firefox` or `MCCA_LAUNCH_ALLOW=none` to always ask.
+- **Starting programs**: the model can start an application by name (`launch` action, e.g. `xcalc`, `libreoffice`, `notepad`). Plain names only, no paths or shell syntax; shells, interpreters and system tools (`bash`, `cmd`, `powershell`, `python`, `sudo`, `rm`, `curl`, ...) are always blocked. Calculators, simple text editors and LibreOffice start without asking; anything else, and any launch with arguments, needs operator approval. Set your own list with `MCCA_LAUNCH_ALLOW=xcalc,firefox` or `MCCA_LAUNCH_ALLOW=none` to always ask; `mcca doctor` reports which entries are installed and fails on entries that can never start. All planners can launch programs: the JSON planner with its `launch` action, the Anthropic and OpenAI computer-use planners through an extra `launch_app` tool. The approval prompt (terminal and web console) shows the exact program and every argument.
+- **Screenshot redaction** (opt-in): `MCCA_REDACT_SCREENSHOTS=1` masks sensitive text before a screenshot leaves the machine. Default types: private keys, JWTs, API keys, passwords, SSNs, card numbers, IBANs; `MCCA_REDACT_TYPES=all` adds e-mail addresses and phone numbers, or give a comma list. Needs Tesseract; if it is missing or OCR fails, the task stops and nothing is sent. Each masking is recorded in the audit log (`SCREENSHOT_REDACTED`). Only text that OCR can read is found, so this reduces exposure but does not guarantee it.
 - **Emergency stop**: the global hotkey **Ctrl+Alt+Escape** works in every window while a task runs (change it with `MCCA_STOP_HOTKEY`, e.g. `Ctrl+Shift+F12`, or `off`); MCCA prints at task start whether it is active, and `mcca doctor` checks it. Linux X11 needs `xinput` and `xmodmap`; Windows uses PowerShell; macOS may ask for Input Monitoring permission. Also Ctrl+C (SIGINT/SIGTERM), `touch ~/.mcca/STOP` (checked before every action), the web console Stop button, or the MCP tool `mcca_stop`.
 - **Audit log**: every task, action and decision is appended to `~/.mcca/audit/audit.jsonl`, hash-chained and signed with Ed25519. `mcca audit` verifies chain and signatures.
 - **Vault**: secrets are encrypted with AES-256-GCM in `~/.mcca/vault.json`; the key comes from `MCCA_VAULT_KEY` or a random key in `~/.mcca/vault.key` (0600).
@@ -202,13 +208,16 @@ npm test                      # without DISPLAY the live X11 tests are skipped w
 DISPLAY=:99 npm test          # with an X server (Xvfb) they run against real tools
 ```
 
-CI runs typecheck, lint and the suite on Ubuntu, macOS and Windows, plus the `linux-e2e` job on Xvfb with a real xcalc. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/simulation_boundary.test.ts` enforces this.
+The suite has 225 tests. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/simulation_boundary.test.ts` enforces this.
+
+## Experimental modules
+
+`src/experimental.ts` lists every library module that the mcca CLI, shell, web console and MCP server do **not** use (swarm mesh and WebRTC signaler, micro-plugin synthesizer, self-healing engine, privileged daemon, audio loopback, CDP bridge, the older VLM provider classes, proactive learning, multi-seat desktops and others). They are still exported from the package and have unit tests, but they are not live-tested, their APIs can change in any release, and some are prototypes: the micro-plugins run in `node:vm` (not a security sandbox) and compliance attestation is Ed25519-signed, not zero-knowledge. `tests/experimental_boundary.test.ts` fails when the runtime starts importing one of them or when a new module is neither used by the runtime nor listed there.
 
 ## Known limitations
 
-- Only the JSON vision planner can start programs (`launch` action); the native Anthropic/OpenAI computer-use planners act through the visible desktop only.
-- Windows, macOS, the direct Anthropic/OpenAI computer-use APIs, real audio devices and the Docker image are not verified live (see [Project status](#project-status)).
-- Native Wayland input is not supported; use XWayland.
+- Windows and macOS are not verified on a personal desktop; the direct Anthropic/OpenAI computer-use APIs, real audio devices and the Docker image are not verified live (see [Project status](#project-status)).
+- Wayland: only sway is live-tested. GNOME and KDE need `ydotool` (uinput, root-level access) and give no window list; `ydotool` absolute positioning is exact only with pointer acceleration off.
 - Model quality decides task success; always keep approvals on for risky work.
 
 ## License
