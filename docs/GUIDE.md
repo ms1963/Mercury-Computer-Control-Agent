@@ -37,7 +37,7 @@ mcca run "Write a short letter" --target ~/Documents/letter.txt
 
 `MCCA_AGENT_MODE` selects the planner: `auto` (native computer-use API for Anthropic/OpenAI when available, otherwise JSON), `computer-use` or `json`. The planner can click, drag, scroll, type, press keys, wait and start programs by name (JSON planner: `launch` action; Anthropic/OpenAI computer-use planners: the extra `launch_app` tool, offered next to the vendor computer tool). Program starts go through the launch guardrails described in section 7.
 
-At the end of a task MCCA prints the model usage, e.g. `Model usage: 3 model calls, 4,210 input + 380 output tokens, cost $0.0123`. Tokens come from the provider's usage fields. The cost is the one the provider reports (OpenRouter `usage.cost`), or is computed from `MCCA_PRICE_INPUT_PER_MTOK` / `MCCA_PRICE_OUTPUT_PER_MTOK` (USD per million tokens); otherwise it says `cost unknown`. See the cost limit in section 7.
+At the end of a task MCCA prints the model usage, e.g. `Model usage: 3 model calls, 6,589 input + 373 output tokens, cost $0.0169` (from a live xcalc run through OpenRouter). Tokens come from the provider's usage fields. The cost is the one the provider reports (OpenRouter `usage.cost`), or is computed from `MCCA_PRICE_INPUT_PER_MTOK` / `MCCA_PRICE_OUTPUT_PER_MTOK` (USD per million tokens); otherwise it says `cost unknown`. See the cost limit in section 7.
 
 ## 3. Web console
 

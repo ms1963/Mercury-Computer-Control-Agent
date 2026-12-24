@@ -6,7 +6,7 @@
   <img src="assets/screenshots/web-console.png" alt="MCCA web console after a task: step timeline with screenshot previews, token and cost totals" width="600">
   <img src="assets/screenshots/xcalc-run.gif" alt="MCCA operating a real xcalc on Xvfb: 9*8 = 72" width="190">
 </p>
-<p align="center"><sub>Real captures of MCCA v0.7.0 on an Xvfb X server: the web console after a task, and MCCA operating xcalc (9*8 = 72, read back from the application). No model API key was available, so a <b>scripted local OpenAI-compatible endpoint</b> stood in for the model: it returned a fixed action list and fixed token counts (prices set to 0). Program launch, mouse and keyboard input, screenshots, guardrails, the audit log and the console ran for real.</sub></p>
+<p align="center"><sub>Real captures of MCCA v0.7.0 driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
 
 # Mercury Computer Control Agent (MCCA)
 
@@ -62,13 +62,14 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 
 ## Project status
 
-**Limitations at a glance:** Linux X11 and sway (Wayland) are tested live. Windows and macOS pass a smoke test on GitHub-hosted CI runners only, not on a personal desktop. No model run with a real API key was possible for v0.7.0 (earlier releases were checked live through OpenRouter), so token/cost tracking is tested against recorded provider replies and a scripted local endpoint only. Not verified live: the direct Anthropic/OpenAI computer-use APIs, the Wayland `ydotool` backend, real audio devices, the Docker image and DuckDuckGo search. Details below and in [Known limitations](#known-limitations).
+**Limitations at a glance:** Linux X11 and sway (Wayland) are tested live. Windows and macOS pass a smoke test on GitHub-hosted CI runners only, not on a personal desktop. v0.7.0 was checked live through OpenRouter after the release tag, including token/cost tracking with OpenRouter's reported cost and the cost limit. Not verified live: the direct Anthropic/OpenAI computer-use APIs, the Wayland `ydotool` backend, real audio devices, the Docker image and DuckDuckGo search. Details below and in [Known limitations](#known-limitations).
 
 <details>
 <summary><b>Working</b> (covered by tests and checked on a real Linux X11 desktop)</summary>
 
 - Linux X11 controller (xdotool + ImageMagick): screenshots, mouse, keyboard, window list and focus. A live end-to-end test drives a real `xcalc` to compute 9*8 = 72 and reads the result back from the application (`tests/live/x11_xcalc_e2e.test.ts`, CI job `linux-e2e`).
-- Model-driven task loop through any OpenAI-compatible chat endpoint. Checked live through OpenRouter in v0.5/v0.6, including a task started from the web console: xcalc, 9*8, result 72.
+- Model-driven task loop through any OpenAI-compatible chat endpoint. Checked live through OpenRouter in v0.5, v0.6 and v0.7.0 (`anthropic/claude-sonnet-5.6`), from `mcca run` and from the web console: xcalc, 9*8, result 72 read back from xcalc.
+- Token/cost tracking checked live with OpenRouter (v0.7.0): input/output tokens and the cost OpenRouter returns in `usage.cost` appear in the CLI result, the web console and the signed `MODEL_USAGE` audit entries (cost source `provider`); the per-call costs add up to the change in the key's usage reported by OpenRouter's `/api/v1/key`. With `MCCA_MAX_COST_USD=0.0001` a live task stopped after the first model reply, before any action ran.
 - Goal safety gate, action guardrails with operator approval (terminal or browser, timeout = deny), emergency stop (global hotkey Ctrl+Alt+Escape in every window, Ctrl+C / SIGINT / SIGTERM, `~/.mcca/STOP` file, web and MCP stop). The hotkey is checked live on X11: a test presses Ctrl+Alt+Escape with xdotool and the real kill switch trips (`tests/safety/stop_hotkey_and_doc_search.test.ts`, CI job `linux-e2e`); a real model-driven run on xcalc was aborted the same way.
 - Persistent, hash-chained, Ed25519-signed audit log and `mcca audit` verification.
 - Web console on 127.0.0.1 with a per-start token, Host check and CSP; step timeline with screenshot previews and token/cost totals.
@@ -103,7 +104,7 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 - Real microphone and loopback devices, native text-to-speech output.
 - The Docker image.
 - DuckDuckGo web search.
-- Token/cost tracking against a real provider, including the cost OpenRouter reports in `usage.cost` (tested with recorded replies).
+- Token/cost tracking with providers other than OpenRouter (Anthropic and OpenAI usage fields, configured prices) is tested with recorded replies only.
 
 </details>
 
@@ -249,7 +250,6 @@ The suite has 200 tests, grouped by area under `tests/<area>/` (architecture, cl
 
 ## Known limitations
 
-- No live model run was possible for v0.7.0 (no API key available); token/cost tracking is tested with recorded provider replies and a scripted local endpoint. Earlier releases were checked live through OpenRouter.
 - Windows and macOS are not verified on a personal desktop (smoke test on CI runners only); the direct Anthropic/OpenAI computer-use APIs, real audio devices, the Docker image and DuckDuckGo search are not verified live (see [Project status](#project-status)).
 - Cost is only as accurate as the provider's usage data or your configured prices; a call without usage data makes the cost unknown.
 - Wayland: only sway is live-tested. GNOME and KDE need `ydotool` (uinput, root-level access) and give no window list; `ydotool` absolute positioning is exact only with pointer acceleration off.

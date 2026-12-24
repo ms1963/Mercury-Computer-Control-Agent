@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [0.7.0] - 2026-12-24
 
+> **Correction (made after the tag, docs and captures only):** the release originally stated that no model API key was available and that the README captures came from a scripted local endpoint. That was wrong. v0.7.0 was then checked live through OpenRouter with `anthropic/claude-sonnet-5.6`: `mcca run` on xcalc (9*8, 72 read back from xcalc; 3 model calls, 6,589 input + 373 output tokens, $0.016908 reported by OpenRouter), a task from the web console (step previews shown; 3 calls, 6,593 + 378 tokens, $0.0170) and `MCCA_MAX_COST_USD=0.0001` (stopped after the first reply, before any action; $0.005286). Tokens and the OpenRouter `usage.cost` appeared in the CLI result, the web console and signed `MODEL_USAGE` audit entries, and `mcca audit` passed. The README captures were replaced with captures of these runs. No code changed.
+
 ### Removed (BREAKING)
 - **37 heuristic prototype modules** that the runtime never used, together with their 37 tests. Imports of these names from `src/index.ts` or `src/experimental.ts` no longer work:
   - `src/agent/`: `HierarchicalContextManager`, `plugins/DynamicMicroPluginSynthesizer`, `recovery/SelfHealingExecutionEngine`, `swarm/MCCASwarmMesh`, `swarm/WebRTCSwarmSignaler`, `triage/JevReflexTriagePipeline`
@@ -18,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Per-task token and cost tracking** from the providers' real usage fields (OpenAI-compatible, Anthropic and OpenAI Responses). Totals appear in the CLI result (`Model usage: ...`), in the web console, in the MCP `mcca_execute_goal` result and in the signed audit log (`MODEL_USAGE` per call, totals in the task result). Cost is taken from the provider when it reports one (OpenRouter `usage.cost`, requested with `usage: {include: true}`) or computed from `MCCA_PRICE_INPUT_PER_MTOK` / `MCCA_PRICE_OUTPUT_PER_MTOK`; otherwise it is shown as unknown, never guessed.
 - **`MCCA_MAX_COST_USD`** stops a task when its cost reaches the limit (checked after each model reply, before its actions run). A limit whose cost cannot be determined fails the task with a clear message. Invalid values fail the task; `mcca doctor` has a new Cost check.
 - **Web console**: dark navy/silver/gold theme matching the logo, a strip of step previews (the images the model received, after redaction; in memory for the current task only, at most 60; served by the token-protected `GET /api/preview?step=N` with `no-store`), token/cost totals for the current task and in the history, a narrow-screen layout.
-- README: real captures of the web console and of an xcalc run on Xvfb (driven by a scripted local model endpoint, as stated in the caption).
+- README: real captures of the web console and of an xcalc run on Xvfb.
 - `SECURITY.md` (reports through GitHub private vulnerability reporting, now enabled for the repository), `CONTRIBUTING.md`, issue templates and a pull request template.
 - Tests: 12 for usage extraction, price validation, the cost limit, the stop and the doctor check.
 
