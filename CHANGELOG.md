@@ -20,7 +20,7 @@ Implements the roadmap of the v0.1.2 review: real OS control, perception and pla
 - `mcca doctor [--online]` checks tools, display, screenshot and provider.
 - Web console (`mcca web`): responsive operator console with live desktop screenshot, step timeline, in-browser approve/deny with countdown (timeout = deny), persisted task history, audit and learned-skills tabs, system panel, emergency stop and keyboard shortcuts; token, Host check, CSP and security headers; audit-derived `/metrics`.
 - MCP tool `mcca_stop`; `mcca_inspect_screen` returns a real screenshot.
-- Tests: contract, safety, web console, observer, MCP protocol, vault, simulation boundary, architecture, and a live X11 end-to-end test (real LinuxController drives xcalc, 9*8 = 72 read back from the display). 180 tests.
+- Tests: contract, safety, web console, observer, MCP protocol, vault, simulation boundary, architecture, and a live X11 end-to-end test (real LinuxController drives xcalc, 9*8 = 72 read back from the display). 181 tests.
 - CI: TypeScript type check, Biome lint, and a `linux-e2e` job that runs the live X11 test on Xvfb (it must pass, not skip).
 
 ### Changed
