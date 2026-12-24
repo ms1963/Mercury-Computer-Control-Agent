@@ -11,10 +11,10 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.6-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.5.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current release: **v0.5.1** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ```bash
-git clone --branch v0.5.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.5.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
@@ -56,7 +56,7 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 **Working (covered by tests and checked on a real Linux X11 desktop):**
 - Linux X11 controller (xdotool + ImageMagick): screenshots, mouse, keyboard, window list and focus. A live end-to-end test drives a real `xcalc` to compute 9*8 = 72 and reads the result back from the application (`tests/live_x11_e2e.test.ts`, CI job `linux-e2e`).
 - Model-driven task loop through any OpenAI-compatible chat endpoint. Checked live through OpenRouter, including a task started from the web console: xcalc, 9*8, result 72.
-- Goal safety gate, action guardrails with operator approval (terminal or browser, timeout = deny), emergency stop (Ctrl+C / SIGINT / SIGTERM, `~/.mcca/STOP` file, web and MCP stop).
+- Goal safety gate, action guardrails with operator approval (terminal or browser, timeout = deny), emergency stop (global hotkey Ctrl+Alt+Escape in every window, Ctrl+C / SIGINT / SIGTERM, `~/.mcca/STOP` file, web and MCP stop). The hotkey is checked live on X11: a test presses Ctrl+Alt+Escape with xdotool and the real kill switch trips (`tests/stop_hotkey_and_rag.test.ts`, CI job `linux-e2e`); a real model-driven run on xcalc was aborted the same way.
 - Persistent, hash-chained, Ed25519-signed audit log and `mcca audit` verification.
 - Web console on 127.0.0.1 with a per-start token, Host check and CSP.
 - Encrypted credential vault (AES-256-GCM), persistent SQLite memory, `mcca doctor`, `mcca setup`, MCP server over stdio.
@@ -66,12 +66,13 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 **Experimental (implemented, limited testing):**
 - Voice commands (`mcca listen`): microphone capture, voice-activity detection and Whisper-compatible transcription.
 - Text-to-speech (native or OpenAI-compatible), system-audio loopback capture.
-- Chrome DevTools Protocol bridge and accessibility spy, template matching, semantic document search (embeddings, TF-IDF fallback is labelled as such), web search through SearXNG (`MCCA_SEARXNG_URL`), Brave Search (`BRAVE_API_KEY`) or, without either, DuckDuckGo's HTML page.
+- Chrome DevTools Protocol bridge and accessibility spy, template matching, semantic document search (embeddings stored in SQLite at `~/.mcca/memory/rag.sqlite` and reused while the text and model are unchanged; checked live with OpenRouter `openai/text-embedding-3-small`; the TF-IDF fallback is labelled as such), web search through SearXNG (`MCCA_SEARXNG_URL`), Brave Search (`BRAVE_API_KEY`) or, without either, DuckDuckGo's HTML page.
 - Extra virtual seats with Xvfb (`MultiSeatDesktopManager`), HTTP swarm links between MCCA instances, Ed25519 compliance attestations.
 - Self-healing, reinforcement-learning and skill-learning modules: heuristics, documented as such in the code.
 
 **Not verified live (implemented, but nobody has run them end to end on real systems yet):**
 - Windows controller (PowerShell) and macOS controller (Accessibility / Screen Recording) on a real desktop. Their unit tests use recorded command executors.
+- The global stop hotkey on Windows (PowerShell `GetAsyncKeyState`) and macOS (JXA `CGEventSourceKeyState`, may need Input Monitoring permission).
 - Anthropic and OpenAI computer-use planners and the default model ids on the direct vendor APIs (live tests used OpenRouter).
 - Real microphone and loopback devices, native text-to-speech output.
 - The Docker image.
@@ -99,7 +100,7 @@ Node.js **22.6 or newer** on all systems (MCCA runs TypeScript directly with `--
 
 | OS | Required | Optional |
 |---|---|---|
-| **Linux (X11)** | an X11 session (`DISPLAY` set), `xdotool`, ImageMagick (`import`; `scrot` or `gnome-screenshot` also work) | `xinput` + `xmodmap` (observe/record), `tesseract-ocr` (OCR), `xclip` or `xsel` (clipboard), `Xvfb` (headless / extra seats), `arecord`/`sox`/`ffmpeg` (voice) |
+| **Linux (X11)** | an X11 session (`DISPLAY` set), `xdotool`, ImageMagick (`import`; `scrot` or `gnome-screenshot` also work) | `xinput` + `xmodmap` (global stop hotkey, observe/record), `tesseract-ocr` (OCR), `xclip` or `xsel` (clipboard), `Xvfb` (headless / extra seats), `arecord`/`sox`/`ffmpeg` (voice) |
 | **Linux (Wayland)** | run under XWayland with `DISPLAY` set; native Wayland input is not supported | `wl-copy`/`wl-paste` for the clipboard |
 | **Windows 10/11** | Windows PowerShell (built in) | Tesseract, `ffmpeg` (voice) |
 | **macOS** | grant the terminal (or Node) **Accessibility** and **Screen Recording** permission in System Settings → Privacy & Security | Tesseract (`brew install tesseract`), `sox`/`ffmpeg` (voice) |
@@ -163,7 +164,7 @@ Security: the server binds 127.0.0.1 only, every API call needs the per-start to
 
 - **Goal gate**: clearly destructive or exfiltrating goals are refused before any action.
 - **Action guardrails**: each proposed action is classified; risky actions (e.g. typing into a terminal, deleting) need operator approval in the terminal, the web console or through your own handler. No answer within the timeout counts as deny.
-- **Emergency stop**: Ctrl+C (SIGINT/SIGTERM), `touch ~/.mcca/STOP` (checked before every action), the web console Stop button, or the MCP tool `mcca_stop`.
+- **Emergency stop**: the global hotkey **Ctrl+Alt+Escape** works in every window while a task runs (change it with `MCCA_STOP_HOTKEY`, e.g. `Ctrl+Shift+F12`, or `off`); MCCA prints at task start whether it is active, and `mcca doctor` checks it. Linux X11 needs `xinput` and `xmodmap`; Windows uses PowerShell; macOS may ask for Input Monitoring permission. Also Ctrl+C (SIGINT/SIGTERM), `touch ~/.mcca/STOP` (checked before every action), the web console Stop button, or the MCP tool `mcca_stop`.
 - **Audit log**: every task, action and decision is appended to `~/.mcca/audit/audit.jsonl`, hash-chained and signed with Ed25519. `mcca audit` verifies chain and signatures.
 - **Vault**: secrets are encrypted with AES-256-GCM in `~/.mcca/vault.json`; the key comes from `MCCA_VAULT_KEY` or a random key in `~/.mcca/vault.key` (0600).
 
@@ -177,7 +178,7 @@ Security: the server binds 127.0.0.1 only, every API call needs the per-start to
 
 ## Data and configuration
 
-Everything lives under `~/.mcca` (override with `MCCA_HOME`): `config.json`, `.env`, `audit/`, `memory/` (SQLite memory and world model), `learned/`, `vault.json`, `vault.key`, the `STOP` file and the web console history. MCCA reads only `~/.mcca/.env`, never a `.env` in the current directory. All variables are listed in [env.example](env.example).
+Everything lives under `~/.mcca` (override with `MCCA_HOME`): `config.json`, `.env`, `audit/`, `memory/` (SQLite memory, world model and the document-search index `rag.sqlite`, override with `MCCA_RAG_DB`), `learned/`, `vault.json`, `vault.key`, the `STOP` file and the web console history. MCCA reads only `~/.mcca/.env`, never a `.env` in the current directory. All variables are listed in [env.example](env.example).
 
 ## Docker sandbox
 

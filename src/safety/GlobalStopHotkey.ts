@@ -67,8 +67,6 @@ export function hotkeyFromEnv(env: NodeJS.ProcessEnv = process.env): HotkeyCombo
 
 // ---------------------------------------------------------------- X11 (Linux)
 
-const X11_MASK: Record<HotkeyModifier, number> = { shift: 0x1, ctrl: 0x4, alt: 0x8, super: 0x40 };
-
 /** X keysym name for a canonical key ("escape" -> "Escape", "f12" -> "F12", "q" -> "q"). */
 export function x11Keysym(key: string): string {
   const special: Record<string, string> = { escape: 'Escape', pause: 'Pause', space: 'space', backspace: 'BackSpace', delete: 'Delete', end: 'End', home: 'Home', insert: 'Insert' };
@@ -124,7 +122,10 @@ export class X11HotkeyTracker {
 
   public handle(device: string, press: boolean, keycode: number): boolean {
     let set = this.held.get(device);
-    if (!set) this.held.set(device, (set = new Set()));
+    if (!set) {
+      set = new Set();
+      this.held.set(device, set);
+    }
     if (!press) {
       set.delete(keycode);
       return false;

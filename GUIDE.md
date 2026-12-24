@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.5.0)
+# MCCA User & Developer Guide (v0.5.1)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)
@@ -60,7 +60,7 @@ API (all under `/api`, header `X-MCCA-Token` required): `GET status`, `POST task
 | `status` | Active window, planner, learning statistics |
 | `screenshot` | Capture the active window, show size and hash |
 | `vault store <key> <secret>` / `vault list` / `vault delete <key>` | Encrypted secrets |
-| `rag ingest <id> <text>` / `rag query <text>` | Procedure index |
+| `rag ingest <id> <text>` / `rag query <text>` | Document search; chunks and embeddings are stored in `~/.mcca/memory/rag.sqlite` (`MCCA_RAG_DB`), unchanged chunks are not re-embedded; results are labelled EMBEDDING or LEXICAL |
 | `memory learn <key> <content>` / `recall` / `forget` / `delete` / `count` | Persistent memory |
 | `observe` / `record` | Observation recording |
 | `audit` | Verify the audit log |
@@ -90,7 +90,7 @@ await agent.deleteMemory('vpn-steps');
 
 ## 7. Safety, vault and audit
 
-- **Emergency stop**: Ctrl+C / SIGINT / SIGTERM, `touch ~/.mcca/STOP` (checked before every action), web Stop button, MCP `mcca_stop`.
+- **Emergency stop**: global hotkey Ctrl+Alt+Escape in every window (`MCCA_STOP_HOTKEY`, `off` disables; X11 via `xinput`/`xmodmap`, Windows via PowerShell, macOS via JXA; Windows/macOS not verified live), Ctrl+C / SIGINT / SIGTERM, `touch ~/.mcca/STOP` (checked before every action), web Stop button, MCP `mcca_stop`.
 - **Approvals**: terminal prompt in `mcca run`, browser card in `mcca web`, or your own `approvalHandler`.
 - **Audit**: `~/.mcca/audit/audit.jsonl`, SHA-256 hash chain, Ed25519 signatures; `mcca audit` verifies it.
 - **Vault**: AES-256-GCM, `~/.mcca/vault.json`; key from `MCCA_VAULT_KEY` or `~/.mcca/vault.key` (random, 0600).

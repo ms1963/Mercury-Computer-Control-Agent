@@ -3,6 +3,20 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] - 2026-12-24
+
+Closes the two remaining items of the v0.1.2 review: a global emergency-stop hotkey and persisted document-search embeddings.
+
+### Added
+- Global emergency-stop hotkey **Ctrl+Alt+Escape** (`MCCA_STOP_HOTKEY`, `off` disables), active in every window while a task runs: Linux X11 via `xinput test` per keyboard plus `xmodmap` (auto-repeat ignored, exact modifiers), Windows via PowerShell `GetAsyncKeyState`, macOS via JXA `CGEventSourceKeyState`. Armed and disarmed with the kill switch; the task start message and the audit log (`STOP_HOTKEY`) say whether it is active or why not; `mcca doctor` checks it.
+- `DocVectorStore`: document-search chunks and embedding vectors persisted in SQLite (`$MCCA_HOME/memory/rag.sqlite`, `MCCA_RAG_DB`) with content hash, model id and dimension; unchanged chunks are not re-embedded, a model change triggers re-embedding, re-ingesting a document prunes removed sections.
+- Tests: hotkey parsing, X11 key tracking, Windows/macOS script contracts, vector store and retriever persistence, and a live X11 test that presses Ctrl+Alt+Escape with xdotool and checks that the real kill switch trips (CI `linux-e2e`, must pass, not skip). 193 tests.
+
+### Changed
+- `mcca shell` `rag` uses the SQLite store and shows the store path, embedding errors and whether results are EMBEDDING or LEXICAL.
+- Cosine similarity returns 0 for vectors of different length instead of a wrong score.
+- `mcca run` explains the stop hotkey in its emergency-stop message.
+
 ## [0.5.0] - 2026-12-24
 
 Implements the roadmap of the v0.1.2 review: real OS control, perception and planning everywhere outside tests and explicit `--simulate`, a signed audit trail, and a new web console.
@@ -89,6 +103,7 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
+[0.5.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.1.2...v0.5.0
 [0.1.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.1.2
 [0.1.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.1.1
