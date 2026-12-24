@@ -19,11 +19,13 @@
     :root { --bg:#f4f6fb; --bg2:#eef1f8; --panel:#ffffff; --panel2:#f6f8fd; --line:#dde3ef; --text:#141b2d; --muted:#56627d; --faint:#8592ad; --shadow:0 8px 24px rgba(20,30,60,.08); }
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body { background: radial-gradient(1200px 600px at 10% -10%, rgba(91,140,255,.18), transparent 60%), radial-gradient(900px 500px at 110% 0%, rgba(124,92,255,.14), transparent 60%), var(--bg); color: var(--text); font-size: 14px; line-height: 1.45; }
+  html, body { margin: 0; min-height: 100%; }
+  html { background: var(--bg); }
+  body { background: radial-gradient(1200px 600px at 10% -10%, rgba(91,140,255,.18), transparent 60%), radial-gradient(900px 500px at 110% 0%, rgba(124,92,255,.14), transparent 60%), var(--bg); background-attachment: fixed; min-height: 100vh; color: var(--text); font-size: 14px; line-height: 1.45; }
   a { color: var(--accent); }
   button, input, textarea, select { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .show-sm { display: none; }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
   .skip { position:absolute; left:-999px; top:8px; background:var(--accent); color:#fff; padding:8px 12px; border-radius:8px; z-index:100; }
   .skip:focus { left: 8px; }
@@ -81,7 +83,7 @@
   .screen { position: relative; background: #05070d; border-radius: 0 0 var(--radius) var(--radius); aspect-ratio: 16 / 9; display:flex; align-items:center; justify-content:center; overflow: hidden; }
   .screen img { width: 100%; height: 100%; object-fit: contain; display:block; cursor: zoom-in; }
   .screen .empty { color: var(--faint); text-align:center; padding: 24px; max-width: 420px; }
-  .screen .badge { position:absolute; left: 12px; top: 12px; background: rgba(0,0,0,.6); color:#fff; font-size: 12px; padding: 4px 9px; border-radius: 8px; backdrop-filter: blur(4px); display:flex; gap:6px; align-items:center; }
+  .screen .badge { position:absolute; right: 12px; bottom: 12px; background: rgba(0,0,0,.6); color:#fff; font-size: 12px; padding: 4px 9px; border-radius: 8px; backdrop-filter: blur(4px); display:flex; gap:6px; align-items:center; }
   .switch { display:inline-flex; align-items:center; gap:8px; cursor:pointer; color: var(--muted); user-select:none; }
   .switch input { appearance:none; width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; margin:0; }
   .switch input::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#fff; transition: left .15s; }
@@ -155,6 +157,7 @@
   }
   @media (max-width: 560px) {
     .brand small, .hide-sm { display: none; }
+    .show-sm { display: inline; }
     .brand h1 { font-size: 14px; }
     header { gap: 8px; }
     .pill { padding: 5px 9px; }
@@ -177,7 +180,7 @@
 
 <div id="app" hidden>
 <header>
-  <div class="brand"><img src="/assets/logo.png" alt="MCCA logo"><h1>Mercury Computer Control Agent<small id="sub">Local operator console</small></h1></div>
+  <div class="brand"><img src="/assets/logo.png" alt="MCCA logo"><h1><span class="hide-sm">Mercury Computer Control Agent</span><span class="show-sm">MCCA</span><small id="sub">Local operator console</small></h1></div>
   <div class="spacer"></div>
   <span id="statePill" class="pill" data-state="offline" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="stateText">Connecting…</span></span>
   <button id="stopBtn" class="btn danger" type="button" title="Emergency stop (Esc)" aria-keyshortcuts="Escape">■ Stop <kbd class="hide-sm">Esc</kbd></button>

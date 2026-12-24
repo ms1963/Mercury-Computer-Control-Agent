@@ -35,3 +35,41 @@ jobs:
 
       - name: Run Complete MCCA Test Suite
         run: npm test
+
+  linux-e2e:
+    name: Live X11 end-to-end (Xvfb, real xcalc)
+    runs-on: ubuntu-latest
+    env:
+      DISPLAY: ':99'
+      MCCA_REQUIRE_LIVE_X11: '1'
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: Install X11 tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick x11-apps xinput x11-xserver-utils tesseract-ocr xclip
+
+      - name: Start Xvfb on :99
+        run: |
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
+          for i in $(seq 1 50); do xdpyinfo -display :99 >/dev/null 2>&1 && break; sleep 0.2; done
+          xdpyinfo -display :99 | grep dimensions
+
+      - name: Install Dependencies
+        run: npm install --no-audit
+
+      - name: Live X11 test (must run, not skip)
+        run: |
+          node --test --experimental-strip-types tests/live_x11_e2e.test.ts 2>&1 | tee e2e.log
+          grep -q '^# pass 1' e2e.log
+          grep -q '^# skipped 0' e2e.log
+
+      - name: Full suite with a display
+        run: npm test
