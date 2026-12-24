@@ -65,6 +65,7 @@ export * from './os/browser/HybridEngineRouter.ts';
 export * from './learning/multimodal/VideoDemoLearner.ts';
 export * from './learning/multimodal/DemonstrationRecorder.ts';
 export * from './learning/multimodal/DocRAGRetriever.ts';
+export * from './learning/embeddings/EmbeddingProvider.ts';
 
 // Observational Learning & Unified Agent Facade
 export * from './learning/observation/ObservationalLearningEngine.ts';

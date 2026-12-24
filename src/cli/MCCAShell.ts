@@ -8,6 +8,7 @@ import { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
 import { MercuryAgentClient } from '../integration/MercuryAgentClient.ts';
 import { CredentialVault } from '../safety/vault/CredentialVault.ts';
 import { DocRAGRetriever } from '../learning/multimodal/DocRAGRetriever.ts';
+import { OpenAICompatibleEmbeddings } from '../learning/embeddings/EmbeddingProvider.ts';
 import { DemonstrationRecorder } from '../learning/multimodal/DemonstrationRecorder.ts';
 import { ReinforcementLearningEngine } from '../learning/ReinforcementLearningEngine.ts';
 import { createAgentRuntime, SIMULATION_BANNER, type AgentRuntime } from '../runtime/AgentRuntime.ts';
@@ -43,7 +44,7 @@ export class MCCAShell {
       : ((optionsOrOs as MCCAShellOptions) || {});
     this.audit = this.options.persistAudit ? AuditLogger.persistent() : new AuditLogger();
     this.vault = new CredentialVault();
-    this.rag = new DocRAGRetriever();
+    this.rag = new DocRAGRetriever({ embeddings: OpenAICompatibleEmbeddings.fromEnv() });
     this.recorder = new DemonstrationRecorder();
     this.observationEngine = new ObservationalLearningEngine(undefined, this.rlEngine, this.rag);
     this.memoryStore = new FastPersistentMemoryStore();
@@ -179,7 +180,7 @@ export class MCCAShell {
           if (!query) return 'Usage: rag query <query text>';
           const res = await this.rag.queryManual(query);
           if (res.length === 0) return 'No procedural matches found.';
-          return `Match: "${res[0].chunk.section}" (Score: ${res[0].score.toFixed(3)})\nSteps: ${res[0].extractedSOPSteps.join('; ')}`;
+          return `Match: "${res[0].chunk.section}" (Score: ${res[0].score.toFixed(3)}, ${res[0].method} search)\nSteps: ${res[0].extractedSOPSteps.join('; ')}`;
         }
         return 'Usage: rag ingest <id> <text> | rag query <query>';
       }
