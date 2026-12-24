@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# Integrating MCCA with Mercury Agent (v0.7.0)
+# Integrating MCCA with Mercury Agent (v0.7.1)
 
 MCCA works standalone or as the desktop computer-use tool of [Mercury-Agent-featuring-Jev](https://github.com/ms1963/Mercury-Agent-featuring-Jev) and any other MCP client (for example Claude Desktop).
 

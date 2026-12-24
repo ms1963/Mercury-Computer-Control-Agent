@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] - 2026-12-24
+
+Documentation-only patch release; no code changes compared with 0.7.0.
+
+### Changed
+- The release archives now contain the corrected documentation and the real README captures. The v0.7.0 archives still said that no model API key was available and showed captures from a scripted local endpoint; that was corrected in the repository after the v0.7.0 tag (see the correction note under 0.7.0).
+- Live verification facts, now in the packaged docs: OpenRouter with `anthropic/claude-sonnet-5.6`; `mcca run` on xcalc computed 9*8 = 72 (read back from xcalc; 3 model calls, $0.016908 reported by OpenRouter); a web console task showed step previews, tokens and cost ($0.0170); `MCCA_MAX_COST_USD=0.0001` stopped a task after the first model reply, before any action.
+- Version references and the `git clone --branch` lines point to v0.7.1.
+
 ## [0.7.0] - 2026-12-24
 
 > **Correction (made after the tag, docs and captures only):** the release originally stated that no model API key was available and that the README captures came from a scripted local endpoint. That was wrong. v0.7.0 was then checked live through OpenRouter with `anthropic/claude-sonnet-5.6`: `mcca run` on xcalc (9*8, 72 read back from xcalc; 3 model calls, 6,589 input + 373 output tokens, $0.016908 reported by OpenRouter), a task from the web console (step previews shown; 3 calls, 6,593 + 378 tokens, $0.0170) and `MCCA_MAX_COST_USD=0.0001` (stopped after the first reply, before any action; $0.005286). Tokens and the OpenRouter `usage.cost` appeared in the CLI result, the web console and signed `MODEL_USAGE` audit entries, and `mcca audit` passed. The README captures were replaced with captures of these runs. No code changed.
@@ -175,6 +184,7 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
+[0.7.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.2...v0.5.3
