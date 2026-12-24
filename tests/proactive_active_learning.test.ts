@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as os from 'node:os';
 import { ProactiveAppCartographer } from '../src/learning/proactive/ProactiveAppCartographer.ts';
 import { ActiveExplorationPlanner } from '../src/learning/proactive/ActiveExplorationPlanner.ts';
 import { ProactiveWorkflowSynthesizer } from '../src/learning/proactive/ProactiveWorkflowSynthesizer.ts';
@@ -59,7 +60,7 @@ describe('MCCA Active & Proactive Learning Test Suite', () => {
   });
 
   test('3. ProactiveWorkflowSynthesizer: Playbook generation & cognitive memory persistence', async () => {
-    const testDbPath = path.join('/tmp', `mcca_proactive_${Date.now()}.sqlite`);
+    const testDbPath = path.join(os.tmpdir(), `mcca_proactive_${Date.now()}.sqlite`);
     const memory = new FastPersistentMemoryStore(testDbPath);
 
     const cartographer = new ProactiveAppCartographer();

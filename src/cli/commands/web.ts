@@ -4,16 +4,28 @@ import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createAgentRuntime, type AgentRuntime } from '../../runtime/AgentRuntime.ts';
+import { createOSController } from '../../os/OSControllerFactory.ts';
+import type { IOSController } from '../../os/IOSController.ts';
 import { loadConfig, describeConfig } from '../../config/ConfigLoader.ts';
+import { mccaHome } from '../../config/paths.ts';
 import { AuditLogger } from '../../safety/AuditLogger.ts';
 import { auditMetricsText } from '../../safety/telemetry/AuditMetrics.ts';
+import type { UserApprovalRequest } from '../../safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
+import { describeAction } from '../../types/describeAction.ts';
 import { MCCA_VERSION } from '../../version.ts';
 import type { TaskEvent, TaskResult } from '../../types/task.ts';
 import { listLearnedProcedures } from './observe.ts';
 import type { CliArgs } from './CliArgs.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_HTML = path.join(HERE, '..', '..', '..', 'web', 'index.html');
+const ROOT = path.join(HERE, '..', '..', '..');
+const DEFAULT_HTML = path.join(ROOT, 'web', 'index.html');
+const STATIC_ASSETS: Record<string, string> = {
+  '/assets/logo.png': path.join(ROOT, 'assets', 'logo.png'),
+  '/assets/favicon.png': path.join(ROOT, 'assets', 'favicon.png'),
+};
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const HISTORY_LIMIT = 50;
 
 export interface WebConsoleOptions {
   port?: number;
@@ -22,18 +34,46 @@ export interface WebConsoleOptions {
   htmlPath?: string;
   /** Audit log shown in the console and used for /metrics (default ~/.mcca/audit/audit.jsonl). */
   auditFile?: string;
-  /** Override runtime creation (tests). */
+  /** Override runtime creation (tests, embedding). The console installs its own approval handler on it. */
   createRuntime?: () => Promise<AgentRuntime>;
+  /** Controller used for /api/screenshot before a runtime exists (default: the real desktop controller). */
+  createController?: () => Promise<IOSController>;
+  /** Pending approvals are DENIED after this many ms without an operator decision (default 120 s). */
+  approvalTimeoutMs?: number;
+  /** Task history file (default $MCCA_HOME/web/history.json). Set to null to keep history in memory only. */
+  historyFile?: string | null;
 }
 
 interface TaskState {
   taskId: string;
   goal: string;
   startedAt: number;
+  finishedAt?: number;
   running: boolean;
   events: TaskEvent[];
   result?: TaskResult;
   error?: string;
+}
+
+export interface TaskHistoryEntry {
+  taskId: string;
+  goal: string;
+  startedAt: number;
+  finishedAt: number;
+  success: boolean;
+  /** 'completed' | 'failed' | 'blocked' | 'stopped' | 'error' */
+  outcome: string;
+  message: string;
+  iterations: number;
+}
+
+interface PendingApproval {
+  request: UserApprovalRequest;
+  description: string;
+  createdAt: number;
+  expiresAt: number;
+  resolve: (approved: boolean) => void;
+  timer: NodeJS.Timeout;
 }
 
 /**
@@ -46,24 +86,57 @@ export class WebConsoleServer {
   private readonly opts: WebConsoleOptions;
   private server: http.Server | null = null;
   private runtime: AgentRuntime | null = null;
+  private runtimePromise: Promise<AgentRuntime> | null = null;
+  private controller: Promise<IOSController> | null = null;
+  private screenshotInFlight: Promise<Buffer> | null = null;
   private task: TaskState | null = null;
+  private history: TaskHistoryEntry[] = [];
+  private pending = new Map<string, PendingApproval>();
+  private auditCache: { key: string; value: unknown } | null = null;
 
   constructor(opts: WebConsoleOptions = {}) {
     this.opts = opts;
     this.token = opts.token ?? crypto.randomBytes(18).toString('base64url');
+    this.history = this.loadHistory();
   }
 
+  /** Starts listening on 127.0.0.1. Rejects with a readable message when the port is taken. */
   async listen(): Promise<number> {
-    this.server = http.createServer((req, res) => {
-      this.handle(req, res).catch((err) => this.json(res, 500, { error: err?.message || String(err) }));
+    const server = http.createServer((req, res) => {
+      this.handle(req, res).catch((err) => {
+        if (!res.headersSent) this.json(res, err?.status ?? 500, { error: err?.message || String(err) });
+        else res.end();
+      });
     });
-    await new Promise<void>((resolve) => this.server!.listen(this.opts.port ?? 3000, '127.0.0.1', resolve));
-    return (this.server.address() as { port: number }).port;
+    this.server = server;
+    const port = this.opts.port ?? 3000;
+    await new Promise<void>((resolve, reject) => {
+      const onError = (err: NodeJS.ErrnoException) => {
+        server.off('listening', onListening);
+        this.server = null;
+        if (err.code === 'EADDRINUSE') reject(new Error(`Port ${port} on 127.0.0.1 is already in use. Stop the other process or start with --port <n>.`));
+        else if (err.code === 'EACCES') reject(new Error(`No permission to listen on port ${port}. Use a port above 1024 (--port <n>).`));
+        else reject(err);
+      };
+      const onListening = () => {
+        server.off('error', onError);
+        resolve();
+      };
+      server.once('error', onError);
+      server.once('listening', onListening);
+      server.listen(port, '127.0.0.1');
+    });
+    return (server.address() as { port: number }).port;
   }
 
   async close(): Promise<void> {
+    this.denyAllPending('Web console closed');
     if (this.runtime) this.runtime.killSwitch.disarm();
-    await new Promise<void>((resolve) => (this.server ? this.server.close(() => resolve()) : resolve()));
+    const server = this.server;
+    this.server = null;
+    if (!server) return;
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
   private json(res: http.ServerResponse, status: number, body: unknown): void {
@@ -75,26 +148,172 @@ export class WebConsoleServer {
     let data = '';
     for await (const chunk of req) {
       data += chunk;
-      if (data.length > 64_000) throw new Error('Request body too large');
+      if (data.length > 64_000) throw Object.assign(new Error('Request body too large'), { status: 413 });
     }
-    return data ? JSON.parse(data) : {};
+    try {
+      return data ? JSON.parse(data) : {};
+    } catch {
+      throw Object.assign(new Error('Request body is not valid JSON'), { status: 400 });
+    }
   }
 
-  private async getRuntime(): Promise<AgentRuntime> {
-    if (!this.runtime) {
-      this.runtime = this.opts.createRuntime
-        ? await this.opts.createRuntime()
-        : await createAgentRuntime({
-            // No interactive approvals in the browser yet: actions that need confirmation are refused.
-            approvalHandler: async () => false,
-            killSwitch: { handleSignals: false },
-          });
-      this.runtime.client.onEvent((e) => {
-        if (this.task && e.taskId === this.task.taskId) this.task.events.push({ ...e, screenshotBase64: undefined });
+  /** Creates the runtime once; concurrent callers share the same promise (no double creation). */
+  private getRuntime(): Promise<AgentRuntime> {
+    if (!this.runtimePromise) {
+      this.runtimePromise = (async () => {
+        const rt = this.opts.createRuntime
+          ? await this.opts.createRuntime()
+          : await createAgentRuntime({ killSwitch: { handleSignals: false } });
+        rt.validator.getGuardrailsEngine().setApprovalHandler((req) => this.awaitOperatorApproval(req));
+        rt.client.onEvent((e) => {
+          if (this.task && e.taskId === this.task.taskId) this.task.events.push({ ...e, screenshotBase64: undefined });
+        });
+        this.runtime = rt;
+        return rt;
+      })();
+      // A failed creation (e.g. no model configured) may be retried after the operator fixes it.
+      this.runtimePromise.catch(() => {
+        this.runtimePromise = null;
       });
     }
-    return this.runtime;
+    return this.runtimePromise;
   }
+
+  // ---------- approvals ----------
+
+  /** Approval handler installed on the runtime: waits for the browser, denies on timeout or stop. */
+  private awaitOperatorApproval(request: UserApprovalRequest): Promise<boolean> {
+    const timeoutMs = this.opts.approvalTimeoutMs ?? 120_000;
+    return new Promise<boolean>((resolve) => {
+      const done = (approved: boolean) => {
+        const p = this.pending.get(request.requestId);
+        if (!p) return;
+        clearTimeout(p.timer);
+        this.pending.delete(request.requestId);
+        resolve(approved);
+      };
+      const timer = setTimeout(() => done(false), timeoutMs);
+      timer.unref?.();
+      let description = request.reason;
+      try {
+        if (request.action && request.action.type !== 'wait') description = `${describeAction(request.action)} — ${request.reason}`;
+      } catch {
+        // describeAction only formats text; keep the plain reason if the action is unusual.
+      }
+      this.pending.set(request.requestId, { request, description, createdAt: Date.now(), expiresAt: Date.now() + timeoutMs, resolve: done, timer });
+    });
+  }
+
+  private denyAllPending(_why: string): void {
+    for (const p of [...this.pending.values()]) p.resolve(false);
+  }
+
+  private pendingList() {
+    return [...this.pending.values()].map((p) => ({
+      requestId: p.request.requestId,
+      category: p.request.category ?? null,
+      reason: p.request.reason,
+      description: p.description,
+      windowTitle: p.request.context?.windowTitle ?? null,
+      createdAt: p.createdAt,
+      expiresAt: p.expiresAt,
+    }));
+  }
+
+  // ---------- history ----------
+
+  private historyPath(): string | null {
+    if (this.opts.historyFile === null) return null;
+    return this.opts.historyFile ?? path.join(mccaHome(), 'web', 'history.json');
+  }
+
+  private loadHistory(): TaskHistoryEntry[] {
+    const file = this.historyPath();
+    if (!file || !fs.existsSync(file)) return [];
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return Array.isArray(parsed) ? parsed.slice(0, HISTORY_LIMIT) : [];
+    } catch (err: any) {
+      console.warn(`[MCCA Web] Ignoring unreadable task history ${file}: ${err.message}`);
+      return [];
+    }
+  }
+
+  private recordHistory(state: TaskState): void {
+    const entry: TaskHistoryEntry = {
+      taskId: state.taskId,
+      goal: state.goal,
+      startedAt: state.startedAt,
+      finishedAt: state.finishedAt ?? Date.now(),
+      success: !!state.result?.success,
+      outcome: state.error
+        ? 'error'
+        : state.result?.aborted
+          ? 'stopped'
+          : state.result?.blocked
+            ? 'blocked'
+            : state.result?.success
+              ? 'completed'
+              : 'failed',
+      message: state.error ?? state.result?.message ?? '',
+      iterations: state.result?.iterations ?? 0,
+    };
+    this.history = [entry, ...this.history].slice(0, HISTORY_LIMIT);
+    const file = this.historyPath();
+    if (!file) return;
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(file, JSON.stringify(this.history, null, 2), { mode: 0o600 });
+    } catch (err: any) {
+      console.warn(`[MCCA Web] Could not save task history to ${file}: ${err.message}`);
+    }
+  }
+
+  // ---------- audit ----------
+
+  /** Verifies the signed audit log; re-verifies only when the file (or its key) changed. */
+  private auditStatus(): unknown {
+    const file = this.opts.auditFile ?? AuditLogger.defaultLogFile();
+    const pub = file.replace(/audit[\\/]audit\.jsonl$/, 'audit-key.pub.pem');
+    if (!fs.existsSync(file) || !fs.existsSync(pub)) return { file, entries: 0, ok: true };
+    const a = fs.statSync(file);
+    const b = fs.statSync(pub);
+    const key = `${a.size}:${a.mtimeMs}:${b.size}:${b.mtimeMs}`;
+    if (this.auditCache?.key !== key) {
+      this.auditCache = { key, value: AuditLogger.verifyFile(file, fs.readFileSync(pub, 'utf8')) };
+    }
+    return this.auditCache.value;
+  }
+
+  // ---------- screenshot ----------
+
+  private async screenshotPng(): Promise<Buffer> {
+    if (!this.screenshotInFlight) {
+      this.screenshotInFlight = (async () => {
+        let os: IOSController;
+        if (this.runtime) os = this.runtime.os;
+        else {
+          if (!this.controller) {
+            this.controller = this.opts.createController ? this.opts.createController() : createOSController({});
+            this.controller.catch(() => {
+              this.controller = null;
+            });
+          }
+          os = await this.controller;
+        }
+        const cap = await os.captureScreen();
+        if (!cap.buffer.subarray(0, 4).equals(PNG_MAGIC)) {
+          throw Object.assign(new Error('The active desktop controller did not return a PNG image (simulated desktop?).'), { status: 409 });
+        }
+        return cap.buffer;
+      })().finally(() => {
+        this.screenshotInFlight = null;
+      });
+    }
+    return this.screenshotInFlight;
+  }
+
+  // ---------- routing ----------
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const host = String(req.headers.host || '').replace(/:\d+$/, '');
@@ -104,8 +323,21 @@ export class WebConsoleServer {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       const html = this.opts.htmlPath ?? DEFAULT_HTML;
       if (!fs.existsSync(html)) return this.json(res, 404, { error: 'web/index.html not found' });
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'no-referrer',
+        'Content-Security-Policy': "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
+      });
       res.end(fs.readFileSync(html));
+      return;
+    }
+    if (req.method === 'GET' && STATIC_ASSETS[url.pathname]) {
+      const file = STATIC_ASSETS[url.pathname];
+      if (!fs.existsSync(file)) return this.json(res, 404, { error: 'Not found' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=3600' });
+      res.end(fs.readFileSync(file));
       return;
     }
     if (req.method === 'GET' && url.pathname === '/metrics') {
@@ -120,20 +352,16 @@ export class WebConsoleServer {
     if (!ok) return this.json(res, 401, { error: 'Missing or invalid X-MCCA-Token' });
 
     if (req.method === 'GET' && url.pathname === '/api/status') {
-      const cfg = loadConfig();
-      const file = this.opts.auditFile ?? AuditLogger.defaultLogFile();
-      const pub = file.replace(/audit[\\/]audit\.jsonl$/, 'audit-key.pub.pem');
-      let audit: unknown = { file, entries: 0, ok: true };
-      if (fs.existsSync(file) && fs.existsSync(pub)) audit = AuditLogger.verifyFile(file, fs.readFileSync(pub, 'utf8'));
       return this.json(res, 200, {
         version: MCCA_VERSION,
         platform: process.platform,
         runtime: this.runtime
           ? { desktop: this.runtime.simulated ? 'simulated' : `real ${this.runtime.os.getPlatform()}`, planner: this.runtime.planner?.name ?? null }
           : null,
-        config: describeConfig(cfg),
-        audit,
+        config: describeConfig(loadConfig()),
+        audit: this.auditStatus(),
         task: this.taskSummary(),
+        approvals: this.pendingList(),
       });
     }
     if (req.method === 'GET' && url.pathname === '/api/audit') {
@@ -151,37 +379,75 @@ export class WebConsoleServer {
       return this.json(res, 200, { file, total: lines.length, entries });
     }
     if (req.method === 'GET' && url.pathname === '/api/task') {
-      const since = Number(url.searchParams.get('since')) || 0;
-      return this.json(res, 200, this.task ? { ...this.taskSummary(), events: this.task.events.slice(since) } : { task: null });
+      const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
+      return this.json(res, 200, this.task ? { ...this.taskSummary(), events: this.task.events.slice(since), approvals: this.pendingList() } : { task: null, approvals: this.pendingList() });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/history') {
+      return this.json(res, 200, { history: this.history });
     }
     if (req.method === 'GET' && url.pathname === '/api/learned') {
       return this.json(res, 200, { procedures: listLearnedProcedures() });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/screenshot') {
+      try {
+        const png = await this.screenshotPng();
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'Content-Length': png.length });
+        res.end(png);
+      } catch (err: any) {
+        this.json(res, err.status ?? 503, { error: err.message || String(err) });
+      }
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/approval') {
+      return this.json(res, 200, { approvals: this.pendingList() });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/approval') {
+      const body = await this.readBody(req);
+      const p = this.pending.get(String(body.requestId || ''));
+      if (!p) return this.json(res, 404, { error: 'No pending approval with this requestId (already decided or expired)' });
+      if (typeof body.approve !== 'boolean') return this.json(res, 400, { error: 'approve must be true or false' });
+      p.resolve(body.approve);
+      return this.json(res, 200, { requestId: p.request.requestId, approved: body.approve });
     }
     if (req.method === 'POST' && url.pathname === '/api/task') {
       if (this.task?.running) return this.json(res, 409, { error: 'A task is already running' });
       const body = await this.readBody(req);
       const goal = String(body.goal || '').trim();
       if (!goal) return this.json(res, 400, { error: 'goal is required' });
+      if (goal.length > 2000) return this.json(res, 400, { error: 'goal is too long (max 2000 characters)' });
       const steps = Math.max(1, Math.min(200, Number(body.steps) || 25));
+      // Claim the slot before awaiting runtime creation so a second POST gets 409 instead of racing.
+      const state: TaskState = { taskId: `web-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, goal, startedAt: Date.now(), running: true, events: [] };
+      const previous = this.task;
+      this.task = state;
       let runtime: AgentRuntime;
       try {
         runtime = await this.getRuntime();
       } catch (err: any) {
+        this.task = previous;
         return this.json(res, 503, { error: err.message });
       }
       runtime.killSwitch.reset();
-      const state: TaskState = { taskId: `web-${Date.now()}`, goal, startedAt: Date.now(), running: true, events: [] };
-      this.task = state;
       runtime.client
         .submitTask({ taskId: state.taskId, goal, maxIterations: steps, environment: 'desktop' })
-        .then((r) => (state.result = r))
-        .catch((err) => (state.error = err?.message || String(err)))
-        .finally(() => (state.running = false));
+        .then((r) => {
+          state.result = r;
+        })
+        .catch((err) => {
+          state.error = err?.message || String(err);
+        })
+        .finally(() => {
+          state.running = false;
+          state.finishedAt = Date.now();
+          this.denyAllPending('Task finished');
+          this.recordHistory(state);
+        });
       return this.json(res, 202, this.taskSummary());
     }
     if (req.method === 'POST' && url.pathname === '/api/stop') {
       if (!this.runtime || !this.task?.running) return this.json(res, 200, { stopped: false, message: 'No task running' });
       this.runtime.killSwitch.triggerKill('Stopped from the web console');
+      this.denyAllPending('Stopped from the web console');
       return this.json(res, 200, { stopped: true });
     }
     return this.json(res, 404, { error: 'Not found' });
@@ -190,14 +456,30 @@ export class WebConsoleServer {
   private taskSummary() {
     const t = this.task;
     if (!t) return null;
-    return { taskId: t.taskId, goal: t.goal, startedAt: t.startedAt, running: t.running, eventCount: t.events.length, result: t.result ?? null, error: t.error ?? null };
+    return {
+      taskId: t.taskId,
+      goal: t.goal,
+      startedAt: t.startedAt,
+      finishedAt: t.finishedAt ?? null,
+      running: t.running,
+      eventCount: t.events.length,
+      result: t.result ?? null,
+      error: t.error ?? null,
+    };
   }
 }
 
 /** mcca web [--port 3000]: always the real desktop (simulation is only for tests and `mcca demo --simulate`). */
 export async function cmdWeb(cli: CliArgs): Promise<void> {
   const server = new WebConsoleServer({ port: parseInt(cli.flag('--port') || '3000', 10) || 3000 });
-  const port = await server.listen();
+  let port: number;
+  try {
+    port = await server.listen();
+  } catch (err: any) {
+    console.error(`[MCCA Web] ${err.message}`);
+    process.exitCode = 1;
+    return;
+  }
   console.log(`MCCA Web Console (local only): http://127.0.0.1:${port}/#token=${server.token}`);
   console.log(`Prometheus metrics: http://127.0.0.1:${port}/metrics`);
   console.log('Open the URL above in a browser on this machine. Press Ctrl+C to stop.');

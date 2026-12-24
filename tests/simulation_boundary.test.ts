@@ -2,6 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createAgentRuntime } from '../src/runtime/AgentRuntime.ts';
@@ -88,7 +89,7 @@ describe('CLI entry point', () => {
   const run = (...args: string[]) =>
     spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(ROOT, 'bin', 'mcca.ts'), ...args], {
       encoding: 'utf8',
-      env: { ...process.env, MCCA_HOME: fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || '/tmp'), 'mcca-cli-')) },
+      env: { ...process.env, MCCA_HOME: fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'mcca-cli-')) },
       timeout: 30000,
     });
 
