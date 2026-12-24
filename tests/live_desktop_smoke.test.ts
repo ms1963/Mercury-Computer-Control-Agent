@@ -66,11 +66,23 @@ test('LIVE DESKTOP: screenshot, start an editor, type, read the text back', { ti
     await c.executeAction({ type: 'key_press', key: 'cmd+n' } as any);
     const w = await waitForWindow(c, (title, proc) => /TextEdit/.test(proc) && /Untitled/i.test(title));
     assert.ok(w, 'no TextEdit document window appeared');
-    await sleep(800);
-    await c.executeAction({ type: 'key_type_text', text: TEXT });
-    await c.executeAction({ type: 'key_press', key: 'cmd+a' } as any);
-    await c.executeAction({ type: 'key_press', key: 'cmd+c' } as any);
-    await sleep(500);
-    assert.strictEqual(execFileSync('pbpaste', { encoding: 'utf8' }).trim(), TEXT);
+    // Hosted macOS runners sometimes swallow the first keystrokes while TextEdit is still coming to the front
+    // (one run in three returned an empty clipboard). Each attempt is a full real cycle: focus, clear, type, copy.
+    let clip = '';
+    for (let attempt = 1; attempt <= 3 && clip !== TEXT; attempt++) {
+      execFileSync('pbcopy', { input: '' });
+      await c.focusWindow(w.id);
+      await sleep(1000 * attempt);
+      const active = await c.captureActiveWindow();
+      await c.executeAction({ type: 'key_press', key: 'cmd+a' } as any);
+      await c.executeAction({ type: 'key_press', key: 'backspace' } as any);
+      await c.executeAction({ type: 'key_type_text', text: TEXT });
+      await c.executeAction({ type: 'key_press', key: 'cmd+a' } as any);
+      await c.executeAction({ type: 'key_press', key: 'cmd+c' } as any);
+      await sleep(700);
+      clip = execFileSync('pbpaste', { encoding: 'utf8' }).trim();
+      t.diagnostic(`attempt ${attempt}: active window "${active.window.title}" (${active.window.processName}), clipboard "${clip}"`);
+    }
+    assert.strictEqual(clip, TEXT);
   }
 });
