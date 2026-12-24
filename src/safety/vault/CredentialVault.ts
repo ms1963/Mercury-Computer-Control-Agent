@@ -102,7 +102,8 @@ export class CredentialVault {
       decrypted += decipher.final('utf8');
       return decrypted;
     } catch {
-      return null;
+      // A wrong key or a modified entry must not look like a missing secret.
+      throw new Error(`Vault secret "${key}" cannot be decrypted: wrong vault key (MCCA_VAULT_KEY / ~/.mcca/vault.key) or modified vault file.`);
     }
   }
 
@@ -140,7 +141,12 @@ export class CredentialVault {
   public maskText(text: string): string {
     let sanitized = text;
     for (const key of this.entries.keys()) {
-      const val = this.retrieveSecret(key);
+      let val: string | null = null;
+      try {
+        val = this.retrieveSecret(key);
+      } catch {
+        continue; // an entry that cannot be decrypted cannot appear in the text either
+      }
       if (val && val.length > 2) {
         sanitized = sanitized.replaceAll(val, `***REDACTED_${key.toUpperCase()}***`);
       }
