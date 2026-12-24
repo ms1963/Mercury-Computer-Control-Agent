@@ -75,37 +75,37 @@ jobs:
 
       - name: Live X11 test (must run, not skip)
         run: |
-          node --test --experimental-strip-types tests/live_x11_e2e.test.ts 2>&1 | tee e2e.log
+          node --test --experimental-strip-types tests/live/x11_xcalc_e2e.test.ts 2>&1 | tee e2e.log
           grep -q '^# pass 1' e2e.log
           grep -q '^# skipped 0' e2e.log
 
       - name: Live global stop hotkey test (must run, not skip)
         run: |
-          node --test --experimental-strip-types --test-name-pattern='LIVE X11' tests/stop_hotkey_and_rag.test.ts 2>&1 | tee hotkey.log
+          node --test --experimental-strip-types --test-name-pattern='LIVE X11' tests/safety/stop_hotkey_and_doc_search.test.ts 2>&1 | tee hotkey.log
           grep -q '^# pass 1' hotkey.log
           grep -q '^# skipped 0' hotkey.log
 
       - name: Live launch-application test (must run, not skip)
         run: |
-          node --test --experimental-strip-types --test-name-pattern='LIVE X11' tests/launch_and_key_guards.test.ts 2>&1 | tee launch.log
+          node --test --experimental-strip-types --test-name-pattern='LIVE X11' tests/safety/launch_and_key_guards.test.ts 2>&1 | tee launch.log
           grep -q '^# pass 1' launch.log
           grep -q '^# skipped 0' launch.log
 
       - name: Live Wayland test on headless sway (must run, not skip)
         run: |
-          node --test --experimental-strip-types --test-name-pattern='LIVE WAYLAND' tests/v06_open_items.test.ts 2>&1 | tee wayland.log
+          node --test --experimental-strip-types --test-name-pattern='LIVE WAYLAND' tests/planner/launch_app_redaction_and_doctor.test.ts 2>&1 | tee wayland.log
           grep -q '^# pass 1' wayland.log
           grep -q '^# skipped 0' wayland.log
 
       - name: Live screenshot redaction with Tesseract (must run, not skip)
         run: |
-          node --test --experimental-strip-types --test-name-pattern='LIVE OCR' tests/v06_open_items.test.ts 2>&1 | tee ocr.log
+          node --test --experimental-strip-types --test-name-pattern='LIVE OCR' tests/planner/launch_app_redaction_and_doctor.test.ts 2>&1 | tee ocr.log
           grep -q '^# pass 1' ocr.log
           grep -q '^# skipped 0' ocr.log
 
       - name: Full suite with a display
         timeout-minutes: 10
-        run: node --test --test-timeout=120000 --experimental-strip-types tests/*.test.ts
+        run: node --test --test-concurrency=1 --test-timeout=120000 --experimental-strip-types "tests/**/*.test.ts"
 
   desktop-live:
     name: Live desktop smoke on ${{ matrix.os }} (real screenshot, editor, keyboard, clipboard)
@@ -136,6 +136,6 @@ jobs:
       - name: Live desktop test (must run, not skip)
         shell: bash
         run: |
-          node --test --experimental-strip-types tests/live_desktop_smoke.test.ts 2>&1 | tee live.log
+          node --test --experimental-strip-types tests/live/desktop_smoke.test.ts 2>&1 | tee live.log
           grep -q '^# pass 1' live.log
           grep -q '^# skipped 0' live.log

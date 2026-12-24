@@ -12,8 +12,8 @@
     "mcp": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/mcp/index.ts",
     "server": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/mcp/index.ts",
     "build": "tsc",
-    "test": "node --test --experimental-strip-types tests/*.test.ts",
-    "test:coverage": "node --test --experimental-test-coverage --experimental-strip-types tests/*.test.ts",
+    "test": "node --test --test-concurrency=1 --experimental-strip-types \"tests/**/*.test.ts\"",
+    "test:coverage": "node --test --test-concurrency=1 --experimental-test-coverage --experimental-strip-types \"tests/**/*.test.ts\"",
     "mcca": "./bin/mcca.ts",
     "typecheck": "tsc --noEmit -p .",
     "lint": "biome lint --error-on-warnings"
