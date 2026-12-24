@@ -155,7 +155,7 @@ Run `mcca doctor` after installing; it checks the desktop, a real screenshot, th
 | `ollama`, `meta` | none (local) | `llama3.2-vision`, `llama3.2-vision:11b` |
 | `lmstudio`, `mlx`, `vllm`, `custom` | none (local) | set `MCCA_LLM_MODEL` |
 
-`MCCA_LLM_API_KEY`, `MCCA_LLM_MODEL` and `MCCA_LLM_BASE_URL` override the preset. A key is only ever sent to the provider it belongs to. The model must accept images. Templates: [env.example](env.example), [env.openrouter.example](env.openrouter.example), [env.ollama.example](env.ollama.example).
+`MCCA_LLM_API_KEY`, `MCCA_LLM_MODEL` and `MCCA_LLM_BASE_URL` override the preset. A key is only ever sent to the provider it belongs to. The model must accept images. Templates: [env.example](env.example), [env.openrouter.example](env.openrouter.example), [env.ollama.example](env.ollama.example). Ready-made macOS samples: [env.macos-openrouter.example](env.macos-openrouter.example) (OpenRouter, `anthropic/claude-sonnet-5.6`, alternative `openai/gpt-6.2-sol`) and [env.macos-ollama.example](env.macos-ollama.example) (local Ollama, `qwen3.8:27b`, or `qwen2.5vl:7b` on 16 GB Macs).
 
 ## Commands
 

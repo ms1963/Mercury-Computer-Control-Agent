@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `env.macos-openrouter.example`: complete macOS sample for OpenRouter with `anthropic/claude-sonnet-5.6` (alternative `openai/gpt-6.2-sol`), cost limit, macOS launch allow-list (`Calculator,TextEdit,Preview,Notes`), screenshot redaction and setup steps (permissions, `mcca doctor --online`).
+- `env.macos-ollama.example`: complete macOS sample for local Ollama with `qwen3.8:27b` (32 GB+) or `qwen2.5vl:7b` (16 GB), zero prices so the cost shows $0, and the same safety settings.
+- Checked: both files load correctly; the OpenRouter sample drove xcalc to 9*8 = 72 on Linux/Xvfb ($0.0116); `openai/gpt-6.2-sol` ($0.0106) and `qwen/qwen3.8-27b` ($0.0017) passed the same check through OpenRouter. Not run on a real Mac; the local Ollama build was not run.
+- Release archives include both samples.
+
 ## [0.7.1] - 2026-12-24
 
 Documentation patch release; no runtime code changes compared with 0.7.0.
@@ -189,6 +197,7 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
+[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.1...HEAD
 [0.7.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.3...v0.6.0

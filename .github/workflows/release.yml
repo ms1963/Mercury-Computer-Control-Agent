@@ -34,7 +34,7 @@ jobs:
           fi
           mkdir -p dist/release
           # Everything the program needs at runtime (assets/ holds the web console logo) plus docs.
-          COMMON="bin src web assets package.json package-lock.json tsconfig.json README.md docs CHANGELOG.md SECURITY.md CONTRIBUTING.md LICENSE env.example env.openrouter.example env.ollama.example"
+          COMMON="bin src web assets package.json package-lock.json tsconfig.json README.md docs CHANGELOG.md SECURITY.md CONTRIBUTING.md LICENSE env.example env.openrouter.example env.ollama.example env.macos-openrouter.example env.macos-ollama.example"
           for p in $COMMON install.sh install.ps1; do
             [ -e "$p" ] || { echo "Missing release path: $p" >&2; exit 1; }
           done
