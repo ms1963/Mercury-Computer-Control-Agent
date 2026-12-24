@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createAgentRuntime, type AgentRuntime } from '../../runtime/AgentRuntime.ts';
 import { createOSController } from '../../os/OSControllerFactory.ts';
 import type { IOSController } from '../../os/IOSController.ts';
-import { loadConfig, describeConfig } from '../../config/ConfigLoader.ts';
+import { loadConfig } from '../../config/ConfigLoader.ts';
 import { mccaHome } from '../../config/paths.ts';
 import { AuditLogger } from '../../safety/AuditLogger.ts';
 import { auditMetricsText } from '../../safety/telemetry/AuditMetrics.ts';
@@ -358,7 +358,11 @@ export class WebConsoleServer {
         runtime: this.runtime
           ? { desktop: this.runtime.simulated ? 'simulated' : `real ${this.runtime.os.getPlatform()}`, planner: this.runtime.planner?.name ?? null }
           : null,
-        config: describeConfig(loadConfig()),
+        config: (() => {
+          // No part of the API key leaves the process, not even a prefix.
+          const c = loadConfig();
+          return { provider: c.provider ?? null, model: c.model ?? null, agentMode: c.agentMode, configured: c.configured, apiKeySet: !!c.apiKey, sources: c.sources };
+        })(),
         audit: this.auditStatus(),
         task: this.taskSummary(),
         approvals: this.pendingList(),
