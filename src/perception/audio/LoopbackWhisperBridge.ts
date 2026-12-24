@@ -1,22 +1,26 @@
 import { EventEmitter } from 'node:events';
 import { NativeAudioLoopbackBridge, type AudioPacket } from './NativeAudioLoopbackBridge.ts';
 import { SpeechToTextEngine, type TranscriptionEvent } from '../../voice/SpeechToTextEngine.ts';
+import { WhisperApiTranscriber, type Transcriber } from '../../voice/WhisperTranscriber.ts';
 
 export interface LoopbackWhisperConfig {
   targetSampleRate?: number; // default 16000 for Whisper
   vadThreshold?: number;     // RMS threshold for voice detection
   minSpeechDurationMs?: number;
-  mockTranscriptFeed?: string[];
+  /** Speech-to-text backend; defaults to WhisperApiTranscriber.fromEnv() (MCCA_STT_* / OPENAI_API_KEY). */
+  transcriber?: Transcriber | null;
 }
 
 export class LoopbackWhisperBridge extends EventEmitter {
   private loopbackBridge: NativeAudioLoopbackBridge;
   private sttEngine: SpeechToTextEngine;
-  private config: Required<LoopbackWhisperConfig>;
+  private config: Required<Omit<LoopbackWhisperConfig, 'transcriber'>>;
+  private transcriber: Transcriber | null;
+  private speechSampleRate = 16000;
+  private inFlight = false;
   private isPipelineActive: boolean = false;
   private speechFrames: Buffer[] = [];
   private speechStartTime: number = 0;
-  private mockIndex: number = 0;
 
   constructor(
     loopbackBridge: NativeAudioLoopbackBridge,
@@ -30,12 +34,8 @@ export class LoopbackWhisperBridge extends EventEmitter {
       targetSampleRate: config.targetSampleRate ?? 16000,
       vadThreshold: config.vadThreshold ?? 0.015,
       minSpeechDurationMs: config.minSpeechDurationMs ?? 200,
-      mockTranscriptFeed: config.mockTranscriptFeed ?? [
-        'Hey Mercury, open Word and prepare a report',
-        'Hey Mercury, click on the save button',
-        'Mercury, check system status'
-      ]
     };
+    this.transcriber = config.transcriber !== undefined ? config.transcriber : WhisperApiTranscriber.fromEnv();
 
     // Forward transcripts from STT engine
     this.sttEngine.onTranscript((event: TranscriptionEvent) => {
@@ -67,40 +67,71 @@ export class LoopbackWhisperBridge extends EventEmitter {
   private handleAudioPacket = async (packet: AudioPacket): Promise<void> => {
     if (!this.isPipelineActive) return;
 
-    // Convert Float32Array to 16-bit PCM Buffer
-    const pcmChunk = this.convertFloat32ToPCM16(packet.samples);
+    // Down-mix to mono and convert to 16-bit PCM
+    const mono = packet.channels > 1 ? this.downmix(packet.samples, packet.channels) : packet.samples;
+    const pcmChunk = this.convertFloat32ToPCM16(mono);
+    this.speechSampleRate = packet.sampleRate;
 
     // Feed to VAD / STT engine
     this.sttEngine.processAudioChunk(pcmChunk);
 
-    // In local / mock Whisper mode, trigger transcription on high RMS energy detection
+    // Energy VAD: collect speech frames, transcribe when the utterance ends (silence after speech)
     if (packet.peakRms >= this.config.vadThreshold) {
       if (this.speechStartTime === 0) {
         this.speechStartTime = Date.now();
       }
       this.speechFrames.push(pcmChunk);
-
-      if (Date.now() - this.speechStartTime >= this.config.minSpeechDurationMs) {
-        await this.dispatchWhisperInference();
-      }
-    } else {
-      if (this.speechFrames.length > 0) {
-        await this.dispatchWhisperInference();
+    } else if (this.speechFrames.length > 0) {
+      const long = Date.now() - this.speechStartTime >= this.config.minSpeechDurationMs;
+      if (long && !this.inFlight) {
+        try {
+          await this.dispatchWhisperInference();
+        } catch (err) {
+          this.emit('error', err);
+        }
+      } else if (!long) {
+        this.speechFrames = [];
+        this.speechStartTime = 0;
       }
     }
   };
 
-  public async dispatchWhisperInference(injectedText?: string): Promise<TranscriptionEvent> {
-    let transcript = injectedText;
-    if (!transcript) {
-      transcript = this.config.mockTranscriptFeed[this.mockIndex % this.config.mockTranscriptFeed.length];
-      this.mockIndex++;
+  private downmix(samples: Float32Array, channels: number): Float32Array {
+    const out = new Float32Array(Math.floor(samples.length / channels));
+    for (let i = 0; i < out.length; i++) {
+      let sum = 0;
+      for (let c = 0; c < channels; c++) sum += samples[i * channels + c];
+      out[i] = sum / channels;
     }
+    return out;
+  }
 
+  /**
+   * Transcribes the collected speech frames with the configured transcriber.
+   * `injectedText` bypasses transcription (text from another recogniser, or tests).
+   * Throws when there is no transcriber - no text is ever invented.
+   */
+  public async dispatchWhisperInference(injectedText?: string): Promise<TranscriptionEvent> {
+    const frames = this.speechFrames;
     this.speechFrames = [];
     this.speechStartTime = 0;
+    let transcript = injectedText;
+    let confidence = 1.0;
+    if (transcript === undefined) {
+      if (!this.transcriber) {
+        throw new Error('LoopbackWhisperBridge: no transcriber configured (set MCCA_STT_BASE_URL / MCCA_STT_API_KEY or pass one).');
+      }
+      if (frames.length === 0) throw new Error('LoopbackWhisperBridge: no speech captured to transcribe.');
+      this.inFlight = true;
+      try {
+        transcript = (await this.transcriber.transcribe(Buffer.concat(frames), this.speechSampleRate)).trim();
+      } finally {
+        this.inFlight = false;
+      }
+      confidence = 0.9; // Whisper-compatible APIs do not return a calibrated confidence
+    }
 
-    const event = await this.sttEngine.ingestSpokenText(transcript, true, 0.98);
+    const event = await this.sttEngine.ingestSpokenText(transcript, true, confidence);
     this.emit('whisper_transcription', event);
     return event;
   }

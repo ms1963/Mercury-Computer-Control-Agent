@@ -15,6 +15,11 @@ export interface IVLMProvider {
   groundElement(screenshotBase64: string, targetDescription: string, uiContext?: string): Promise<VLMProviderResponse>;
 }
 
+/**
+ * Offline grounder for the SIMULATED desktop only (VirtualOSController frames are JSON, not images).
+ * It looks the target up in the element list embedded in the simulated frame. For real PNG
+ * screenshots it always answers `found: false`; configure a real VLM provider for those.
+ */
 export class DefaultVLMProvider implements IVLMProvider {
   public async groundElement(
     screenshotBase64: string,
@@ -129,8 +134,9 @@ export class VisualGrounder {
     // 2. High-speed local Template & Perceptual Icon Cache (< 10ms)
     if (this.templateGrounder) {
       const templateResult = this.templateGrounder.match(targetDescription, {
-        screenWidth: 1920,
-        screenHeight: 1080,
+        screenshot: capture.buffer,
+        screenWidth: capture.width,
+        screenHeight: capture.height,
       });
 
       if (templateResult.found && templateResult.box && templateResult.clickPoint && templateResult.confidence >= 0.85) {

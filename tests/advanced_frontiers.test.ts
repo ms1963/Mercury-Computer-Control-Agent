@@ -27,7 +27,7 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
       let packetReceived = false;
       bridge.on('audio_packet', (packet) => {
         assert.ok(packet.timestamp > 0);
-        assert.equal(packet.samples.length, 1024);
+        assert.equal(packet.samples.length, 2048);
         assert.ok(packet.peakRms >= 0);
         packetReceived = true;
       });
@@ -35,12 +35,16 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
       const started = await bridge.startCapture();
       assert.equal(started, true);
 
-      // Read a direct buffer
-      const buffer = bridge.readNativeHardwareBuffer();
-      assert.equal(buffer.samples.length, 1024);
+      // No device on the feed backend: nothing captured yet, so reading must fail loudly
+      assert.throws(() => bridge.readNativeHardwareBuffer());
 
-      // Wait briefly for interval packet
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      // Feed raw s16le PCM (2 channels x 1024 frames) as a recorder would
+      const pcm = Buffer.alloc(1024 * 2 * 2);
+      for (let i = 0; i < 2048; i++) pcm.writeInt16LE(Math.round(Math.sin(i / 10) * 8000), i * 2);
+      bridge.pushPcm16(pcm);
+      const buffer = bridge.readNativeHardwareBuffer();
+      assert.equal(buffer.samples.length, 2048);
+      assert.ok(buffer.peakRms > 0.1);
       bridge.stopCapture();
 
       assert.equal(bridge.getStatus().isCapturing, false);
@@ -49,7 +53,7 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
   });
 
   describe('Frontier 2: PrivilegedSystemDaemon', () => {
-    it('should detect Windows UAC secure desktop transitions and relay elevated actions', async () => {
+    it('should detect Windows UAC secure desktop transitions and refuse elevated actions (no privileged helper)', async () => {
       const daemon = new PrivilegedSystemDaemon();
       daemon.startDaemon();
 
@@ -64,8 +68,9 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
         parameters: { x: 500, y: 400 }
       });
 
-      assert.equal(actionResult.success, true);
-      assert.equal(actionResult.executedInSession, 'SECURE_DESKTOP');
+      assert.equal(actionResult.success, false);
+      assert.equal(actionResult.executedInSession, 'NONE');
+      assert.equal(uacState.sessionIsolationBypassAvailable, false);
       assert.equal(daemon.getExecutionLog().length, 1);
 
       daemon.stopDaemon();

@@ -20,13 +20,14 @@ describe('MCCA Four Major Enhancements Test Suite', () => {
       const bridge = new LoopbackWhisperBridge(loopback, stt, {
         targetSampleRate: 16000,
         vadThreshold: 0.0001,
-        minSpeechDurationMs: 10
+        minSpeechDurationMs: 10,
+        transcriber: null
       });
 
       let transcribed = false;
       bridge.on('whisper_transcription', (ev) => {
         assert.ok(ev.text.length > 0);
-        assert.ok(ev.confidence > 0.9);
+        assert.ok(ev.confidence >= 0.9);
         transcribed = true;
       });
 

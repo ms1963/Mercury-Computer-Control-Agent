@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { TemplateMatchingGrounder } from '../src/perception/template/TemplateMatchingGrounder.ts';
+import { encodePng, type RgbaImage } from '../src/perception/image/PngCodec.ts';
 import { DiffOnlyGroundingCropper } from '../src/perception/differential/DiffOnlyGroundingCropper.ts';
 import { ApplicationKnowledgeGraph } from '../src/learning/ApplicationKnowledgeGraph.ts';
 import { SkillBundleManager } from '../src/learning/bundle/SkillBundleManager.ts';
@@ -12,43 +13,62 @@ import { PrometheusMetricsExporter } from '../src/safety/telemetry/PrometheusMet
 describe('Strategic Enhancements Suite', () => {
 
   describe('TemplateMatchingGrounder', () => {
-    it('registers icon templates and matches them in <10ms', () => {
+    // Builds a 200x120 grey "screen" with a distinctive 24x24 icon at (130, 60)
+    const icon = (): RgbaImage => {
+      const data = Buffer.alloc(24 * 24 * 4);
+      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+        const p = (y * 24 + x) * 4;
+        const v = (x + y) % 6 < 3 ? 20 : 230;
+        data[p] = v; data[p + 1] = 60; data[p + 2] = 255 - v; data[p + 3] = 255;
+      }
+      return { width: 24, height: 24, data };
+    };
+    const screen = (): Buffer => {
+      const w = 200, h = 120, data = Buffer.alloc(w * h * 4, 128);
+      const ic = icon();
+      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+        ic.data.copy(data, ((60 + y) * w + 130 + x) * 4, (y * 24 + x) * 4, (y * 24 + x) * 4 + 4);
+      }
+      return encodePng({ width: w, height: h, data });
+    };
+
+    it('locates a registered icon in a real PNG screenshot by pixel matching', () => {
       const grounder = new TemplateMatchingGrounder();
       grounder.registerTemplate({
         id: 'special-floppy-btn',
         name: 'Custom Floppy Button',
         aliases: ['special_floppy_disk', 'blue floppy disk'],
         category: 'action',
-        width: 32,
-        height: 32,
-        hash: 'a1b2c3d4e5f6',
-        defaultPosition: { x: 100, y: 150 },
+        width: 24,
+        height: 24,
+        image: encodePng(icon()),
       });
 
-      const match = grounder.match('special_floppy_disk', { width: 1920, height: 1080 });
-
+      const match = grounder.match('special_floppy_disk', { screenshot: screen() });
       assert.equal(match.found, true);
       assert.equal(match.templateId, 'special-floppy-btn');
-      assert.ok(match.confidence >= 0.9);
-      assert.ok(match.box !== undefined);
-      assert.equal(match.clickPoint?.x, 100);
-      assert.equal(match.clickPoint?.y, 150);
-      assert.ok(match.executionTimeMs < 15);
+      assert.equal(match.method, 'pixel_template');
+      assert.ok(match.confidence >= 0.99);
+      assert.deepEqual(match.box, { xmin: 130, ymin: 60, xmax: 154, ymax: 84 });
+      assert.equal(match.clickPoint?.x, 142);
+      assert.equal(match.clickPoint?.y, 72);
     });
 
-    it('matches built-in standard desktop templates', () => {
+    it('has no built-in templates and never invents a position', () => {
       const grounder = new TemplateMatchingGrounder();
-      const match = grounder.match('close window', { width: 1920, height: 1080 });
-
-      assert.equal(match.found, true);
-      assert.equal(match.templateId, 'icon_close');
-    });
-
-    it('returns found: false when query has no matching template', () => {
-      const grounder = new TemplateMatchingGrounder();
-      const match = grounder.match('Deploy nuclear missile', { width: 1920, height: 1080 });
+      assert.equal(grounder.getTemplates().length, 0);
+      const match = grounder.match('close window', { screenshot: screen() });
       assert.equal(match.found, false);
-      assert.equal(match.confidence, 0);
+    });
+
+    it('returns found: false without a screenshot or when the icon is not visible', () => {
+      const grounder = new TemplateMatchingGrounder();
+      grounder.registerTemplate({ id: 't', name: 'T', aliases: ['thing'], category: 'action', width: 24, height: 24, image: encodePng(icon()) });
+      assert.equal(grounder.match('thing').found, false);
+      const blank = encodePng({ width: 100, height: 100, data: Buffer.alloc(100 * 100 * 4, 128) });
+      const m = grounder.match('thing', { screenshot: blank });
+      assert.equal(m.found, false);
+      assert.equal(m.confidence, 0);
     });
   });
 
