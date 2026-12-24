@@ -127,7 +127,7 @@ export class MultiSeatDesktopManager extends EventEmitter {
     return seat;
   }
 
-  /** Launches a program on the seat's display (no shell). Returns the child PID. */
+  /** Launches a program on the seat's display (no shell). Returns the child PID; throws if it cannot be started. */
   public launchAppOnSeat(seatId: string, command: string, args: string[] = []): number {
     const seat = this.seats.get(seatId);
     const rt = this.runtime.get(seatId);
@@ -140,10 +140,12 @@ export class MultiSeatDesktopManager extends EventEmitter {
       seat.activeWindows = seat.activeWindows.filter(w => w !== label);
       rt.apps = rt.apps.filter(a => a !== child);
     });
+    // spawn() leaves pid undefined when the program cannot be started (e.g. not installed).
+    if (child.pid === undefined) throw new Error(`Could not start "${command}" on seat ${seatId} (is it installed?)`);
     rt.apps.push(child);
     seat.activeWindows.push(label);
     this.emit('app_assigned', { seatId, appTitle: label });
-    return child.pid ?? -1;
+    return child.pid;
   }
 
   /** Lists window titles visible on the seat's display (xdotool). */
