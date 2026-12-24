@@ -43,14 +43,27 @@ export class CredentialVault {
    * ~/.mcca/vault.key with permissions 0600.
    */
   public static loadOrCreateKeyFile(keyFile: string = mccaPath('vault.key')): string {
-    if (fs.existsSync(keyFile)) {
+    const readExisting = (): string => {
       const existing = fs.readFileSync(keyFile, 'utf8').trim();
       if (existing.length >= 32) return existing;
       throw new Error(`Vault key file ${keyFile} is too short or corrupt; delete it or set MCCA_VAULT_KEY.`);
-    }
+    };
+    if (fs.existsSync(keyFile)) return readExisting();
+    // Write the complete key to a private temp file, then hard-link it into place: the link
+    // either appears fully written or fails with EEXIST, so concurrent MCCA processes never
+    // see a half-written key and all end up using the same one.
     const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(keyFile, `${generated}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-    return generated;
+    const tmp = `${keyFile}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    fs.writeFileSync(tmp, `${generated}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    try {
+      fs.linkSync(tmp, keyFile);
+      return generated;
+    } catch (e: any) {
+      if (e?.code === 'EEXIST') return readExisting();
+      throw e;
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
   }
 
   public storeSecret(key: string, plainTextValue: string): void {

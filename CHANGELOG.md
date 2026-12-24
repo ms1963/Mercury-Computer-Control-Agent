@@ -39,6 +39,7 @@ Implements the roadmap of the v0.1.2 review: real OS control, perception and pla
 - `cmd.exe` metacharacter guard in `TerminalController.runArgs`.
 - Windows CI (tests used a hard-coded `/tmp`); CI failure "no such table: memories".
 - PerceptionWorker no longer invents an element for unparsable input; VisualGrounder reports confidence 0 instead of a made-up 0.98/0.9.
+- Vault key creation is race-free: concurrent MCCA processes (seen as `EEXIST` on Windows CI) now all read the same complete key.
 - `MultiSeatDesktopManager.launchAppOnSeat` throws when the program cannot be started instead of returning -1.
 
 ### Removed
