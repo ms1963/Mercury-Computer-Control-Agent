@@ -60,7 +60,10 @@ describe('Cognitive Horizons 1 through 7 Test Suite', () => {
 
   it('Horizon 3: InProcessAccessibilitySpy indexes DOM tree and resolves center coordinates', async () => {
     const spy = new InProcessAccessibilitySpy();
-    await spy.attach({ targetApp: 'VS Code' });
+    // No DevTools endpoint on this port: attach must fail honestly.
+    const attached = await spy.attach({ targetApp: 'VS Code', debugPort: 1, fetchImpl: (async () => { throw new Error('ECONNREFUSED'); }) as any });
+    assert.equal(attached, false);
+    assert.ok(spy.getLastError());
 
     spy.injectDOMSnapshot({
       backendNodeId: 1,

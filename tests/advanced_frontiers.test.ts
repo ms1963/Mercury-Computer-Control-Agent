@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { encodePng, decodePng } from '../src/perception/image/PngCodec.ts';
 
 import {
   NativeAudioLoopbackBridge,
@@ -112,9 +113,17 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
       assert.equal(Math.abs(localCoords.localY - 460) <= 2, true);
 
       // Frame enhancement
-      const enhanced = interceptor.enhanceLossyStreamFrame('base64CompressedJpegArtifactStreamDataHere');
-      assert.equal(enhanced.filterApplied, 'UNSHARP_MASK_ADAPTIVE_DEBLOCKING');
-      assert.ok(enhanced.enhancedPayload.includes('sharpened'));
+      assert.equal(session.hasVirtualChannelAccess, false);
+      // Frame enhancement on a real PNG: a soft edge (100 | 150 | 200) must get steeper.
+      const w = 3, h = 1;
+      const px = Buffer.from([100,100,100,255, 150,150,150,255, 200,200,200,255]);
+      const frame = encodePng({ width: w, height: h, data: px });
+      const enhanced = interceptor.enhanceLossyStreamFrame(frame, 1);
+      assert.equal(enhanced.filterApplied, 'UNSHARP_MASK_3x3');
+      const outImg = decodePng(Buffer.from(enhanced.enhancedPayload, 'base64'));
+      assert.ok(outImg.data[0] < 100 && outImg.data[8] > 200);
+      assert.equal(outImg.data[4], 150);
+      assert.throws(() => interceptor.enhanceLossyStreamFrame('notapng'));
     });
   });
 
