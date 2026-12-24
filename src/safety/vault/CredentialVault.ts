@@ -49,7 +49,7 @@ export class CredentialVault {
       throw new Error(`Vault key file ${keyFile} is too short or corrupt; delete it or set MCCA_VAULT_KEY.`);
     }
     const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(keyFile, generated + '\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    fs.writeFileSync(keyFile, `${generated}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
     return generated;
   }
 

@@ -34,10 +34,6 @@ export class EnterpriseSOPMiner extends EventEmitter {
   private videoRepository: Map<string, RecordedVideoDemo> = new Map();
   private minedClusters: Map<string, MinedSkillCluster> = new Map();
 
-  constructor() {
-    super();
-  }
-
   public ingestVideoDemo(demo: RecordedVideoDemo): void {
     this.videoRepository.set(demo.videoId, demo);
     this.emit('video_ingested', { videoId: demo.videoId, app: demo.applicationName });
@@ -57,8 +53,6 @@ export class EnterpriseSOPMiner extends EventEmitter {
     for (const [appName, demos] of appGroups.entries()) {
       if (demos.length === 0) continue;
 
-      // Group trajectories by step sequence signatures
-      const signature = demos[0].keyframes.map(k => `${k.detectedAction}:${k.targetControl}`).join('->');
       const parameters = new Set<string>();
 
       const generalizedSteps = demos[0].keyframes.map((k, idx) => {

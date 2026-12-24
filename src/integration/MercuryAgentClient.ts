@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { TaskContext, TaskEvent, TaskResult } from '../types/task.ts';
-import { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
+import type { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
 import type { IMercuryTaskChannel } from './MercuryProtocol.ts';
 
 export class MercuryAgentClient extends EventEmitter implements IMercuryTaskChannel {

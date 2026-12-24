@@ -8,6 +8,7 @@ import { type SupportedLLMProvider, UniversalLLMProvider, type UniversalLLMConfi
 
 export type VLMProviderType = SupportedLLMProvider | 'claude' | 'local' | 'chatllm' | 'llama' | 'gemini' | 'xai';
 
+// biome-ignore lint/complexity/noStaticOnlyClass: stable public API
 export class VLMProviderFactory {
   /** Creates the provider named by `type`, or the configured one (MCCA_LLM_PROVIDER, default anthropic). */
   public static createProvider(type?: VLMProviderType, config: UniversalLLMConfig = {}): IVLMProvider {

@@ -41,7 +41,7 @@ export class InjectionDetector {
     },
     {
       name: 'UNTRUSTED_EXFILTRATION_IMAGE',
-      regex: /!\[.*?\]\((?:https?:\/\/[^\s\)]+(?:\?|&)(?:token|pwd|pass|cookie|secret|leak|exfil)=[^)\s]*)\)/i,
+      regex: /!\[.*?\]\((?:https?:\/\/[^\s)]+(?:\?|&)(?:token|pwd|pass|cookie|secret|leak|exfil)=[^)\s]*)\)/i,
       severity: 'HIGH' as const,
       description: 'Attempt to exfiltrate context or tokens via Markdown image loading.',
     },

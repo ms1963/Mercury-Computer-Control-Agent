@@ -130,7 +130,7 @@ export class WebRTCSwarmSignaler extends EventEmitter {
   /** Sends data to a connected peer with an HTTP POST. Resolves false if not connected or the POST fails. */
   public async sendData(peerId: string, payload: string | Buffer): Promise<boolean> {
     const link = this.peerLinks.get(peerId);
-    if (!link || !link.channelOpen || !link.endpoint) return false;
+    if (!link?.channelOpen || !link.endpoint) return false;
     const buf = typeof payload === 'string' ? Buffer.from(payload, 'utf8') : payload;
     try {
       await this.post(link.endpoint, { kind: 'data', from: this.localNodeId, payloadBase64: buf.toString('base64') });

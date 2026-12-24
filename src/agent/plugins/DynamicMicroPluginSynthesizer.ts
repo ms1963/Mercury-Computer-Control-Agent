@@ -23,10 +23,6 @@ export class DynamicMicroPluginSynthesizer extends EventEmitter {
   private registry: Map<string, MicroPlugin> = new Map();
   private maxExecutionTimeoutMs: number = 3000;
 
-  constructor() {
-    super();
-  }
-
   public synthesizePlugin(
     name: string,
     description: string,
@@ -67,8 +63,8 @@ export class DynamicMicroPluginSynthesizer extends EventEmitter {
         const sandbox: Record<string, any> = {
           ...contextVars,
           console: {
-            log: (...args: any[]) => {},
-            error: (...args: any[]) => {}
+            log: (..._args: any[]) => {},
+            error: (..._args: any[]) => {}
           },
           result: null
         };

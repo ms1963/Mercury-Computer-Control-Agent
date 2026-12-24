@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createAgentRuntime } from '../src/runtime/AgentRuntime.ts';
 import { VirtualOSController } from '../src/os/VirtualOSController.ts';
 import { AuditLogger } from '../src/safety/AuditLogger.ts';
-import { SimulatedDesktopGrounder, VisualGrounder, parseSimulatedFrame } from '../src/perception/VisualGrounder.ts';
+import { SimulatedDesktopGrounder, type VisualGrounder, parseSimulatedFrame } from '../src/perception/VisualGrounder.ts';
 import { encodePng } from '../src/perception/image/PngCodec.ts';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');

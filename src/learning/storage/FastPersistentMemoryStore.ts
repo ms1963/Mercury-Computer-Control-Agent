@@ -42,7 +42,7 @@ export class FastPersistentMemoryStore {
   public async initialize(): Promise<void> {
     try {
       const sqlite = await import('node:sqlite');
-      if (sqlite && sqlite.DatabaseSync) {
+      if (sqlite?.DatabaseSync) {
         // Ensure directory exists if path contains directories
         const dir = path.dirname(this.dbPath);
         if (dir && !fs.existsSync(dir)) {

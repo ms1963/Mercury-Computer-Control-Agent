@@ -3,8 +3,8 @@ import { FastPersistentMemoryStore } from '../learning/storage/FastPersistentMem
 import * as readline from 'node:readline';
 import type { IOSController } from '../os/IOSController.ts';
 import { AuditLogger } from '../safety/AuditLogger.ts';
-import { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
-import { MercuryAgentClient } from '../integration/MercuryAgentClient.ts';
+import type { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
+import type { MercuryAgentClient } from '../integration/MercuryAgentClient.ts';
 import { CredentialVault } from '../safety/vault/CredentialVault.ts';
 import { DocRAGRetriever } from '../learning/multimodal/DocRAGRetriever.ts';
 import { OpenAICompatibleEmbeddings } from '../learning/embeddings/EmbeddingProvider.ts';

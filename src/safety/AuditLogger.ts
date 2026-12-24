@@ -60,7 +60,7 @@ function loadOrCreateKey(keyPath: string): { privateKey: crypto.KeyObject; publi
   fs.mkdirSync(path.dirname(keyPath), { recursive: true, mode: 0o700 });
   const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
   fs.writeFileSync(keyPath, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
-  fs.writeFileSync(keyPath.replace(/\.pem$/, '') + '.pub.pem', publicKey.export({ type: 'spki', format: 'pem' }), { mode: 0o644 });
+  fs.writeFileSync(`${keyPath.replace(/\.pem$/, '')}.pub.pem`, publicKey.export({ type: 'spki', format: 'pem' }), { mode: 0o644 });
   return { privateKey, publicKey };
 }
 
@@ -150,7 +150,7 @@ export class AuditLogger {
     this.inMemoryLedger.push(entry);
     if (this.logFilePath) {
       try {
-        fs.appendFileSync(this.logFilePath, JSON.stringify(entry) + '\n', { mode: 0o600 });
+        fs.appendFileSync(this.logFilePath, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
       } catch (err: any) {
         this.persistError = err?.message || String(err);
       }

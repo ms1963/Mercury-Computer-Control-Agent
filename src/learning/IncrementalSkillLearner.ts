@@ -80,8 +80,8 @@ export class IncrementalSkillLearner {
 
     // Convert trace to parameterized steps
     trace.forEach((item, index) => {
-      let paramBinding: string | undefined = undefined;
-      let staticVal = item.inputValue;
+      let paramBinding: string | undefined ;
+      const staticVal = item.inputValue;
 
       if (item.inputValue) {
         for (const [val, paramName] of Object.entries(parameterBindings)) {

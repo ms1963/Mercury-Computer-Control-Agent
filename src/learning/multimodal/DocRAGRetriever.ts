@@ -66,7 +66,7 @@ export class DocRAGRetriever {
       const body = lines.slice(1).join('\n').trim() || secText;
 
       const chunkId = `${docId}-chunk-${++chunkCounter}`;
-      const termVector = this.computeTermVector(heading + ' ' + body);
+      const termVector = this.computeTermVector(`${heading} ${body}`);
 
       const chunk: DocumentChunk = { chunkId, docId, title, section: heading, text: secText, termVector };
       this.chunks.push(chunk);

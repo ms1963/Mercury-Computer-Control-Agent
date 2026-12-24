@@ -19,9 +19,9 @@ export async function cmdMcp(cli: CliArgs): Promise<void> {
   const respond = async (line: string): Promise<void> => {
     try {
       const resp = await server.handleJsonRpc(line.trim());
-      if (resp) process.stdout.write(resp + '\n');
+      if (resp) process.stdout.write(`${resp}\n`);
     } catch (err: any) {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32603, message: err.message } }) + '\n');
+      process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32603, message: err.message } })}\n`);
     }
   };
   rl.on('line', (line) => {

@@ -31,10 +31,6 @@ export class PrivilegedSystemDaemon extends EventEmitter {
   };
   private executionLog: ElevatedActionCommand[] = [];
 
-  constructor() {
-    super();
-  }
-
   public startDaemon(): boolean {
     this.isDaemonRunning = true;
     this.emit('daemon_started', {

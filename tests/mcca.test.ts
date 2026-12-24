@@ -13,7 +13,6 @@ import { AccessibilityTree } from '../src/perception/AccessibilityTree.ts';
 import { ActionValidator } from '../src/safety/ActionValidator.ts';
 import { EmergencyKillSwitch } from '../src/safety/EmergencyKillSwitch.ts';
 import { AuditLogger } from '../src/safety/AuditLogger.ts';
-import { DuckDuckGoSearchProvider } from '../src/learning/WebSearchRetriever.ts';
 import { TerminalController } from '../src/cli/TerminalController.ts';
 import { ExecutionLoop } from '../src/orchestrator/ExecutionLoop.ts';
 import { MercuryAgentClient } from '../src/integration/MercuryAgentClient.ts';
@@ -64,7 +63,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     assert.strictEqual(winClosed, true);
     await win.executeAction({ type: 'wait', durationMs: 10 });
 
-    const mac = new MacOSController('dummy', async (cmd, args) => {
+    const mac = new MacOSController('dummy', async (_cmd, args) => {
       if (args.includes('--check-accessibility')) {
         return { stdout: 'AUTHORIZED', stderr: '', exitCode: 0 };
       }
@@ -78,7 +77,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     await mac.closeApplication('com.apple.Safari');
     await mac.executeAction({ type: 'wait', durationMs: 10 });
 
-    const linux = new LinuxController(async (cmd, args) => {
+    const linux = new LinuxController(async (cmd, _args) => {
       if (cmd === 'which') return { stdout: '/usr/bin/xdotool', stderr: '', exitCode: 0 };
       if (cmd === 'wmctrl') return { stdout: '0x01 Desktop host Linux Window', stderr: '', exitCode: 0 };
       return { stdout: 'OK', stderr: '', exitCode: 0 };
@@ -100,7 +99,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     assert.strictEqual(workerPool.isUsingFallback(), true);
 
     const hashRes = await workerPool.dispatch<Buffer, { hash: string }>('perceptual_hash', Buffer.from('test screen frame'));
-    assert.ok(hashRes && hashRes.hash);
+    assert.ok(hashRes?.hash);
 
     const analyzeRes = await workerPool.dispatch<any, any>('perception_analyze', {
       bufferString: JSON.stringify({ elements: [{ id: '1', role: 'button', label: 'Save', box: { ymin: 0, xmin: 0, ymax: 10, xmax: 10 }, isClickable: true, confidence: 1 }] }),
@@ -113,7 +112,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
       screenshotBase64: 'base64sample',
       previousHash: 'PREV_HASH',
     });
-    assert.ok(auditRes && auditRes.hash);
+    assert.ok(auditRes?.hash);
   });
 
   test('Perception Engine - Screen capturing, pHash, and Visual Grounding', async () => {

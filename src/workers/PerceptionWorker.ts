@@ -1,7 +1,7 @@
 import { parentPort } from 'node:worker_threads';
 import * as crypto from 'node:crypto';
 import type { WorkerTaskMessage, WorkerTaskResult } from './WorkerTask.ts';
-import type { BoundingBox, UIElement } from '../types/perception.ts';
+import type { UIElement } from '../types/perception.ts';
 
 export function processPerceptionTask(task: WorkerTaskMessage): WorkerTaskResult {
   const startTime = Date.now();

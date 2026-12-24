@@ -27,7 +27,7 @@ describe('Cognitive Horizons 1 through 7 Test Suite', () => {
     assert.equal(f2.deltaScore < 0.5, true);
 
     // Frame 3: abrupt change (triggers barge-in interrupt)
-    const f3 = engine.processNextFrame({ base64: 'abc3', width: 1920, height: 1080, hash: 'ZZZZ9999' });
+    engine.processNextFrame({ base64: 'abc3', width: 1920, height: 1080, hash: 'ZZZZ9999' });
     assert.equal(bargeInDetected, true);
     assert.equal(tokenCount, 3);
   });

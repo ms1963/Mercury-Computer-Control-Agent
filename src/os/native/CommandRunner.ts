@@ -25,9 +25,7 @@ export interface CommandOptions {
   ignoreOutput?: boolean;
 }
 
-export interface CommandExecutor {
-  (command: string, args: string[], options?: CommandOptions): Promise<CommandResult>;
-}
+export type CommandExecutor = (command: string, args: string[], options?: CommandOptions) => Promise<CommandResult>
 
 /** Real executor based on child_process.execFile (no shell). */
 export const execFileExecutor: CommandExecutor = (command, args, options = {}) =>

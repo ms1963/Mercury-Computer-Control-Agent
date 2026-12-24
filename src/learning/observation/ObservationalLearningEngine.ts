@@ -1,4 +1,4 @@
-import { DisplayManager, type DisplayInfo, type NormalizedPoint } from '../../os/display/DisplayManager.ts';
+import { DisplayManager, } from '../../os/display/DisplayManager.ts';
 import { ReinforcementLearningEngine } from '../ReinforcementLearningEngine.ts';
 import { DocRAGRetriever } from '../multimodal/DocRAGRetriever.ts';
 import type { ActionPrimitive } from '../../types/action.ts';

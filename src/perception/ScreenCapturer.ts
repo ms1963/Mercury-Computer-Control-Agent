@@ -1,7 +1,7 @@
 import type { IOSController } from '../os/IOSController.ts';
 import type { BoundingBox } from '../types/action.ts';
 import type { ScreenCapture } from '../types/perception.ts';
-import { WorkerPool } from '../workers/WorkerPool.ts';
+import type { WorkerPool } from '../workers/WorkerPool.ts';
 
 export class ScreenCapturer {
   private lastCapture: ScreenCapture | null = null;
@@ -27,7 +27,7 @@ export class ScreenCapturer {
           'perceptual_hash',
           rawCapture.buffer
         );
-        if (hashResult && hashResult.hash) {
+        if (hashResult?.hash) {
           perceptualHash = hashResult.hash;
         }
       } catch {

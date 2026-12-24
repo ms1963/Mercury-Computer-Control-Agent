@@ -1,5 +1,5 @@
-import { FastPersistentMemoryStore } from './storage/FastPersistentMemoryStore.ts';
-import { IncrementalSkillLearner } from './IncrementalSkillLearner.ts';
+import type { FastPersistentMemoryStore } from './storage/FastPersistentMemoryStore.ts';
+import type { IncrementalSkillLearner } from './IncrementalSkillLearner.ts';
 
 export type FeedbackRating = 'thumbs_up' | 'thumbs_down';
 
@@ -83,7 +83,7 @@ export class StrategyFeedbackEngine {
       }
     }
 
-    let extractedRule: LearnedPreferenceRule | undefined = undefined;
+    let extractedRule: LearnedPreferenceRule | undefined ;
     if (fullSubmission.reason && fullSubmission.reason.trim().length > 0) {
       const ruleId = `rule_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       extractedRule = {

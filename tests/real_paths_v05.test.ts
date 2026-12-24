@@ -203,10 +203,10 @@ describe('Web console (real HTTP on 127.0.0.1)', () => {
   const api = (p: string, init: RequestInit = {}) => fetch(base + p, { ...init, headers: { 'X-MCCA-Token': 'test-token-123', 'Content-Type': 'application/json', ...(init.headers || {}) } });
 
   test('rejects missing token (401) and foreign Host headers (403)', async () => {
-    assert.strictEqual((await fetch(base + '/api/status')).status, 401);
-    assert.strictEqual((await fetch(base + '/api/status', { headers: { 'X-MCCA-Token': 'wrong-token-xyz' } })).status, 401);
+    assert.strictEqual((await fetch(`${base}/api/status`)).status, 401);
+    assert.strictEqual((await fetch(`${base}/api/status`, { headers: { 'X-MCCA-Token': 'wrong-token-xyz' } })).status, 401);
     const r = await new Promise<number>((resolve) => {
-      const req = http.request(base + '/api/status', { headers: { Host: 'evil.example', 'X-MCCA-Token': 'test-token-123' } }, (res) => {
+      const req = http.request(`${base}/api/status`, { headers: { Host: 'evil.example', 'X-MCCA-Token': 'test-token-123' } }, (res) => {
         res.resume();
         resolve(res.statusCode ?? 0);
       });
@@ -229,7 +229,7 @@ describe('Web console (real HTTP on 127.0.0.1)', () => {
       await new Promise((r) => setTimeout(r, 50));
     }
     assert.strictEqual(t.result.success, true);
-    const metrics = await (await fetch(base + '/metrics')).text();
+    const metrics = await (await fetch(`${base}/metrics`)).text();
     assert.match(metrics, /mcca_tasks_total\{outcome="completed"\} 1/);
     assert.match(metrics, /mcca_audit_log_valid 1/);
   });

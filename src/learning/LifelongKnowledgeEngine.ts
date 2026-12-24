@@ -2,7 +2,7 @@ import { ApplicationKnowledgeGraph } from './ApplicationKnowledgeGraph.ts';
 import type { AppNode, AppTransitionEdge } from './ApplicationKnowledgeGraph.ts';
 import { IncrementalSkillLearner } from './IncrementalSkillLearner.ts';
 import type { LearnedSkill, RawTraceItem } from './IncrementalSkillLearner.ts';
-import { FastPersistentMemoryStore } from './storage/FastPersistentMemoryStore.ts';
+import type { FastPersistentMemoryStore } from './storage/FastPersistentMemoryStore.ts';
 import { StrategyFeedbackEngine } from './StrategyFeedbackEngine.ts';
 import type { FeedbackSubmission, FeedbackProcessingResult } from './StrategyFeedbackEngine.ts';
 
@@ -114,7 +114,7 @@ export class LifelongKnowledgeEngine {
     }
 
     let fastPathFeasible = Boolean(recommendedSkill && recommendedSkill.confidence >= 0.7);
-    let preferenceWarning: string | undefined = undefined;
+    let preferenceWarning: string | undefined ;
 
     // Validate against operator feedback preferences
     if (appName && recommendedSkill) {

@@ -77,7 +77,7 @@ export class VirtualOSController extends BaseOSController {
     return process.platform;
   }
 
-  public async captureScreen(region?: BoundingBox): Promise<ScreenCapture> {
+  public async captureScreen(_region?: BoundingBox): Promise<ScreenCapture> {
     const activeApp = this.getActiveApp();
     const payload = JSON.stringify({
       simulated: true,

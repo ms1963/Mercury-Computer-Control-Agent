@@ -15,7 +15,6 @@ export interface ClipboardTablePayload {
  */
 export class SyntheticClipboardBridge {
   private clipboardBuffer: string = '';
-  private mimeType: string = 'text/plain';
   private readonly system: SystemClipboard;
 
   constructor(system: SystemClipboard = new SystemClipboard()) {
@@ -53,7 +52,6 @@ export class SyntheticClipboardBridge {
     );
 
     this.clipboardBuffer = rows.join('\r\n');
-    this.mimeType = format === 'tsv' ? 'text/tab-separated-values' : 'text/csv';
 
     return {
       format,

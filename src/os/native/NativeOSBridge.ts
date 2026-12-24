@@ -59,7 +59,7 @@ class ControllerBackedBinding implements INativeOSBinding {
     if (this.platform !== 'linux') {
       throw new Error('Raw key codes require the compiled native addon on this platform; use IOSController key_press.');
     }
-    const sym = (k: number) => '0x' + k.toString(16);
+    const sym = (k: number) => `0x${k.toString(16)}`;
     const keys = [...modifiers.map(sym), sym(keyCode)];
     ensureOk(await this.executor('xdotool', [down ? 'keydown' : 'keyup', ...(down ? keys : keys.reverse())]), 'xdotool key');
     return true;

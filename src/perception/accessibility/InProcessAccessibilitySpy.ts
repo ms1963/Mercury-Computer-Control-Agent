@@ -66,10 +66,6 @@ export class InProcessAccessibilitySpy extends EventEmitter {
   private bridge: CDPBrowserBridge | null = null;
   private lastError: string | null = null;
 
-  constructor() {
-    super();
-  }
-
   public async attach(options: SpyConnectionOptions = {}): Promise<boolean> {
     this.appName = options.targetApp || 'Electron/Chrome';
     const port = options.debugPort || 9222;
@@ -135,7 +131,7 @@ export class InProcessAccessibilitySpy extends EventEmitter {
     if (node.name) {
       this.indexedNodes.set(node.name.toLowerCase(), node);
     }
-    if (node.attributes && node.attributes['data-testid']) {
+    if (node.attributes?.['data-testid']) {
       this.indexedNodes.set(`test-id:${node.attributes['data-testid']}`, node);
     }
     if (node.children) {
@@ -182,7 +178,7 @@ export class InProcessAccessibilitySpy extends EventEmitter {
   }
 
   public getHierarchyDepth(node: SpyDOMNode = this.cachedDOMTree!): number {
-    if (!node || !node.children || node.children.length === 0) return 1;
+    if (!node?.children || node.children.length === 0) return 1;
     let max = 0;
     for (const c of node.children) {
       max = Math.max(max, this.getHierarchyDepth(c));

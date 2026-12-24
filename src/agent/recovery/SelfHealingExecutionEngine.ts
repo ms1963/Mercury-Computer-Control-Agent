@@ -65,7 +65,7 @@ export class SelfHealingExecutionEngine {
         remedy = this.determineRemedy(lastDiagnosedMode);
 
         if (attempt < this.options.maxRetries) {
-          const delay = this.options.backoffFactorMs * Math.pow(2, attempt - 1);
+          const delay = this.options.backoffFactorMs * 2 ** (attempt - 1);
           await new Promise(r => setTimeout(r, delay));
         }
       }

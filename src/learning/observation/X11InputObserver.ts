@@ -90,7 +90,7 @@ export function parseXmodmap(text: string): Map<number, [string, string]> {
   const map = new Map<number, [string, string]>();
   for (const line of text.split('\n')) {
     const m = /^keycode\s+(\d+)\s*=\s*(\S+)?(?:\s+(\S+))?/.exec(line);
-    if (!m || !m[2]) continue;
+    if (!m?.[2]) continue;
     const base = m[2];
     const shifted = m[3] && m[3] !== 'NoSymbol' ? m[3] : base;
     map.set(Number(m[1]), [base, shifted]);

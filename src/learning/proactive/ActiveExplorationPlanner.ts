@@ -1,4 +1,4 @@
-import type { UIAffordance, AppSemanticMap } from './ProactiveAppCartographer.ts';
+import type { AppSemanticMap } from './ProactiveAppCartographer.ts';
 
 export type ProbeType = 'HOVER_TOOLTIP' | 'INSPECT_ACCELERATOR' | 'EXPAND_MENU' | 'OPERATOR_CLARIFICATION';
 

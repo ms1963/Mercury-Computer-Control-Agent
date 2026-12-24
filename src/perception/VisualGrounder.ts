@@ -35,7 +35,7 @@ export class SimulatedDesktopGrounder implements IVLMProvider {
   public async groundElement(
     screenshotBase64: string,
     targetDescription: string,
-    uiContext?: string
+    _uiContext?: string
   ): Promise<VLMProviderResponse> {
     {
       const parsed = parseSimulatedFrame(Buffer.from(screenshotBase64, 'base64'));

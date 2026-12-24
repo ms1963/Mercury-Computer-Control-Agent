@@ -4,8 +4,8 @@ import type { VideoKeyframe } from './VideoDemoLearner.ts';
 import { VideoDemoLearner } from './VideoDemoLearner.ts';
 import { IncrementalSkillLearner, type LearnedSkill } from '../IncrementalSkillLearner.ts';
 import { ApplicationKnowledgeGraph } from '../ApplicationKnowledgeGraph.ts';
-import { LifelongKnowledgeEngine } from '../LifelongKnowledgeEngine.ts';
-import { FastPersistentMemoryStore } from '../storage/FastPersistentMemoryStore.ts';
+import type { LifelongKnowledgeEngine } from '../LifelongKnowledgeEngine.ts';
+import type { FastPersistentMemoryStore } from '../storage/FastPersistentMemoryStore.ts';
 
 export type DemoRecorderState = 
   | 'idle' 

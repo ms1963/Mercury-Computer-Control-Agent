@@ -16,7 +16,7 @@
     "test:coverage": "node --test --experimental-test-coverage --experimental-strip-types tests/*.test.ts",
     "mcca": "./bin/mcca.ts",
     "typecheck": "tsc --noEmit -p .",
-    "lint": "biome lint"
+    "lint": "biome lint --error-on-warnings"
   },
   "keywords": [
     "agent",

@@ -1,5 +1,4 @@
 import * as path from 'node:path';
-import * as fs from 'node:fs';
 import type { IUIWorldModelStorage, StoredTransition } from './IUIWorldModelStorage.ts';
 import type { UIStateNode } from '../UIStateGraph.ts';
 import type { AppProfile } from '../AppProfiler.ts';
@@ -35,7 +34,7 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
     try {
       // Use Node 22 native node:sqlite DatabaseSync
       const sqlite = await import('node:sqlite');
-      if (sqlite && sqlite.DatabaseSync) {
+      if (sqlite?.DatabaseSync) {
         this.db = new sqlite.DatabaseSync(this.dbPath);
         this.createSchema();
         return;
@@ -122,7 +121,7 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
     if (this.db) {
       const stmt = this.db.prepare('SELECT data FROM ui_states WHERE state_id = ?');
       const row = stmt.get(stateId) as any;
-      if (row && row.data) {
+      if (row?.data) {
         return JSON.parse(row.data) as UIStateNode;
       }
       return null;
@@ -213,7 +212,7 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
     if (this.db) {
       const stmt = this.db.prepare('SELECT data FROM app_profiles WHERE app_id = ?');
       const row = stmt.get(appId) as any;
-      if (row && row.data) {
+      if (row?.data) {
         return JSON.parse(row.data, mapReviver) as AppProfile;
       }
       return null;

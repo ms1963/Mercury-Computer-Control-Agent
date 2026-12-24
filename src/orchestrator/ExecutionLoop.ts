@@ -1,9 +1,9 @@
 import type { IOSController } from '../os/IOSController.ts';
-import { VisualGrounder } from '../perception/VisualGrounder.ts';
-import { ScreenCapturer } from '../perception/ScreenCapturer.ts';
-import { ActionValidator } from '../safety/ActionValidator.ts';
-import { EmergencyKillSwitch } from '../safety/EmergencyKillSwitch.ts';
-import { AuditLogger } from '../safety/AuditLogger.ts';
+import type { VisualGrounder } from '../perception/VisualGrounder.ts';
+import type { ScreenCapturer } from '../perception/ScreenCapturer.ts';
+import type { ActionValidator } from '../safety/ActionValidator.ts';
+import type { EmergencyKillSwitch } from '../safety/EmergencyKillSwitch.ts';
+import type { AuditLogger } from '../safety/AuditLogger.ts';
 import { GoalSafetyGate } from '../safety/guardrails/GoalSafetyGate.ts';
 import { ReinforcementLearningEngine } from '../learning/ReinforcementLearningEngine.ts';
 import { ScriptedDemoPlanner } from '../planner/ScriptedDemoPlanner.ts';

@@ -1,14 +1,14 @@
 import type { IOSController } from '../os/IOSController.ts';
 import { isSimulatedController } from '../os/IOSController.ts';
 import { AuditLogger } from '../safety/AuditLogger.ts';
-import { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
+import type { ExecutionLoop } from '../orchestrator/ExecutionLoop.ts';
 import { CredentialVault } from '../safety/vault/CredentialVault.ts';
 import { DisplayManager } from '../os/display/DisplayManager.ts';
 import { ReinforcementLearningEngine } from '../learning/ReinforcementLearningEngine.ts';
 import { ObservationalLearningEngine, type UserApprovalStatus, type ObservationDialogMode } from '../learning/observation/ObservationalLearningEngine.ts';
 import { FastPersistentMemoryStore, type MemoryEntry } from '../learning/storage/FastPersistentMemoryStore.ts';
 import { InteractiveUserDemoRecorder, type DemoRecordOptions, type UserDemonstrationClarification } from '../learning/multimodal/InteractiveUserDemoRecorder.ts';
-import { EnterpriseSafetyGuardrailsEngine, type UserApprovalHandler } from '../safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
+import type { EnterpriseSafetyGuardrailsEngine, UserApprovalHandler } from '../safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
 import { createAgentRuntime, type AgentRuntime, type AgentRuntimeOptions } from '../runtime/AgentRuntime.ts';
 import { MCCA_VERSION } from '../version.ts';
 import type { TaskContext, TaskResult } from '../types/task.ts';

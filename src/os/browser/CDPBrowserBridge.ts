@@ -243,6 +243,7 @@ export class CDPBrowserBridge {
       nodeId,
       selector,
       tagName: info.tagName,
+      // biome-ignore lint/performance/useDomNodeTextContent: plain data field, not a DOM node
       innerText: info.innerText,
       bounds: { x: info.x, y: info.y, width: info.width, height: info.height },
     };

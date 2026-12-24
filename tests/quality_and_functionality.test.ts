@@ -21,6 +21,7 @@ describe('MCCA Quality & Enterprise Functionality Measures Test Suite', () => {
 
     assert.strictEqual(result.success, true);
     assert.strictEqual(result.attempts, 2);
+    assert.strictEqual(attempts, 2);
     assert.strictEqual(result.diagnosedFailureMode, 'OBSTRUCTED_MODAL');
     assert.strictEqual(result.remedyApplied, 'SEND_ESCAPE_DISMISS_BACKDROP');
     assert.strictEqual(result.value, 'Action completed successfully');

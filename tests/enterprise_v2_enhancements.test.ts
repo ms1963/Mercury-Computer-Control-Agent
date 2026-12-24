@@ -8,7 +8,7 @@ import { FocusGuard } from '../src/os/window/FocusGuard.ts';
 import { AutonomousViewportScroller } from '../src/perception/viewport/AutonomousViewportScroller.ts';
 
 describe('MCCA V2 Enterprise Performance & Robustness Enhancements', () => {
-  test('1. SpeculativeActionPipeline: Macro chunk execution & speedup factor', async () => {
+  test('1. SpeculativeActionPipeline: Macro chunk execution with verification barrier', async () => {
     const pipeline = new SpeculativeActionPipeline();
     pipeline
       .addAction({ id: '1', type: 'mouse_click', params: { target: 'Name' }, description: 'Click Name' })
@@ -18,14 +18,20 @@ describe('MCCA V2 Enterprise Performance & Robustness Enhancements', () => {
 
     assert.strictEqual(pipeline.getQueueLength(), 4);
 
+    const done: string[] = [];
     const result = await pipeline.executeChunk(async (action) => {
-      return true; // Simulate successful execution
+      done.push(action.id);
+      return true;
     });
-
     assert.strictEqual(result.success, true);
     assert.strictEqual(result.executedActions, 4);
-    assert.ok(result.speedupFactor >= 1.0);
-    assert.ok(result.durationMs < 100);
+    assert.deepStrictEqual(done, ['1', '2', '3', '4']);
+
+    // A failed verification stops the chunk after the action it checked.
+    const verified = await pipeline.executeChunk(async () => true, { verifyAfterEach: async (a) => a.id !== '2' });
+    assert.strictEqual(verified.success, false);
+    assert.strictEqual(verified.executedActions, 2);
+    assert.match(verified.failureReason!, /Verification failed after step 2/);
   });
 
   test('2. DifferentialCaptureEngine: Dirty bounding box and bandwidth reduction', () => {

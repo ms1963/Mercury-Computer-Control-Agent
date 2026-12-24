@@ -28,7 +28,6 @@ export class AdaptiveRateLimiter {
         this.interKeyDelayMs = config.customInterKeyDelayMs ?? 35;
         this.minClickSettleMs = config.minClickSettleMs ?? 100;
         break;
-      case 'modern-local':
       default:
         this.interKeyDelayMs = config.customInterKeyDelayMs ?? 8;
         this.minClickSettleMs = config.minClickSettleMs ?? 30;

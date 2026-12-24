@@ -1,4 +1,4 @@
-import { spawn, ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -38,7 +38,6 @@ export class TextToSpeechEngine {
   private cloud: { baseUrl: string; apiKey?: string; model: string; fetchImpl: typeof fetch };
   private isSpeakingNow: boolean = false;
   private activePlaybackProcess: ChildProcess | null = null;
-  private speechQueue: SpeechUtterance[] = [];
   private history: SpeechUtterance[] = [];
 
   constructor(config: TTSConfig = {}) {
@@ -75,7 +74,6 @@ export class TextToSpeechEngine {
       this.activePlaybackProcess = null;
     }
     this.isSpeakingNow = false;
-    this.speechQueue = [];
   }
 
   /**

@@ -63,7 +63,7 @@ export class SetupWizard {
     ].filter(Boolean).join('\n');
 
     try {
-      fs.writeFileSync(this.getEnvPath(), envLines + '\n', { encoding: 'utf8', mode: 0o600 });
+      fs.writeFileSync(this.getEnvPath(), `${envLines}\n`, { encoding: 'utf8', mode: 0o600 });
       // writeFileSync only applies `mode` to new files; tighten files created by earlier versions.
       if (process.platform !== 'win32') for (const f of [this.configPath, this.getEnvPath()]) fs.chmodSync(f, 0o600);
     } catch (err: any) {
@@ -212,7 +212,7 @@ export class SetupWizard {
 
       const scriptPath = fileURLToPath(new URL('../../bin/mcca.ts', import.meta.url));
 
-      existingConfig.mcpServers['mcca'] = {
+      existingConfig.mcpServers.mcca = {
         command: process.execPath,
         args: ['--experimental-strip-types', scriptPath, 'mcp']
       };

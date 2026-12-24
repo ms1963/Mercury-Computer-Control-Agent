@@ -9,7 +9,7 @@ import { splitCombo, toWindowsModifierVk, toWindowsVk } from './native/KeyMap.ts
 export type { CommandExecutor } from './native/CommandRunner.ts';
 
 /** Win32 P/Invoke helpers compiled once per PowerShell invocation. */
-const PRELUDE = String.raw`
+const PRELUDE = `
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 if (-not ('MccaWin' -as [type])) {

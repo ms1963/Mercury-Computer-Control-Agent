@@ -82,7 +82,7 @@ export class MacOSController extends BaseOSController {
         width: region ? region.xmax - region.xmin : this.screenWidth,
         height: region ? region.ymax - region.ymin : this.screenHeight,
         timestamp: Date.now(),
-        perceptualHash: crypto.createHash('sha1').update(buffer).digest('hex').slice(0, 16) + `-${size.width}`,
+        perceptualHash: `${crypto.createHash('sha1').update(buffer).digest('hex').slice(0, 16)}-${size.width}`,
       };
     } finally {
       fs.rmSync(file, { force: true });

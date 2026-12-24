@@ -20,10 +20,6 @@ export interface RemoteSessionInfo {
 export class RemoteStreamInterceptor extends EventEmitter {
   private activeSessions: Map<string, RemoteSessionInfo> = new Map();
 
-  constructor() {
-    super();
-  }
-
   public detectRemoteSession(windowTitle: string, processName: string, windowBounds: { x: number; y: number; width: number; height: number }, remoteResolution?: { width: number; height: number }): RemoteSessionInfo | null {
     const p = processName.toLowerCase();
     const t = windowTitle.toLowerCase();

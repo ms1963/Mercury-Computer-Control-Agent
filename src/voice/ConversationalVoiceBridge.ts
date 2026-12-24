@@ -22,6 +22,7 @@ export class ConversationalVoiceBridge {
   private config: Required<VoiceBridgeConfig>;
   private dialogHistory: VoiceDialogTurn[] = [];
   private isMuted: boolean = false;
+  // biome-ignore lint/suspicious/noConfusingVoidType: handlers may return nothing
   private userCommandHandlers: Array<(command: string) => Promise<string | void>> = [];
 
   constructor(
@@ -71,6 +72,7 @@ export class ConversationalVoiceBridge {
     });
   }
 
+  // biome-ignore lint/suspicious/noConfusingVoidType: handlers may return nothing
   public onUserCommand(handler: (command: string) => Promise<string | void>): () => void {
     this.userCommandHandlers.push(handler);
     return () => {

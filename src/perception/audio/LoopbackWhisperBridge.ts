@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
-import { NativeAudioLoopbackBridge, type AudioPacket } from './NativeAudioLoopbackBridge.ts';
-import { SpeechToTextEngine, type TranscriptionEvent } from '../../voice/SpeechToTextEngine.ts';
+import type { NativeAudioLoopbackBridge, AudioPacket } from './NativeAudioLoopbackBridge.ts';
+import type { SpeechToTextEngine, TranscriptionEvent } from '../../voice/SpeechToTextEngine.ts';
 import { WhisperApiTranscriber, type Transcriber } from '../../voice/WhisperTranscriber.ts';
 
 export interface LoopbackWhisperConfig {

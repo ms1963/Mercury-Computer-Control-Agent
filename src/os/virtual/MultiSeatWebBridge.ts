@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { MultiSeatDesktopManager, type VirtualSeat, type SeatActionDispatch } from './MultiSeatDesktopManager.ts';
+import type { MultiSeatDesktopManager, VirtualSeat, SeatActionDispatch } from './MultiSeatDesktopManager.ts';
 
 export interface MultiSeatTelemetryFrame {
   timestamp: number;
