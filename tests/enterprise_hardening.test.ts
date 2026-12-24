@@ -286,8 +286,33 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const os = new VirtualOSController();
     await os.initialize();
 
-    const cdp = new CDPBrowserBridge();
-    await cdp.connect();
+    // Fake DevTools transport: a two-element page, answering the CDP commands the bridge sends.
+    const dom: Record<string, { tagName: string; value: string; rect: number[] }> = {
+      'input#search-query': { tagName: 'INPUT', value: '', rect: [300, 120, 400, 40] },
+      'button.btn-submit': { tagName: 'BUTTON', value: 'Submit Order', rect: [720, 120, 120, 40] },
+    };
+    const sent: string[] = [];
+    let focused = '';
+    const transport = {
+      async send(method: string, params: any = {}) {
+        sent.push(method);
+        if (method === 'Runtime.evaluate') {
+          const sel = Object.keys(dom).find((k) => params.expression.includes(JSON.stringify(k)));
+          if (!sel) return { result: { value: params.expression.includes('focus') ? false : null } };
+          const n = dom[sel];
+          if (params.expression.includes('focus')) { focused = sel; n.value = ''; return { result: { value: true } }; }
+          const [x, y, width, height] = n.rect;
+          return { result: { value: { tagName: n.tagName, innerText: n.value, x, y, width, height } } };
+        }
+        if (method === 'Input.insertText') dom[focused].value += params.text;
+        if (method === 'DOM.getDocument') return { root: { nodeId: 1 } };
+        if (method === 'DOM.querySelector') return { nodeId: 7 };
+        return {};
+      },
+      close() {},
+    };
+    const cdp = new CDPBrowserBridge({ transport });
+    assert.strictEqual(await cdp.connect(), true);
     assert.strictEqual(cdp.isConnected(), true);
 
     const searchInput = await cdp.querySelector('input#search-query');
@@ -324,5 +349,12 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     );
     assert.strictEqual(res.executedVia, 'browser_cdp');
     assert.strictEqual(res.success, true);
+    assert.strictEqual(dom['input#search-query'].value, 'Product Catalog');
+    assert.ok(sent.includes('Input.dispatchMouseEvent'), 'click is sent as real mouse events');
+
+    // Without a reachable browser connect() reports false with a reason instead of pretending.
+    const offline = new CDPBrowserBridge({ port: 9, timeoutMs: 1000 });
+    assert.strictEqual(await offline.connect(), false);
+    assert.ok(offline.getLastError()?.includes('Cannot reach'));
   });
 });
