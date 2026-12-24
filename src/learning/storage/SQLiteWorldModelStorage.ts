@@ -1,4 +1,6 @@
+import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { mccaHome } from '../../config/paths.ts';
 import type { IUIWorldModelStorage, StoredTransition } from './IUIWorldModelStorage.ts';
 import type { UIStateNode } from '../UIStateGraph.ts';
 import type { AppProfile } from '../AppProfiler.ts';
@@ -12,7 +14,7 @@ function mapReviver(_k: string, v: any): unknown {
 }
 
 export interface SQLiteStorageConfig {
-  dbPath?: string; // Default: ./world_model.sqlite (in-memory fallback with a warning if SQLite is unavailable)
+  dbPath?: string; // Default: $MCCA_HOME/memory/world_model.sqlite (in-memory fallback with a warning if SQLite is unavailable)
 }
 
 export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
@@ -27,7 +29,7 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
   };
 
   constructor(config: SQLiteStorageConfig = {}) {
-    this.dbPath = config.dbPath || path.join(process.cwd(), 'world_model.sqlite');
+    this.dbPath = config.dbPath || path.join(mccaHome(), 'memory', 'world_model.sqlite');
   }
 
   public async initialize(): Promise<void> {
@@ -35,12 +37,20 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
       // Use Node 22 native node:sqlite DatabaseSync
       const sqlite = await import('node:sqlite');
       if (sqlite?.DatabaseSync) {
+        if (this.dbPath !== ':memory:') fs.mkdirSync(path.dirname(this.dbPath), { recursive: true, mode: 0o700 });
         this.db = new sqlite.DatabaseSync(this.dbPath);
+        this.db.exec('PRAGMA busy_timeout = 5000;');
         this.createSchema();
         return;
       }
       throw new Error('node:sqlite DatabaseSync not available');
     } catch (e) {
+      try {
+        this.db?.close();
+      } catch {
+        // The handle is discarded either way.
+      }
+      this.db = null;
       this.isMemoryFallback = true;
       console.warn(`[MCCA] SQLiteWorldModelStorage: SQLite unavailable (${(e as Error).message}); the world model is kept IN MEMORY ONLY and will be lost on exit.`);
     }
