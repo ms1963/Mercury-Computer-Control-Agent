@@ -33,8 +33,9 @@ export class PrometheusMetricsExporter {
   private activeSpans: Map<string, OpenTelemetrySpan> = new Map();
   private completedSpans: OpenTelemetrySpan[] = [];
 
-  constructor() {
-    this.initStandardMetrics();
+  /** @param withStandardMetrics register the in-process standard metric set (default true). */
+  constructor(withStandardMetrics: boolean = true) {
+    if (withStandardMetrics) this.initStandardMetrics();
   }
 
   private initStandardMetrics(): void {

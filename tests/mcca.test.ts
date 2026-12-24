@@ -22,6 +22,11 @@ import { MercuryAgentClient } from '../src/integration/MercuryAgentClient.ts';
 import { AppProfiler } from '../src/learning/AppProfiler.ts';
 import { UIStateGraph } from '../src/learning/UIStateGraph.ts';
 import { ReinforcementLearningEngine } from '../src/learning/ReinforcementLearningEngine.ts';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Simulated-desktop test target (no user-specific paths).
+const TEST_DOC = join(tmpdir(), 'mcca-test', 'mybusinessletter.docx');
 
 
 describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
@@ -218,16 +223,16 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
 
     const result = await client.submitTask({
       taskId: 'task-business-letter-001',
-      goal: 'Write a Word document and store it under /home/michael/documents/mybusinessletter.docx',
+      goal: `Write a Word document and store it under ${TEST_DOC}`,
       maxIterations: 10,
       environment: 'desktop',
       parameters: {
-        targetPath: '/home/michael/documents/mybusinessletter.docx',
+        targetPath: TEST_DOC,
       },
     });
 
     assert.strictEqual(result.success, true);
-    assert.strictEqual(result.generatedArtifactPath, '/home/michael/documents/mybusinessletter.docx');
+    assert.strictEqual(result.generatedArtifactPath, TEST_DOC);
     assert.ok(events.includes('STARTED'));
     assert.ok(events.includes('COMPLETED'));
     assert.strictEqual(audit.verifyIntegrity(), true);

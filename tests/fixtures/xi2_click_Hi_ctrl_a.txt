@@ -1,0 +1,373 @@
+⎡ Virtual core pointer                    	id=2	[master pointer  (3)]
+⎜   ↳ Virtual core XTEST pointer              	id=4	[slave  pointer  (2)]
+⎜   ↳ Xvfb mouse                              	id=6	[slave  pointer  (2)]
+⎣ Virtual core keyboard                   	id=3	[master keyboard (2)]
+    ↳ Virtual core XTEST keyboard             	id=5	[slave  keyboard (3)]
+    ↳ Xvfb keyboard                           	id=7	[slave  keyboard (3)]
+EVENT type 6 (Motion)
+    device: 4 (4)
+    detail: 0
+    flags: 
+    root: 201.00/393.00
+    event: 201.00/393.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+        0: 300.00
+        1: 600.00
+    windows: root 0x50d event 0x50d child 0x200017
+EVENT type 7 (Enter)
+    device: 2 (4)
+    windows: root 0x50d event 0x50d child 0x0
+    mode: NotifyNormal (detail NotifyInferior)
+    flags: [focus] [same screen]
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    root x/y:  300.00 / 600.00
+    event x/y: 300.00 / 600.00
+EVENT type 6 (Motion)
+    device: 2 (4)
+    detail: 0
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+        0: 300.00
+        1: 600.00
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 15 (RawButtonPress)
+    device: 2 (4)
+    detail: 1
+    flags: 
+    valuators:
+
+EVENT type 4 (ButtonPress)
+    device: 4 (4)
+    detail: 1
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 4 (ButtonPress)
+    device: 2 (4)
+    detail: 1
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 16 (RawButtonRelease)
+    device: 2 (4)
+    detail: 1
+    flags: 
+    valuators:
+
+EVENT type 5 (ButtonRelease)
+    device: 4 (4)
+    detail: 1
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons: 1
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 5 (ButtonRelease)
+    device: 2 (4)
+    detail: 1
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons: 1
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 13 (RawKeyPress)
+    device: 3 (5)
+    detail: 50
+    valuators:
+
+EVENT type 2 (KeyPress)
+    device: 5 (5)
+    detail: 50
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 2 (KeyPress)
+    device: 3 (5)
+    detail: 50
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 13 (RawKeyPress)
+    device: 3 (5)
+    detail: 43
+    valuators:
+
+EVENT type 2 (KeyPress)
+    device: 5 (5)
+    detail: 43
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0x1 effective: 0x1
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 2 (KeyPress)
+    device: 3 (5)
+    detail: 43
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0x1 effective: 0x1
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 14 (RawKeyRelease)
+    device: 3 (5)
+    detail: 50
+    valuators:
+
+EVENT type 3 (KeyRelease)
+    device: 5 (5)
+    detail: 50
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0x1 effective: 0x1
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 3 (KeyRelease)
+    device: 3 (5)
+    detail: 50
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0x1 effective: 0x1
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 14 (RawKeyRelease)
+    device: 3 (5)
+    detail: 43
+    valuators:
+
+EVENT type 3 (KeyRelease)
+    device: 5 (5)
+    detail: 43
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 3 (KeyRelease)
+    device: 3 (5)
+    detail: 43
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 13 (RawKeyPress)
+    device: 3 (5)
+    detail: 31
+    valuators:
+
+EVENT type 2 (KeyPress)
+    device: 5 (5)
+    detail: 31
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 2 (KeyPress)
+    device: 3 (5)
+    detail: 31
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 14 (RawKeyRelease)
+    device: 3 (5)
+    detail: 31
+    valuators:
+
+EVENT type 3 (KeyRelease)
+    device: 5 (5)
+    detail: 31
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 3 (KeyRelease)
+    device: 3 (5)
+    detail: 31
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 13 (RawKeyPress)
+    device: 3 (5)
+    detail: 37
+    valuators:
+
+EVENT type 2 (KeyPress)
+    device: 5 (5)
+    detail: 37
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 2 (KeyPress)
+    device: 3 (5)
+    detail: 37
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 13 (RawKeyPress)
+    device: 3 (5)
+    detail: 38
+    valuators:
+
+EVENT type 2 (KeyPress)
+    device: 5 (5)
+    detail: 38
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0x4 effective: 0x4
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 2 (KeyPress)
+    device: 3 (5)
+    detail: 38
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0x4 effective: 0x4
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 14 (RawKeyRelease)
+    device: 3 (5)
+    detail: 37
+    valuators:
+
+EVENT type 3 (KeyRelease)
+    device: 5 (5)
+    detail: 37
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0x4 effective: 0x4
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 3 (KeyRelease)
+    device: 3 (5)
+    detail: 37
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0x4 effective: 0x4
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 14 (RawKeyRelease)
+    device: 3 (5)
+    detail: 37
+    valuators:
+
+EVENT type 14 (RawKeyRelease)
+    device: 3 (5)
+    detail: 38
+    valuators:
+
+EVENT type 3 (KeyRelease)
+    device: 5 (5)
+    detail: 38
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0
+EVENT type 3 (KeyRelease)
+    device: 3 (5)
+    detail: 38
+    flags: 
+    root: 300.00/600.00
+    event: 300.00/600.00
+    buttons:
+    modifiers: locked 0 latched 0 base 0 effective: 0
+    group: locked 0 latched 0 base 0 effective: 0
+    valuators:
+    windows: root 0x50d event 0x50d child 0x0

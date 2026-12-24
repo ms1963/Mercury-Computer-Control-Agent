@@ -217,7 +217,7 @@ export class UniversalLLMProvider implements IVLMProvider {
       }
     }
 
-    // High-precision simulated fallback for air-gapped/test modes
+    // No silent fallback: outside explicit mock mode a failed model call is an error.
     if (!isMockMode(this.apiKey)) {
       throw new VLMUnavailableError(this.getProviderName(), lastError || (this.apiKey ? 'the model returned no usable coordinates' : (isLocal ? 'local model server did not answer' : 'no API key configured (set it with "mcca setup")')));
     }

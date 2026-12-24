@@ -222,6 +222,7 @@ export class ExecutionLoop {
           targetElementLabel: decision.targetLabel,
         });
         if (!verdict.allowed) {
+          this.audit.log('ACTION_BLOCKED', { iteration, type: action.type, reason: verdict.reason }, capture.buffer);
           outcomes.push({ action: proposed, status: 'blocked', detail: verdict.reason });
           emit({ eventType: 'MILESTONE', description: `Action blocked: ${verdict.reason}` });
           halt = true;
@@ -230,12 +231,13 @@ export class ExecutionLoop {
         try {
           await this.killSwitch.beforeAction();
           await this.os.executeAction(verdict.sanitizedAction);
-          this.audit.log('ACTION_EXECUTED', { iteration, action: describeAction(verdict.sanitizedAction) }, capture.buffer);
+          this.audit.log('ACTION_EXECUTED', { iteration, type: verdict.sanitizedAction.type, action: describeAction(verdict.sanitizedAction) }, capture.buffer);
           outcomes.push({ action: proposed, status: 'executed' });
           lastAction = verdict.sanitizedAction;
           emit({ eventType: 'ACTION_EXECUTED', description: describeAction(verdict.sanitizedAction) });
         } catch (err: any) {
           if (this.killSwitch.isEmergencyStopped()) return finish(false, 'Stopped by emergency kill switch.', iteration, { aborted: true });
+          this.audit.log('ACTION_ERROR', { iteration, type: action.type, error: err.message }, capture.buffer);
           outcomes.push({ action: proposed, status: 'error', detail: err.message });
           halt = true;
         }

@@ -249,7 +249,7 @@ export class ObservationalLearningEngine {
     displayId: string,
     windowTitle: string,
     rawCoordinates?: { x: number; y: number },
-    pHash: string = '24bb669edb4b8e70',
+    pHash: string = '',
     notes?: string
   ): boolean {
     if (this.dialogMode !== 'OBSERVING' || !this.currentSession) {

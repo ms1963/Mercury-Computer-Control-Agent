@@ -108,7 +108,7 @@ export class OpenRouterVLMProvider implements IVLMProvider {
       }
     }
 
-    // High-confidence simulated fallback for offline/test environments
+    // No silent fallback: outside explicit mock mode a failed model call is an error.
     if (!isMockMode(this.apiKey)) {
       throw new VLMUnavailableError(this.getProviderName(), lastError || (this.apiKey ? 'the model returned no usable coordinates' : 'no API key configured (set it with "mcca setup")'));
     }
