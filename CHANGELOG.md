@@ -17,6 +17,10 @@ Closes the two remaining items of the v0.1.2 review: a global emergency-stop hot
 - Cosine similarity returns 0 for vectors of different length instead of a wrong score.
 - `mcca run` explains the stop hotkey in its emergency-stop message.
 
+### Fixed
+- Flaky triage latency test on busy CI runners: it now warms up and asserts the best of five measurements (still < 2 ms).
+- Lint errors in the new hotkey module.
+
 ## [0.5.0] - 2026-12-24
 
 Implements the roadmap of the v0.1.2 review: real OS control, perception and planning everywhere outside tests and explicit `--simulate`, a signed audit trail, and a new web console.
