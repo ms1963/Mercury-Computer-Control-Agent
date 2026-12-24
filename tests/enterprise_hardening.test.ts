@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import * as fs from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { encodePng, decodePng } from '../src/perception/image/PngCodec.ts';
 
 const HAS = (bin: string) => spawnSync('which', [bin]).status === 0;
@@ -80,9 +80,19 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const mouseOk = await binding.sendMouseMove(100, 200);
     assert.strictEqual(mouseOk, true);
 
-    const handles = await binding.enumerateWindowHandles();
-    assert.ok(Array.isArray(handles));
-    assert.ok(handles.length > 0);
+    // A bare X server (CI) has no windows, so open one to enumerate.
+    const app = HAS('xcalc') ? spawn('xcalc', [], { stdio: 'ignore' }) : null;
+    try {
+      let handles: unknown[] = await binding.enumerateWindowHandles();
+      for (let i = 0; app && handles.length === 0 && i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        handles = await binding.enumerateWindowHandles();
+      }
+      assert.ok(Array.isArray(handles));
+      if (app) assert.ok(handles.length > 0, 'xcalc window was not enumerated');
+    } finally {
+      app?.kill();
+    }
   });
 
   test('3. Multimodal VLM Providers: Claude, OpenAI, Ollama & Factory', async () => {
