@@ -232,9 +232,59 @@ export class UniversalLLMProvider implements IVLMProvider {
   }
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
+    const isLocal = ['ollama', 'lmstudio', 'mlx', 'vllm', 'custom', 'meta'].includes(String(this.providerType));
     if (!isMockMode(this.apiKey)) {
-      throw new VLMUnavailableError(this.getProviderName(), 'window analysis is not implemented for this provider; MCCA plans actions with src/planner instead');
+      if (!this.apiKey && !isLocal) {
+        throw new VLMUnavailableError(this.getProviderName(), 'no API key configured (set it with "mcca setup")');
+      }
+      const preset = UniversalLLMProvider.presets[this.providerType] || UniversalLLMProvider.presets.custom;
+      const res = await fetch(this.baseUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...preset.authHeader(this.apiKey), ...this.extraHeaders },
+        body: JSON.stringify({
+          model: this.model,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You analyse GUI screenshots. List the visible interactive elements. Respond STRICTLY as JSON: {"summary": string, "elements": [{"label": string, "role": string, "x": number, "y": number, "confidence": number}]} with x/y = element centre in screenshot pixels.',
+            },
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: `Window title: "${request.windowTitle || 'unknown'}". Describe the window and list its elements.` },
+                { type: 'image_url', image_url: { url: `data:image/png;base64,${request.screenshot.toString('base64')}` } },
+              ],
+            },
+          ],
+          response_format: { type: 'json_object' },
+        }),
+      });
+      if (!res.ok) {
+        throw new VLMUnavailableError(this.getProviderName(), `HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      }
+      const data = (await res.json()) as any;
+      const content = String(data.choices?.[0]?.message?.content || '');
+      const jsonText = content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1);
+      let parsed: any;
+      try {
+        parsed = JSON.parse(jsonText);
+      } catch {
+        throw new VLMUnavailableError(this.getProviderName(), 'the model did not return valid JSON for window analysis');
+      }
+      return {
+        summary: String(parsed.summary ?? ''),
+        detectedElements: (Array.isArray(parsed.elements) ? parsed.elements : [])
+          .filter((e: any) => typeof e?.x === 'number' && typeof e?.y === 'number')
+          .map((e: any) => ({
+            label: String(e.label ?? ''),
+            role: String(e.role ?? 'unknown'),
+            coordinates: { x: Math.round(e.x), y: Math.round(e.y) },
+            confidence: typeof e.confidence === 'number' ? e.confidence : 0.5,
+          })),
+      };
     }
+    // Explicit mock mode (MCCA_MOCK_VLM=1 or a mock- key; tests only): canned elements.
     return {
       summary: `${this.getProviderName()} window analysis for "${request.windowTitle || 'Desktop Canvas'}"`,
       detectedElements: [
