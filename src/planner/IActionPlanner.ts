@@ -29,6 +29,8 @@ export interface PlannerObservation {
   window: WindowInfo;
   history: PlannerHistoryEntry[];
   parameters?: Record<string, string>;
+  /** Platform of the controlled desktop ("linux", "win32", "darwin"), so the model picks fitting program names. */
+  platform?: string;
 }
 
 export type PlannerDecision =

@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.3] - 2026-12-24
+
+### Added
+- **The model can start applications** with the JSON planner's new `launch` action (`{"type":"launch","app":"xcalc"}`), executed by every controller through `launchApplication` (no shell). Plain program names only; shells, interpreters and system tools are always blocked; calculators, simple text editors and LibreOffice start without asking (`MCCA_LAUNCH_ALLOW` replaces the list, `none` always asks); other programs and launches with arguments need operator approval. A failed start is reported as an action error. This removes the known limitation that the model could not start programs on a bare X server.
+- The planner is told the operating system, so it picks fitting program names.
+- Tests: launch parsing and policy, approval flow, and a live X11 test that starts a real xcalc through a `launch_app` action. 199 tests.
+
+### Fixed
+- **Safety: Ctrl+Alt+Delete was not blocked when the planner sent the key in lower case** (`ctrl+alt+delete`, `ctrl+alt+del`), which is what the JSON planner produces. Key names are now compared case-insensitively; Ctrl+Alt+Backspace (kills the X server) is blocked too.
+
+### Changed
+- Launchers (`install.sh`, `install.ps1`, npm scripts, Docker, Claude Desktop MCP entry) pass `--disable-warning=ExperimentalWarning`, so Node's experimental-feature notice no longer clutters every command.
+
 ## [0.5.2] - 2026-12-24
 
 Fixes found in a post-release audit.
@@ -118,6 +131,7 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
+[0.5.3]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.1.2...v0.5.0

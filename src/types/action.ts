@@ -19,6 +19,8 @@ export type ActionPrimitive =
   | { type: 'key_press'; key: string; modifiers?: KeyModifier[] }
   | { type: 'key_type_text'; text: string; delayMs?: number }
   | { type: 'wait'; durationMs: number }
+  /** Start a program by name (no paths, no shell). Checked by RiskClassifier: allow-list or operator approval. */
+  | { type: 'launch_app'; app: string; args?: string[] }
   | { type: 'capture_screen'; region?: BoundingBox };
 
 export interface ActionRiskAssessment {

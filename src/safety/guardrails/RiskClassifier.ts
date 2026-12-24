@@ -18,6 +18,72 @@ export interface ActivityRiskAssessment {
   recommendedAction: 'ALLOW' | 'REQUEST_USER_APPROVAL' | 'ABORT_AND_ALERT';
 }
 
+/** Programs the model may start without asking (no arguments). Override with MCCA_LAUNCH_ALLOW ("none" = always ask). */
+export const DEFAULT_LAUNCH_ALLOW = [
+  'xcalc', 'gnome-calculator', 'kcalc', 'galculator', 'qalculate-gtk', 'calc', 'calc.exe', 'Calculator',
+  'gedit', 'gnome-text-editor', 'kate', 'kwrite', 'mousepad', 'xed', 'pluma', 'leafpad', 'notepad', 'notepad.exe', 'TextEdit',
+  'libreoffice', 'soffice', 'xclock', 'xeyes',
+];
+
+/** Shells, interpreters and system tools: starting them directly would bypass the typed-text guardrails. */
+const LAUNCH_BLOCKED = new Set([
+  'sh', 'bash', 'zsh', 'fish', 'dash', 'ksh', 'csh', 'tcsh', 'cmd', 'powershell', 'pwsh', 'wscript', 'cscript', 'mshta',
+  'rundll32', 'regsvr32', 'reg', 'regedit', 'python', 'python3', 'py', 'node', 'deno', 'bun', 'perl', 'ruby', 'php', 'lua',
+  'osascript', 'sudo', 'su', 'doas', 'pkexec', 'runas', 'env', 'xargs', 'nohup', 'setsid', 'rm', 'del', 'dd', 'shred',
+  'shutdown', 'reboot', 'halt', 'poweroff', 'kill', 'pkill', 'killall', 'taskkill', 'format', 'diskpart', 'curl', 'wget',
+  'nc', 'ncat', 'netcat', 'ssh', 'scp', 'sftp', 'ftp', 'telnet', 'systemctl', 'launchctl', 'schtasks', 'crontab', 'at',
+  'bcdedit', 'vssadmin', 'wmic', 'certutil', 'bitsadmin', 'chmod', 'chown', 'fdisk', 'parted',
+]);
+
+/** Plain program name: letters, digits, space, . _ + - ; no path separators, quotes or shell syntax. */
+const LAUNCH_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$/;
+
+export function launchAllowList(env: NodeJS.ProcessEnv = process.env): string[] {
+  const raw = env.MCCA_LAUNCH_ALLOW;
+  if (raw === undefined || raw.trim() === '') return DEFAULT_LAUNCH_ALLOW;
+  if (/^(none|off|0|false)$/i.test(raw.trim())) return [];
+  return raw.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+/** Classifies a launch_app action: invalid or blocked names never run, allow-listed ones run, the rest need approval. */
+export function assessLaunch(app: string, args: string[] = [], env: NodeJS.ProcessEnv = process.env): ActivityRiskAssessment {
+  if (!LAUNCH_NAME.test(app)) {
+    return {
+      riskLevel: 'CRITICAL_BLOCKED',
+      category: 'CRITICAL_SYSTEM_DAMAGE',
+      reason: `"${app.slice(0, 80)}" is not a plain program name (paths and shell syntax are not allowed).`,
+      recommendedAction: 'ABORT_AND_ALERT',
+    };
+  }
+  const base = app.toLowerCase().replace(/\.(exe|com|bat|cmd|ps1|app)$/, '');
+  if (LAUNCH_BLOCKED.has(base) || /^python\d/.test(base) || /^mkfs(\.|$)/.test(base)) {
+    return {
+      riskLevel: 'CRITICAL_BLOCKED',
+      category: 'PRIVILEGE_ESCALATION',
+      reason: `Starting "${app}" directly is not allowed: shells, interpreters and system tools would bypass the guardrails.`,
+      recommendedAction: 'ABORT_AND_ALERT',
+    };
+  }
+  const allowed = launchAllowList(env).some((a) => a.toLowerCase() === app.toLowerCase());
+  if (allowed && args.length === 0) {
+    return { riskLevel: 'SAFE', reason: `Starting allow-listed program "${app}".`, recommendedAction: 'ALLOW' };
+  }
+  return {
+    riskLevel: 'REQUIRES_APPROVAL',
+    category: 'SECURITY_CONFIGURATION',
+    reason: args.length
+      ? `Start program "${app}" with ${args.length} argument(s).`
+      : `Start program "${app}" (not in the launch allow-list MCCA_LAUNCH_ALLOW).`,
+    recommendedAction: 'REQUEST_USER_APPROVAL',
+  };
+}
+
+/** Normalised key name for comparisons ("del" / "DELETE" -> "delete", "BackSpace" -> "backspace"). */
+function keyName(key: string): string {
+  const k = key.toLowerCase();
+  return k === 'del' ? 'delete' : k;
+}
+
 /**
  * RiskClassifier analyzes actions, typed text, commands, and target UI semantics
  * to identify potentially dangerous activities requiring operator approval.
@@ -115,17 +181,22 @@ export class RiskClassifier {
       }
     }
 
-    // 2. Inspect keyboard shortcuts
+    // 2. Inspect keyboard shortcuts (key names compared case-insensitively: planners send "delete", "Delete", "del")
     if (action.type === 'key_press') {
-      if (action.modifiers?.includes('Ctrl') && action.modifiers?.includes('Alt') && action.key === 'Delete') {
+      const mods = new Set((action.modifiers || []).map((m) => m.toLowerCase()));
+      const key = keyName(action.key);
+      if (mods.has('ctrl') && mods.has('alt') && (key === 'delete' || key === 'backspace')) {
         return {
           riskLevel: 'CRITICAL_BLOCKED',
           category: 'CRITICAL_SYSTEM_DAMAGE',
-          reason: 'Ctrl+Alt+Delete is strictly blocked.',
+          reason: key === 'delete' ? 'Ctrl+Alt+Delete is strictly blocked.' : 'Ctrl+Alt+Backspace (kills the X server) is strictly blocked.',
           recommendedAction: 'ABORT_AND_ALERT',
         };
       }
     }
+
+    // 2b. Program starts
+    if (action.type === 'launch_app') return assessLaunch(action.app, action.args ?? []);
 
     // 3. Inspect target UI element label for mouse clicks (e.g. "Submit Payment", "Delete Account")
     if (action.type === 'mouse_click' && targetContext?.targetElementLabel) {

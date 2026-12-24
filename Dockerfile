@@ -67,4 +67,4 @@ ENV SCREEN_RESOLUTION=1920x1080x24
 EXPOSE 6080 5900
 
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["node", "--experimental-strip-types", "bin/mcca.ts", "doctor"]
+CMD ["node", "--experimental-strip-types", "--disable-warning=ExperimentalWarning", "bin/mcca.ts", "doctor"]

@@ -217,6 +217,7 @@ export class ExecutionLoop {
           window,
           history,
           parameters: context.parameters,
+          platform: this.os.getPlatform(),
         }));
       } catch (err: any) {
         if (this.killSwitch.isEmergencyStopped()) return stopped(iteration);

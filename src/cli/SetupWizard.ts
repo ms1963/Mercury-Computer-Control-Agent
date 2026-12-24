@@ -214,7 +214,7 @@ export class SetupWizard {
 
       existingConfig.mcpServers.mcca = {
         command: process.execPath,
-        args: ['--experimental-strip-types', scriptPath, 'mcp']
+        args: ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', scriptPath, 'mcp']
       };
 
       fs.writeFileSync(targetPath, JSON.stringify(existingConfig, null, 2), 'utf8');

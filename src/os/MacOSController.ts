@@ -190,6 +190,12 @@ export class MacOSController extends BaseOSController {
   }
 
   public async executeAction(action: ActionPrimitive): Promise<void> {
+    if (action.type === 'launch_app') {
+      if (!(await this.launchApplication(action.app, action.args ?? []))) {
+        throw new Error(`Could not start "${action.app}" (not installed or not on PATH?).`);
+      }
+      return;
+    }
     if (action.type === 'wait') {
       await new Promise((r) => setTimeout(r, action.durationMs));
       return;

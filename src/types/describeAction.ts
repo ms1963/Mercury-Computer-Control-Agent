@@ -17,6 +17,8 @@ export function describeAction(a: ActionPrimitive): string {
       return `type ${a.text.length} characters`;
     case 'wait':
       return `wait ${a.durationMs} ms`;
+    case 'launch_app':
+      return `launch ${a.app}${a.args?.length ? ` ${a.args.map((x) => JSON.stringify(x)).join(' ')}` : ''}`;
     default:
       return a.type;
   }

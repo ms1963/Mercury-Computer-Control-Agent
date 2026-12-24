@@ -276,6 +276,12 @@ export class VirtualOSController extends BaseOSController {
 
   public async executeAction(action: ActionPrimitive): Promise<void> {
     this.actionHistory.push(action);
+    if (action.type === 'launch_app') {
+      if (!(await this.launchApplication(action.app, action.args ?? []))) {
+        throw new Error(`Could not start "${action.app}" (not installed or not on PATH?).`);
+      }
+      return;
+    }
 
     switch (action.type) {
       case 'mouse_move':

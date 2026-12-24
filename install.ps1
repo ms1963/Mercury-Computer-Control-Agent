@@ -64,7 +64,7 @@ if (Test-Path (Join-Path $InstallDir ".git")) {
 
 # 4. Generate mcca.cmd executable wrapper
 $CmdPath = Join-Path $BinDir "mcca.cmd"
-$ScriptContent = "@echo off`r`nnode --experimental-strip-types `"$InstallDir\bin\mcca.ts`" %*"
+$ScriptContent = "@echo off`r`nnode --experimental-strip-types --disable-warning=ExperimentalWarning `"$InstallDir\bin\mcca.ts`" %*"
 Set-Content -Path $CmdPath -Value $ScriptContent -Force
 
 Write-Host "`n🎉 MCCA successfully installed for Windows!" -ForegroundColor Green

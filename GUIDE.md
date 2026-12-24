@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.5.2)
+# MCCA User & Developer Guide (v0.5.3)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)
@@ -92,6 +92,7 @@ await agent.deleteMemory('vpn-steps');
 
 - **Emergency stop**: global hotkey Ctrl+Alt+Escape in every window (`MCCA_STOP_HOTKEY`, `off` disables; X11 via `xinput`/`xmodmap`, Windows via PowerShell, macOS via JXA; Windows/macOS not verified live), Ctrl+C / SIGINT / SIGTERM, `touch ~/.mcca/STOP` (checked before every action), web Stop button, MCP `mcca_stop`.
 - **Approvals**: terminal prompt in `mcca run`, browser card in `mcca web`, or your own `approvalHandler`.
+- **Starting programs**: the planner's `launch` action (`{"type":"launch","app":"xcalc"}`) starts a program by plain name through the controller (`spawn` without a shell on Linux, `open -a` on macOS, `Start-Process` on Windows). Shells, interpreters and system tools are blocked; allow-listed programs (default: calculators, simple editors, LibreOffice; `MCCA_LAUNCH_ALLOW`) start without asking; others and any launch with arguments need approval.
 - **Audit**: `~/.mcca/audit/audit.jsonl`, SHA-256 hash chain, Ed25519 signatures; `mcca audit` verifies it.
 - **Vault**: AES-256-GCM, `~/.mcca/vault.json`; key from `MCCA_VAULT_KEY` or `~/.mcca/vault.key` (random, 0600).
 - **PII**: `PIIScanner` detects and redacts private keys, JWTs, API keys, passwords, SSNs, card numbers, IBANs, e-mail addresses and phone numbers in text; `PIIRedactor` blanks regions in PNG screenshots. Both are library components; screenshots sent to the model are currently not redacted automatically.

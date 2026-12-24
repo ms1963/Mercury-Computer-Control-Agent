@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA Installation Guide (v0.5.2)
+# MCCA Installation Guide (v0.5.3)
 
 ## 1. Requirements
 
@@ -41,7 +41,7 @@ The installer checks Node.js, clones (or updates) the repository in `~/.mcca/rep
 ### Option B: clone a release
 
 ```bash
-git clone --branch v0.5.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.5.3 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install
 alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
@@ -49,7 +49,7 @@ alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
 
 ### Option C: release archive
 
-Download `mcca-v0.5.2-unix.tar.gz` (Linux/macOS) or `mcca-v0.5.2-windows.zip` (Windows) from the [v0.5.2 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.5.2) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.5.2.zip` contains the full repository including tests.
+Download `mcca-v0.5.3-unix.tar.gz` (Linux/macOS) or `mcca-v0.5.3-windows.zip` (Windows) from the [v0.5.3 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.5.3) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.5.3.zip` contains the full repository including tests.
 
 ## 3. Configure a model
 

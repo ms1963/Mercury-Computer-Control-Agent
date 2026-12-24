@@ -184,6 +184,12 @@ export class LinuxController extends BaseOSController {
   }
 
   public async executeAction(action: ActionPrimitive): Promise<void> {
+    if (action.type === 'launch_app') {
+      if (!(await this.launchApplication(action.app, action.args ?? []))) {
+        throw new Error(`Could not start "${action.app}" (not installed or not on PATH?).`);
+      }
+      return;
+    }
     const xdo = async (args: string[]) => ensureOk(await this.run('xdotool', args), `xdotool ${args[0]}`);
     switch (action.type) {
       case 'mouse_move':

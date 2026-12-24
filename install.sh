@@ -72,7 +72,7 @@ fi
 WRAPPER_SCRIPT="${BIN_DIR}/mcca"
 cat << WRAPPER > "${WRAPPER_SCRIPT}"
 #!/usr/bin/env bash
-exec node --experimental-strip-types "${INSTALL_DIR}/bin/mcca.ts" "\$@"
+exec node --experimental-strip-types --disable-warning=ExperimentalWarning "${INSTALL_DIR}/bin/mcca.ts" "\$@"
 WRAPPER
 chmod +x "${WRAPPER_SCRIPT}"
 

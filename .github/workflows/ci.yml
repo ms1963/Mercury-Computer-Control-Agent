@@ -84,6 +84,12 @@ jobs:
           grep -q '^# pass 1' hotkey.log
           grep -q '^# skipped 0' hotkey.log
 
+      - name: Live launch-application test (must run, not skip)
+        run: |
+          node --test --experimental-strip-types --test-name-pattern='LIVE X11' tests/launch_and_key_guards.test.ts 2>&1 | tee launch.log
+          grep -q '^# pass 1' launch.log
+          grep -q '^# skipped 0' launch.log
+
       - name: Full suite with a display
         timeout-minutes: 10
         run: node --test --test-timeout=120000 --experimental-strip-types tests/*.test.ts

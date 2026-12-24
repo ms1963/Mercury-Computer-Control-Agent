@@ -11,10 +11,10 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.5.2** (see [CHANGELOG.md](CHANGELOG.md)).
+Current release: **v0.5.3** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ```bash
-git clone --branch v0.5.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.5.3 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
@@ -163,7 +163,8 @@ Security: the server binds 127.0.0.1 only, every API call needs the per-start to
 ## Safety: guardrails, approvals, emergency stop, audit log
 
 - **Goal gate**: clearly destructive or exfiltrating goals are refused before any action.
-- **Action guardrails**: each proposed action is classified; risky actions (e.g. typing into a terminal, deleting) need operator approval in the terminal, the web console or through your own handler. No answer within the timeout counts as deny.
+- **Action guardrails**: each proposed action is classified; risky actions (e.g. typing into a terminal, deleting) need operator approval in the terminal, the web console or through your own handler. No answer within the timeout counts as deny. Ctrl+Alt+Delete and Ctrl+Alt+Backspace are always blocked.
+- **Starting programs**: the model can start an application by name (`launch` action, e.g. `xcalc`, `libreoffice`, `notepad`). Plain names only, no paths or shell syntax; shells, interpreters and system tools (`bash`, `cmd`, `powershell`, `python`, `sudo`, `rm`, `curl`, ...) are always blocked. Calculators, simple text editors and LibreOffice start without asking; anything else, and any launch with arguments, needs operator approval. Set your own list with `MCCA_LAUNCH_ALLOW=xcalc,firefox` or `MCCA_LAUNCH_ALLOW=none` to always ask.
 - **Emergency stop**: the global hotkey **Ctrl+Alt+Escape** works in every window while a task runs (change it with `MCCA_STOP_HOTKEY`, e.g. `Ctrl+Shift+F12`, or `off`); MCCA prints at task start whether it is active, and `mcca doctor` checks it. Linux X11 needs `xinput` and `xmodmap`; Windows uses PowerShell; macOS may ask for Input Monitoring permission. Also Ctrl+C (SIGINT/SIGTERM), `touch ~/.mcca/STOP` (checked before every action), the web console Stop button, or the MCP tool `mcca_stop`.
 - **Audit log**: every task, action and decision is appended to `~/.mcca/audit/audit.jsonl`, hash-chained and signed with Ed25519. `mcca audit` verifies chain and signatures.
 - **Vault**: secrets are encrypted with AES-256-GCM in `~/.mcca/vault.json`; the key comes from `MCCA_VAULT_KEY` or a random key in `~/.mcca/vault.key` (0600).
@@ -205,7 +206,7 @@ CI runs typecheck, lint and the suite on Ubuntu, macOS and Windows, plus the `li
 
 ## Known limitations
 
-- The planner has no "launch application" action: on a bare X server without a launcher, terminal or window manager the model cannot start programs. A normal desktop session works.
+- Only the JSON vision planner can start programs (`launch` action); the native Anthropic/OpenAI computer-use planners act through the visible desktop only.
 - Windows, macOS, the direct Anthropic/OpenAI computer-use APIs, real audio devices and the Docker image are not verified live (see [Project status](#project-status)).
 - Native Wayland input is not supported; use XWayland.
 - Model quality decides task success; always keep approvals on for risky work.

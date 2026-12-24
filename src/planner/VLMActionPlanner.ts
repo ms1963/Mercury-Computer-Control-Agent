@@ -33,6 +33,9 @@ Actions:
   {"type":"type","text":"text to type"}
   {"type":"key","key":"enter" | "ctrl+s" | "alt+f4" | "escape" | ...}
   {"type":"wait","ms":MILLISECONDS}
+  {"type":"launch","app":"program name","args":["optional"]}   start an application by its program name
+      (e.g. "xcalc", "gnome-calculator", "libreoffice", "notepad", "Calculator"); no paths, no shell commands.
+      Use it when the app is not visible and there is no launcher; then wait for its window. May need operator approval.
 Rules:
 - Only declare "done" after the screenshot confirms the goal is complete.
 - Declare "fail" if the goal is impossible, unsafe, or needs information you do not have. Never guess passwords.
@@ -59,6 +62,7 @@ export class VLMActionPlanner implements IActionPlanner {
   private userText(obs: PlannerObservation): string {
     const lines = [`Goal: ${obs.goal}`, `Step ${obs.step} of at most ${obs.maxSteps}. Screenshot size: ${obs.width}x${obs.height}.`];
     lines.push(`Focused window: "${obs.window.title}" (${obs.window.processName || obs.window.ownerProcess}).`);
+    if (obs.platform) lines.push(`Operating system: ${obs.platform}.`);
     if (obs.parameters && Object.keys(obs.parameters).length) lines.push(`Parameters: ${JSON.stringify(obs.parameters)}`);
     const recent = obs.history.slice(-8);
     if (recent.length) {
@@ -187,6 +191,17 @@ export function toPrimitive(a: any): ActionPrimitive {
     }
     case 'wait':
       return { type: 'wait', durationMs: Math.min(10000, Math.max(0, num(a.ms ?? 1000, 'ms'))) };
+    case 'launch':
+    case 'launch_app':
+    case 'open_app': {
+      const app = typeof a.app === 'string' ? a.app.trim() : '';
+      if (!app) throw new PlannerError('Action "launch" needs an "app" string.');
+      if (a.args !== undefined && (!Array.isArray(a.args) || a.args.some((x: unknown) => typeof x !== 'string'))) {
+        throw new PlannerError('Action "launch": "args" must be an array of strings.');
+      }
+      const args = (a.args as string[] | undefined)?.slice(0, 8);
+      return args?.length ? { type: 'launch_app', app, args } : { type: 'launch_app', app };
+    }
     default:
       throw new PlannerError(`Unknown action type "${a?.type}".`);
   }
