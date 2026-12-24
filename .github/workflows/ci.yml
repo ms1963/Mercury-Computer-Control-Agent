@@ -2,7 +2,7 @@ name: MCCA Continuous Integration
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev-roadmap ]
   pull_request:
     branches: [ main ]
 
@@ -26,6 +26,9 @@ jobs:
 
       - name: Install Dependencies
         run: npm install --no-audit
+
+      - name: Type-check
+        run: npm run typecheck
 
       - name: Run Complete MCCA Test Suite
         run: npm test
