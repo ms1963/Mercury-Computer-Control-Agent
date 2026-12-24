@@ -5,6 +5,7 @@ import type {
   VLMWindowAnalysisRequest,
   VLMWindowAnalysisResponse,
 } from './IVLMProvider.ts';
+import { isMockMode, VLMUnavailableError } from './MockMode.ts';
 
 export interface OpenAIVLMConfig {
   apiKey?: string;
@@ -21,7 +22,7 @@ export class OpenAIVLMProvider implements IVLMProvider {
   private baseUrl: string;
 
   constructor(config: OpenAIVLMConfig = {}) {
-    this.apiKey = config.apiKey || process.env.OPENAI_API_KEY || 'mock-openai-key';
+    this.apiKey = config.apiKey || process.env.OPENAI_API_KEY || '';
     this.model = config.model || 'gpt-4o';
     this.baseUrl = config.baseUrl || 'https://api.openai.com/v1/chat/completions';
   }
@@ -31,6 +32,7 @@ export class OpenAIVLMProvider implements IVLMProvider {
   }
 
   public async groundTarget(request: VLMGroundingRequest): Promise<VLMGroundingResponse> {
+    let lastError = '';
     if (this.apiKey && !this.apiKey.startsWith('mock-')) {
       try {
         const base64Img = request.screenshot.toString('base64');
@@ -80,11 +82,15 @@ export class OpenAIVLMProvider implements IVLMProvider {
             };
           }
         }
-      } catch {
-        // Fallback on network/auth failure
+      } catch (err: any) {
+        lastError = err?.message || String(err);
       }
     }
 
+    if (!isMockMode(this.apiKey)) {
+      throw new VLMUnavailableError(this.getProviderName(), lastError || (this.apiKey ? 'the model returned no usable coordinates' : 'no API key configured (set it with "mcca setup")'));
+    }
+    // Explicit mock mode (tests): deterministic fake coordinates.
     return {
       x: 650,
       y: 275,
@@ -95,6 +101,9 @@ export class OpenAIVLMProvider implements IVLMProvider {
   }
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
+    if (!isMockMode(this.apiKey)) {
+      throw new VLMUnavailableError(this.getProviderName(), 'window analysis is not implemented for this provider; MCCA plans actions with src/planner instead');
+    }
     return {
       summary: `GPT-4o analyzed window "${request.windowTitle || 'GUI'}"`,
       detectedElements: [

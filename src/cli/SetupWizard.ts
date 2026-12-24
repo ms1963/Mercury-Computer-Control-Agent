@@ -1,9 +1,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as os from 'node:os';
 import * as http from 'node:http';
 import * as readline from 'node:readline/promises';
 import { I18nEngine, t } from '../i18n/I18nEngine.ts';
+import { mccaHome } from '../config/paths.ts';
 
 export interface MCCAConfig {
   locale: 'en' | 'de';
@@ -22,7 +24,7 @@ export class SetupWizard {
   private configPath: string;
 
   constructor(customConfigDir?: string) {
-    this.configDir = customConfigDir || path.join(os.homedir(), '.mcca');
+    this.configDir = customConfigDir || mccaHome();
     this.configPath = path.join(this.configDir, 'config.json');
   }
 
@@ -276,7 +278,7 @@ export class SetupWizard {
         existingConfig.mcpServers = {};
       }
 
-      const scriptPath = path.resolve(path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'bin', 'mcca.ts'));
+      const scriptPath = fileURLToPath(new URL('../../bin/mcca.ts', import.meta.url));
 
       existingConfig.mcpServers['mcca'] = {
         command: 'node',

@@ -74,6 +74,23 @@ export class EnterpriseSafetyGuardrailsEngine {
     this.approvalHandler = handler;
   }
 
+  /**
+   * Asks the operator to approve a whole goal or another non-primitive operation.
+   * Uses the configured approval handler (default: deny) and records the decision in the audit log.
+   */
+  public async requestApproval(req: { reason: string; category?: DangerCategory; action?: ActionPrimitive }): Promise<boolean> {
+    const request: UserApprovalRequest = {
+      requestId: `appr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: Date.now(),
+      category: req.category,
+      reason: req.reason,
+      action: req.action || { type: 'wait', durationMs: 0 },
+    };
+    const approved = await this.approvalHandler(request);
+    this.auditLogger.log(approved ? 'GOAL_APPROVED' : 'GOAL_DENIED', { requestId: request.requestId, reason: req.reason });
+    return approved;
+  }
+
   public getPIIScanner(): PIIScanner {
     return this.piiScanner;
   }

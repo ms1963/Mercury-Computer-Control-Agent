@@ -5,6 +5,7 @@ import type {
   VLMWindowAnalysisRequest,
   VLMWindowAnalysisResponse,
 } from './IVLMProvider.ts';
+import { isMockMode, VLMUnavailableError } from './MockMode.ts';
 
 export interface ClaudeVLMConfig {
   apiKey?: string;
@@ -21,7 +22,7 @@ export class ClaudeVLMProvider implements IVLMProvider {
   private baseUrl: string;
 
   constructor(config: ClaudeVLMConfig = {}) {
-    this.apiKey = config.apiKey || process.env.ANTHROPIC_API_KEY || 'mock-anthropic-key';
+    this.apiKey = config.apiKey || process.env.ANTHROPIC_API_KEY || '';
     this.model = config.model || 'claude-3-5-sonnet-20241022';
     this.baseUrl = config.baseUrl || 'https://api.anthropic.com/v1/messages';
   }
@@ -31,6 +32,7 @@ export class ClaudeVLMProvider implements IVLMProvider {
   }
 
   public async groundTarget(request: VLMGroundingRequest): Promise<VLMGroundingResponse> {
+    let lastError = '';
     // If running in live network mode with real key, this performs the fetch call.
     // For local/test and fallback safety, it structures the exact payload and resolves.
     if (this.apiKey && !this.apiKey.startsWith('mock-')) {
@@ -97,12 +99,16 @@ export class ClaudeVLMProvider implements IVLMProvider {
             };
           }
         }
-      } catch {
-        // Fall through to deterministic grounding fallback
+      } catch (err: any) {
+        lastError = err?.message || String(err);
       }
     }
 
     // Deterministic fallback grounding
+    if (!isMockMode(this.apiKey)) {
+      throw new VLMUnavailableError(this.getProviderName(), lastError || (this.apiKey ? 'the model returned no usable coordinates' : 'no API key configured (set it with "mcca setup")'));
+    }
+    // Explicit mock mode (tests): deterministic fake coordinates.
     return {
       x: 650,
       y: 275,
@@ -113,6 +119,9 @@ export class ClaudeVLMProvider implements IVLMProvider {
   }
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
+    if (!isMockMode(this.apiKey)) {
+      throw new VLMUnavailableError(this.getProviderName(), 'window analysis is not implemented for this provider; MCCA plans actions with src/planner instead');
+    }
     return {
       summary: `Active window "${request.windowTitle || 'Application'}" analyzed via Claude Vision.`,
       detectedElements: [

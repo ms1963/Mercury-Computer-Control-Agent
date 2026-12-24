@@ -1,6 +1,11 @@
+import { defaultDocumentPath } from '../config/paths.ts';
 import type { SOPStep } from '../types/task.ts';
 import { type ISearchProvider, MockSearchProvider } from './WebSearchRetriever.ts';
 
+/**
+ * Demo-only SOP template for the simulated Word business-letter scenario.
+ * Real tasks are planned step by step by the model-driven ExecutionLoop (see src/planner).
+ */
 export class SOPSynthesizer {
   private searchProvider: ISearchProvider;
 
@@ -37,7 +42,7 @@ export class SOPSynthesizer {
         expectedUIAnchor: 'Save dialog',
         actionSequence: [
           { type: 'key_press', key: 's', modifiers: ['Ctrl'] },
-          { type: 'key_type_text', text: '/home/michael/documents/mybusinessletter.docx' },
+          { type: 'key_type_text', text: defaultDocumentPath('mybusinessletter.docx') },
           { type: 'key_press', key: 'Enter' },
         ],
       },

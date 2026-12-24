@@ -1,4 +1,6 @@
 import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import { mccaPath } from '../../config/paths.ts';
 import type { IOSController } from '../../os/IOSController.ts';
 
 export interface VaultSecretEntry {
@@ -18,8 +20,24 @@ export class CredentialVault {
   private entries: Map<string, VaultSecretEntry> = new Map();
 
   constructor(masterSecret?: string) {
-    const rawSecret = masterSecret || process.env.MCCA_VAULT_KEY || 'mcca-enterprise-default-vault-key-32b!';
+    const rawSecret = masterSecret || process.env.MCCA_VAULT_KEY || CredentialVault.loadOrCreateKeyFile();
     this.masterKey = crypto.createHash('sha256').update(rawSecret).digest();
+  }
+
+  /**
+   * There is deliberately no built-in default key. Without an explicit secret or
+   * MCCA_VAULT_KEY, a random 256-bit key is generated once and stored in
+   * ~/.mcca/vault.key with permissions 0600.
+   */
+  public static loadOrCreateKeyFile(keyFile: string = mccaPath('vault.key')): string {
+    if (fs.existsSync(keyFile)) {
+      const existing = fs.readFileSync(keyFile, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+      throw new Error(`Vault key file ${keyFile} is too short or corrupt; delete it or set MCCA_VAULT_KEY.`);
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(keyFile, generated + '\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    return generated;
   }
 
   public storeSecret(key: string, plainTextValue: string): void {

@@ -62,15 +62,8 @@ export class DefaultVLMProvider implements IVLMProvider {
       // Non-JSON standard image
     }
 
-    // Default heuristic center fallback
-    return {
-      found: true,
-      role: 'button',
-      label: targetDescription,
-      box: { ymin: 400, xmin: 400, ymax: 500, xmax: 600 },
-      clickPoint: { x: 500, y: 450 },
-      confidence: 0.85,
-    };
+    // No silent guessing: an element that cannot be located is reported as not found.
+    return { found: false, label: targetDescription, confidence: 0 };
   }
 }
 

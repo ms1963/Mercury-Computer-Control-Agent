@@ -1,4 +1,5 @@
 import { BaseOSController } from './BaseOSController.ts';
+import { defaultDocumentPath } from '../config/paths.ts';
 import type { ActionPrimitive, BoundingBox } from '../types/action.ts';
 import type { ScreenCapture, WindowInfo, UIElement } from '../types/perception.ts';
 import * as crypto from 'node:crypto';
@@ -383,7 +384,7 @@ export class VirtualOSController extends BaseOSController {
   }
 
   private finalizeSave(activeApp: VirtualAppState): void {
-    const rawPath = activeApp.internalState.pendingSavePath || '/home/michael/documents/mybusinessletter.docx';
+    const rawPath = activeApp.internalState.pendingSavePath || defaultDocumentPath('mybusinessletter.docx');
     activeApp.internalState.currentSavePath = rawPath;
     activeApp.internalState.stage = 'saved';
 

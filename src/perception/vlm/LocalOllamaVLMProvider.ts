@@ -5,6 +5,7 @@ import type {
   VLMWindowAnalysisRequest,
   VLMWindowAnalysisResponse,
 } from './IVLMProvider.ts';
+import { isMockMode, VLMUnavailableError } from './MockMode.ts';
 
 export interface OllamaVLMConfig {
   baseUrl?: string; // default: 'http://localhost:11434/api/chat'
@@ -29,7 +30,8 @@ export class LocalOllamaVLMProvider implements IVLMProvider {
   }
 
   public async groundTarget(request: VLMGroundingRequest): Promise<VLMGroundingResponse> {
-    try {
+    let lastError = '';
+    if (!isMockMode()) try {
       const base64Img = request.screenshot.toString('base64');
       const payload = {
         model: this.model,
@@ -45,7 +47,7 @@ export class LocalOllamaVLMProvider implements IVLMProvider {
       };
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000);
+      const timeoutId = setTimeout(() => controller.abort(), 60000);
 
       const res = await fetch(this.baseUrl, {
         method: 'POST',
@@ -69,9 +71,12 @@ export class LocalOllamaVLMProvider implements IVLMProvider {
           };
         }
       }
-    } catch {
-      // Local host offline or timed out; fall back gracefully
+      lastError = res.ok ? 'the model returned no usable coordinates' : `HTTP ${res.status}`;
+    } catch (err: any) {
+      lastError = `Ollama at ${this.baseUrl} is not reachable (${err?.message || err})`;
     }
+    if (!isMockMode()) throw new VLMUnavailableError(this.getProviderName(), lastError);
+    // Explicit mock mode (tests): deterministic fake coordinates.
 
     return {
       x: 650,
@@ -83,6 +88,9 @@ export class LocalOllamaVLMProvider implements IVLMProvider {
   }
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
+    if (!isMockMode()) {
+      throw new VLMUnavailableError(this.getProviderName(), 'window analysis is not implemented for this provider; MCCA plans actions with src/planner instead');
+    }
     return {
       summary: `On-premise VLM analyzed "${request.windowTitle || 'Local App'}"`,
       detectedElements: [

@@ -44,6 +44,11 @@ export class ScreenCapturer {
     return capture;
   }
 
+  /** Records a capture obtained elsewhere (e.g. captureActiveWindow) as the latest observation. */
+  public recordCapture(capture: ScreenCapture): void {
+    this.lastCapture = capture;
+  }
+
   public hasScreenChanged(newCapture: ScreenCapture): boolean {
     if (!this.lastCapture) return true;
     return this.lastCapture.perceptualHash !== newCapture.perceptualHash;

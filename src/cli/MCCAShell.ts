@@ -1,4 +1,5 @@
 import { ObservationalLearningEngine } from '../learning/observation/ObservationalLearningEngine.ts';
+import { defaultDocumentPath } from '../config/paths.ts';
 import { FastPersistentMemoryStore } from '../learning/storage/FastPersistentMemoryStore.ts';
 import * as readline from 'node:readline';
 import { VirtualOSController } from '../os/VirtualOSController.ts';
@@ -86,7 +87,7 @@ export class MCCAShell {
           goal: rest,
           maxIterations: 10,
           environment: 'desktop',
-          parameters: { targetPath: '/home/michael/documents/mybusinessletter.docx' }
+          parameters: { targetPath: defaultDocumentPath('mybusinessletter.docx') }
         });
         return [
           `Task Execution: ${result.success ? 'SUCCESS' : 'FAILED'}`,

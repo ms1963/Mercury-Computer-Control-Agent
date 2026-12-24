@@ -5,6 +5,7 @@ import type {
   VLMWindowAnalysisRequest,
   VLMWindowAnalysisResponse,
 } from './IVLMProvider.ts';
+import { isMockMode, VLMUnavailableError } from './MockMode.ts';
 
 export interface OpenRouterVLMConfig {
   apiKey?: string;
@@ -27,7 +28,7 @@ export class OpenRouterVLMProvider implements IVLMProvider {
   private siteName: string;
 
   constructor(config: OpenRouterVLMConfig = {}) {
-    this.apiKey = config.apiKey || process.env.OPENROUTER_API_KEY || 'mock-openrouter-key';
+    this.apiKey = config.apiKey || process.env.OPENROUTER_API_KEY || '';
     this.model = config.model || process.env.OPENROUTER_MODEL || 'anthropic/claude-3.5-sonnet';
     this.baseUrl = config.baseUrl || 'https://openrouter.ai/api/v1/chat/completions';
     this.siteUrl = config.siteUrl || 'https://github.com/mcca-agent/mcca';
@@ -43,6 +44,7 @@ export class OpenRouterVLMProvider implements IVLMProvider {
   }
 
   public async groundTarget(request: VLMGroundingRequest): Promise<VLMGroundingResponse> {
+    let lastError = '';
     if (this.apiKey && !this.apiKey.startsWith('mock-')) {
       try {
         const base64Img = request.screenshot.toString('base64');
@@ -100,12 +102,16 @@ export class OpenRouterVLMProvider implements IVLMProvider {
             };
           }
         }
-      } catch {
-        // Fall back gracefully on network or auth errors
+      } catch (err: any) {
+        lastError = err?.message || String(err);
       }
     }
 
     // High-confidence simulated fallback for offline/test environments
+    if (!isMockMode(this.apiKey)) {
+      throw new VLMUnavailableError(this.getProviderName(), lastError || (this.apiKey ? 'the model returned no usable coordinates' : 'no API key configured (set it with "mcca setup")'));
+    }
+    // Explicit mock mode (tests): deterministic fake coordinates.
     return {
       x: 720,
       y: 310,
@@ -116,6 +122,9 @@ export class OpenRouterVLMProvider implements IVLMProvider {
   }
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
+    if (!isMockMode(this.apiKey)) {
+      throw new VLMUnavailableError(this.getProviderName(), 'window analysis is not implemented for this provider; MCCA plans actions with src/planner instead');
+    }
     return {
       summary: `OpenRouter (${this.model}) visual window analysis for "${request.windowTitle || 'Desktop Canvas'}"`,
       detectedElements: [

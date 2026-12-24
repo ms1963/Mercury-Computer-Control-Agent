@@ -5,6 +5,7 @@ import type {
   VLMWindowAnalysisRequest,
   VLMWindowAnalysisResponse,
 } from './IVLMProvider.ts';
+import { isMockMode, VLMUnavailableError } from './MockMode.ts';
 
 export type SupportedLLMProvider =
   | 'openrouter'
@@ -149,7 +150,9 @@ export class UniversalLLMProvider implements IVLMProvider {
   }
 
   public async groundTarget(request: VLMGroundingRequest): Promise<VLMGroundingResponse> {
-    if (this.apiKey && !this.apiKey.startsWith('mock-')) {
+    let lastError = '';
+    const isLocal = ['ollama', 'lmstudio', 'mlx', 'vllm', 'custom', 'meta'].includes(String(this.providerType));
+    if (!isMockMode(this.apiKey) && (this.apiKey || isLocal)) {
       try {
         const base64Img = request.screenshot.toString('base64');
         const width = request.displayBounds?.width || 1920;
@@ -194,6 +197,7 @@ export class UniversalLLMProvider implements IVLMProvider {
           body: JSON.stringify(payload),
         });
 
+        if (!res.ok) lastError = `HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`;
         if (res.ok) {
           const data = (await res.json()) as any;
           const content = data.choices?.[0]?.message?.content || '{}';
@@ -208,12 +212,16 @@ export class UniversalLLMProvider implements IVLMProvider {
             };
           }
         }
-      } catch {
-        // Fall back gracefully to deterministic local coordinates
+      } catch (err: any) {
+        lastError = err?.message || String(err);
       }
     }
 
     // High-precision simulated fallback for air-gapped/test modes
+    if (!isMockMode(this.apiKey)) {
+      throw new VLMUnavailableError(this.getProviderName(), lastError || (this.apiKey ? 'the model returned no usable coordinates' : (isLocal ? 'local model server did not answer' : 'no API key configured (set it with "mcca setup")')));
+    }
+    // Explicit mock mode (tests): deterministic fake coordinates.
     return {
       x: 640,
       y: 360,
@@ -224,6 +232,9 @@ export class UniversalLLMProvider implements IVLMProvider {
   }
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
+    if (!isMockMode(this.apiKey)) {
+      throw new VLMUnavailableError(this.getProviderName(), 'window analysis is not implemented for this provider; MCCA plans actions with src/planner instead');
+    }
     return {
       summary: `${this.getProviderName()} window analysis for "${request.windowTitle || 'Desktop Canvas'}"`,
       detectedElements: [

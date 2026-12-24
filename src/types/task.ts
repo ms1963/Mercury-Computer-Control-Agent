@@ -35,4 +35,10 @@ export interface TaskResult {
   auditSignature?: string;
   generatedArtifactPath?: string;
   eventsCount: number;
+  /** True when the task ran against the simulated (virtual) desktop, not a real one. */
+  simulated?: boolean;
+  /** True when the safety policy or the operator refused the goal or its actions. */
+  blocked?: boolean;
+  /** True when the emergency kill switch stopped the task. */
+  aborted?: boolean;
 }
