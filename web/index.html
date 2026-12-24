@@ -119,6 +119,8 @@
   .tab .count { font-size: 11px; color: var(--faint); margin-left: 4px; }
   .tabpanel { padding: 12px 16px 16px; max-height: 460px; overflow: auto; }
   table { width: 100%; border-collapse: collapse; }
+  td.nowrap { white-space: nowrap; }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-size: 12px; font-weight: 600; position: sticky; top: 0; background: var(--panel); }
   td.wrap { word-break: break-word; }
@@ -507,7 +509,7 @@
         const reuse = el('button', { class: 'btn sm ghost', type: 'button', title: 'Use this goal again', text: '↺' });
         reuse.setAttribute('aria-label', `Use goal again: ${h.goal}`);
         reuse.addEventListener('click', () => { $('goal').value = h.goal; $('goal').focus(); });
-        tb.append(el('tr', {}, el('td', {}, el('span', { class: `tag ${cls}`, text: h.outcome })), el('td', { class: 'wrap' }, el('div', { text: h.goal }), el('div', { class: 'muted', text: h.message })), el('td', { class: 'muted', text: `${fmtDate(h.startedAt)} · ${fmtDur(h.finishedAt - h.startedAt)}` }), el('td', {}, reuse)));
+        tb.append(el('tr', {}, el('td', {}, el('span', { class: `tag ${cls}`, text: h.outcome })), el('td', { class: 'wrap' }, el('div', { text: h.goal }), el('div', { class: 'muted clamp', text: h.message, title: h.message })), el('td', { class: 'muted nowrap' }, el('div', { text: fmtDate(h.startedAt) }), el('div', { text: fmtDur(h.finishedAt - h.startedAt) })), el('td', {}, reuse)));
       }
       $('p-history').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'Result' }), el('th', { text: 'Goal' }), el('th', { text: 'When' }), el('th', {}, el('span', { class: 'sr-only', text: 'Actions' })))), tb));
     } catch {}

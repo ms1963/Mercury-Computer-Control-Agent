@@ -2,129 +2,90 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA Installation & Deployment Guide 🛠
+# MCCA Installation Guide (v0.5.0)
 
-This guide outlines prerequisites, installation steps, native system dependencies, and verification procedures for deploying the Mercury Computer Control Agent (MCCA).
+## 1. Requirements
 
----
+- **Node.js 22.6 or newer** (`node -v`). MCCA has no runtime dependencies; `npm install` only fetches the dev tools (TypeScript, Biome).
+- **git** for the clone or the installer.
+- Per operating system:
 
-## 1. System Requirements
+| OS | Required | Optional |
+|---|---|---|
+| Linux (X11) | X11 session with `DISPLAY`, `xdotool`, ImageMagick (`import`) or `scrot`/`gnome-screenshot` | `xinput` + `xmodmap` (`mcca observe`), `tesseract-ocr`, `xclip`/`xsel`, `Xvfb` (headless), `arecord`/`sox`/`ffmpeg` (voice) |
+| Linux (Wayland) | XWayland with `DISPLAY` set (native Wayland input is not supported) | `wl-copy`/`wl-paste` |
+| Windows 10/11 | Windows PowerShell | Tesseract, `ffmpeg` |
+| macOS | Accessibility + Screen Recording permission for your terminal (System Settings → Privacy & Security) | `brew install tesseract sox` |
 
-* **Node.js:** v22.6.0 or higher (supports native TypeScript stripping `--experimental-strip-types` and built-in `node:sqlite`).
-* **Operating Systems:**
-  * Linux (X11 / Wayland)
-  * macOS 12+ (Monterey, Ventura, Sonoma, Sequoia)
-  * Microsoft Windows 10 / 11 / Server 2022
-* **Hardware:**
-  * Minimum: 2 CPU cores, 4 GB RAM.
-  * Recommended: 4+ CPU cores, 16 GB RAM (especially when operating multi-monitor topologies with local Ollama VLMs).
+Debian/Ubuntu in one line:
 
----
-
-## 2. Installation Steps
-
-### Clone & Install Dependencies
 ```bash
-git clone https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+sudo apt install xdotool imagemagick xinput x11-xserver-utils tesseract-ocr xclip xvfb
+```
+
+Windows and macOS controllers are implemented but **not verified live** on real desktops yet.
+
+## 2. Install
+
+### Option A: installer (global `mcca` command)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main/install.sh | bash
+```
+```powershell
+irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main/install.ps1 | iex
+```
+
+The installer checks Node.js, clones (or updates) the repository in `~/.mcca/repo` and creates the `mcca` launcher (`~/.local/bin` on macOS/Linux; make sure it is on your `PATH`).
+
+### Option B: clone a release
+
+```bash
+git clone --branch v0.5.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install
+alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
 ```
 
-### Verify System Health
-Run the automated test runner to verify all subsystems:
+### Option C: release archive
+
+Download `mcca-v0.5.0-unix.tar.gz` (Linux/macOS) or `mcca-v0.5.0-windows.zip` (Windows) from the [v0.5.0 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.5.0) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.5.0.zip` contains the full repository including tests.
+
+## 3. Configure a model
+
 ```bash
-npm test
-```
-Expected output:
-```text
-# tests 134
-# suites 42
-# pass 134
-# fail 0
+mcca setup                                   # interactive
+mcca setup --provider openrouter --key sk-or-...   # non-interactive
+mcca config                                  # show the result (key masked)
 ```
 
----
+This writes `~/.mcca/config.json` and `~/.mcca/.env` (both 0600). Local servers (Ollama, LM Studio, MLX, vLLM) need no key. Templates for `~/.mcca/.env`: `env.example`, `env.openrouter.example`, `env.ollama.example`.
 
-## 3. Optional Native OS Bindings
+## 4. Check the installation
 
-While MCCA includes a high-fidelity **Virtual OS Controller** (`VirtualOSController.ts`) out-of-the-box for headless testing and containerized CI/CD, production native desktop deployment can utilize native hardware bridges:
-
-### Native Mouse & Keyboard Control
 ```bash
-npm install @nut-tree/nut-js
-# or
-npm install robotjs
+mcca doctor            # desktop, real screenshot, tools, configuration, audit log
+mcca doctor --online   # additionally sends one short request to the model
+mcca demo              # the model opens a calculator and computes 6*7 on your desktop
 ```
 
-### Local Tesseract OCR Engine (Fallback)
+Headless Linux: `Xvfb :99 -screen 0 1600x900x24 & export DISPLAY=:99` (plus a terminal or window manager, e.g. `xterm &`, so the model can start programs).
+
+## 5. Run the tests (from a clone)
+
 ```bash
-# Ubuntu / Debian
-sudo apt-get install -y tesseract-ocr libtesseract-dev
-
-# macOS (Homebrew)
-brew install tesseract
-
-# Windows (Chocolatey)
-choco install tesseract
+npm run typecheck
+npm run lint
+npm test                 # live X11 tests are skipped with a reason when DISPLAY or tools are missing
+DISPLAY=:99 npm test     # runs them against real xdotool/xcalc/Tesseract
 ```
 
-### Chrome DevTools Protocol (CDP) for Browser Workflows
-To control Chromium-based browsers via DOM & hybrid routing:
-```bash
-google-chrome --remote-debugging-port=9222 &
-```
-Configure `CDPBrowserBridge` in `mcca.config.json` with port `9222`.
+## 6. Update and uninstall
 
----
+- Installer: run it again (it pulls `main`, which always holds the latest release).
+- Clone: `git fetch --tags && git checkout v<new version>`.
+- Uninstall: remove `~/.mcca` (this also deletes your configuration, audit log, memory and vault) and the `mcca` launcher.
 
-## 4. Multi-Screen Configuration
+## 7. Docker (not verified live)
 
-MCCA's `DisplayManager` automatically discovers connected monitors. If configuring custom monitor virtual offsets or DPI scalings in headless environments:
-
-Create or edit `mcca.config.json`:
-```json
-{
-  "displays": [
-    {
-      "id": "display-1",
-      "name": "Primary Workplace Monitor",
-      "resolution": "1920x1080",
-      "scaleFactor": 1.0,
-      "bounds": [0, 0, 1920, 1080],
-      "isPrimary": true
-    },
-    {
-      "id": "display-2",
-      "name": "Secondary Productivity Monitor",
-      "resolution": "2560x1440",
-      "scaleFactor": 1.0,
-      "bounds": [1920, 0, 4480, 1440],
-      "isPrimary": false
-    }
-  ],
-  "storage": {
-    "dbPath": "./mcca_memory.sqlite",
-    "walMode": true
-  }
-}
-```
-
----
-
-## 5. Verification Checklist
-
-1. **CLI Execution Check:**
-   ```bash
-   node --experimental-strip-types ./bin/mcca.ts --help
-   ```
-2. **Interactive REPL Check:**
-   ```bash
-   node --experimental-strip-types ./bin/mcca.ts shell
-   mcca> status
-   mcca> memory count
-   mcca> exit
-   ```
-3. **Observational Mini Dialog Verification:**
-   ```bash
-   node --experimental-strip-types ./bin/mcca.ts observe status
-   ```
+See [README → Docker sandbox](README.md#docker-sandbox).

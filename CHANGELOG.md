@@ -3,6 +3,49 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-24
+
+Implements the roadmap of the v0.1.2 review: real OS control, perception and planning everywhere outside tests and explicit `--simulate`, a signed audit trail, and a new web console.
+
+### Added
+- Real OS controllers wired into the CLI, shell, agent and MCP server (Linux X11 via xdotool/ImageMagick, macOS, Windows); controller-backed FocusGuard, visual-settle barrier and HUD screenshot annotation.
+- Model planners for OpenRouter, OpenAI, Anthropic (computer use), Google, Grok, Abacus and local OpenAI-compatible servers (Ollama, LM Studio, MLX, vLLM, custom); real `analyzeWindow` for the VLM providers.
+- Ed25519-signed, hash-chained, persistent audit log (`~/.mcca/audit/audit.jsonl`) and `mcca audit` to verify it; Ed25519 compliance attestations.
+- Persistent, encrypted CredentialVault (`~/.mcca/vault.json`, 0600 files).
+- Real Chrome DevTools Protocol bridge and accessibility inspection over CDP.
+- Real perception helpers: Tesseract OCR, PNG edge segmentation and block diff, pixel template matching, system clipboard, display detection, PNG PII redaction.
+- Voice: microphone recorder, VAD, Whisper-compatible transcription, loopback audio capture, native or OpenAI-compatible TTS.
+- Semantic document search via OpenAI-compatible embeddings (labelled TF-IDF ranking when no embeddings endpoint is configured); web search via SearXNG, Brave Search or DuckDuckGo HTML.
+- Real Xvfb multi-seat manager on Linux; real X11 observation recording (`mcca observe record/list/show/replay`).
+- `mcca doctor [--online]` checks tools, display, screenshot and provider.
+- Web console (`mcca web`): responsive operator console with live desktop screenshot, step timeline, in-browser approve/deny with countdown (timeout = deny), persisted task history, audit and learned-skills tabs, system panel, emergency stop and keyboard shortcuts; token, Host check, CSP and security headers; audit-derived `/metrics`.
+- MCP tool `mcca_stop`; `mcca_inspect_screen` returns a real screenshot.
+- Tests: contract, safety, web console, observer, MCP protocol, vault, simulation boundary, architecture, and a live X11 end-to-end test (real LinuxController drives xcalc, 9*8 = 72 read back from the display). 180 tests.
+- CI: TypeScript type check, Biome lint, and a `linux-e2e` job that runs the live X11 test on Xvfb (it must pass, not skip).
+
+### Changed
+- Simulation only through `--simulate` (CLI) or `simulate: true` (API); simulated frames are marked. `mcca web` has no simulation mode.
+- CLI split into command modules; ConfigLoader isolates vendor keys (a key for one provider is never sent to another).
+- Swarm links use HTTP (`HttpSwarmSignaler`) instead of the claimed WebRTC.
+- SpeculativeActionPipeline uses a real verification barrier and time budget.
+- SQLite stores default to `$MCCA_HOME/memory`, wait on locked databases, and warn loudly when falling back to memory.
+- Installers require Node.js >= 22.6.
+- All documents rewritten for v0.5.0 and checked against the code.
+
+### Fixed
+- Kill switch is checked inside the execution loop and interrupts hung model requests.
+- Vault reports undecryptable secrets instead of returning null.
+- Web console status no longer exposes any part of the API key.
+- `cmd.exe` metacharacter guard in `TerminalController.runArgs`.
+- Windows CI (tests used a hard-coded `/tmp`); CI failure "no such table: memories".
+- PerceptionWorker no longer invents an element for unparsable input; VisualGrounder reports confidence 0 instead of a made-up 0.98/0.9.
+
+### Removed
+- Simulated zero-knowledge proofs and the `circuits` claims (replaced by Ed25519 attestations).
+- `MCCA_MOCK_*` switches, mock providers outside tests, placeholder screenshots, built-in element positions.
+- Fixed-step SOPSynthesizer/TaskPlanner, static search double, `demo_mcca.ts`, `multiseat_visualizer.html`.
+- Speedup and latency figures without measurements.
+
 ## [0.1.2] - 2026-12-21
 
 ### Added
@@ -44,6 +87,7 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
+[0.5.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.1.2...v0.5.0
 [0.1.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.1.2
 [0.1.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.1.1
 [0.1.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.1.0

@@ -17,9 +17,9 @@ describe('MCCA Internationalization (i18n) & Universal LLM Providers Test Suite'
       assert.equal(engine.getLocale(), 'en');
       assert.equal(engine.getLocaleDisplayName('en'), 'English');
 
-      const welcome = engine.t('cli.welcome', { version: '1.2.0' });
+      const welcome = engine.t('cli.welcome', { version: '0.5.0' });
       assert.ok(welcome.includes('MCCA'));
-      assert.ok(welcome.includes('v1.2.0'));
+      assert.ok(welcome.includes('v0.5.0'));
 
       const blocked = engine.t('safety.riskBlocked', { command: 'rm -rf /' });
       assert.ok(blocked.includes('Destructive command "rm -rf /" prohibited'));
@@ -35,8 +35,8 @@ describe('MCCA Internationalization (i18n) & Universal LLM Providers Test Suite'
       assert.equal(engine.getLocale(), 'de');
       assert.equal(engine.getLocaleDisplayName('de'), 'Deutsch');
 
-      const welcome = engine.t('cli.welcome', { version: '1.2.0' });
-      assert.ok(welcome.includes('Enterprise Shell v1.2.0'));
+      const welcome = engine.t('cli.welcome', { version: '0.5.0' });
+      assert.ok(welcome.includes('Enterprise Shell v0.5.0'));
 
       const blocked = engine.t('safety.riskBlocked', { command: 'rm -rf /' });
       assert.ok(blocked.includes('Zerstörerischer Befehl "rm -rf /"'));

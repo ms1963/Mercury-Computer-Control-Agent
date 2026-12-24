@@ -168,7 +168,7 @@ describe('Strategic Enhancements Suite', () => {
           name: 'SAP Order Automation',
           targetApp: 'SAP GUI',
           description: 'Enterprise workflow for automated PO generation',
-          version: '1.2.0',
+          version: '0.5.0',
           author: 'Automation Team',
         },
         mockSkills,

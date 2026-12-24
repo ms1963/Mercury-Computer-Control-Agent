@@ -20,7 +20,7 @@ cat << "BANNER"
  | |  | | |__| |___ / ___ \ 
  |_|  |_|\____\____/_/   \_\
 BANNER
-echo -e "  Mercury Computer Control Agent (MCCA) 💠${RESET}"
+echo -e "  Mercury Computer Control Agent (MCCA)${RESET}"
 echo -e "  Sovereign, Multi-Seat Autonomous Computer Use Agent"
 echo -e "  https://github.com/ms1963/Mercury-Computer-Control-Agent\n"
 
@@ -29,11 +29,11 @@ OS="$(uname -s)"
 ARCH="$(uname -m)"
 echo -e "${CYAN}➜${RESET} Detected Platform: ${BOLD}${OS} (${ARCH})${RESET}"
 
-# 2. Check Node.js >= 22.0.0
+# 2. Check Node.js >= 22.6.0
 echo -e "${CYAN}➜${RESET} Checking Node.js runtime..."
 if ! command -v node >/dev/null 2>&1; then
   echo -e "${RED}✖ Node.js is not installed.${RESET}"
-  echo -e "MCCA requires Node.js >= 22.0.0. Please install it via:"
+  echo -e "MCCA requires Node.js >= 22.6.0. Please install it via:"
   echo -e "  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs"
   echo -e "  or via nvm: nvm install 22 && nvm use 22"
   exit 1
@@ -41,9 +41,10 @@ fi
 
 NODE_VERSION=$(node -v | sed 's/v//')
 MAJOR_VERSION=$(echo "$NODE_VERSION" | cut -d'.' -f1)
+MINOR_VERSION=$(echo "$NODE_VERSION" | cut -d'.' -f2)
 
-if [ "$MAJOR_VERSION" -lt 22 ]; then
-  echo -e "${YELLOW}⚠ Detected Node.js v${NODE_VERSION}. MCCA requires Node.js >= 22.0.0 (for native TypeScript strip-types & SQLite).${RESET}"
+if [ "$MAJOR_VERSION" -lt 22 ] || { [ "$MAJOR_VERSION" -eq 22 ] && [ "$MINOR_VERSION" -lt 6 ]; }; then
+  echo -e "${YELLOW}⚠ Detected Node.js v${NODE_VERSION}. MCCA requires Node.js >= 22.6.0 (for native TypeScript strip-types & SQLite).${RESET}"
   echo -e "Please upgrade to Node.js 22+ (e.g. nvm install 22 && nvm use 22)."
   exit 1
 fi
