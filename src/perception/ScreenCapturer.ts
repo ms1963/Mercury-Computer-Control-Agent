@@ -1,7 +1,7 @@
 import type { IOSController } from '../os/IOSController.ts';
 import type { BoundingBox } from '../types/action.ts';
 import type { ScreenCapture } from '../types/perception.ts';
-import { WorkerPool } from '../workers/WorkerPool.ts';
+import type { WorkerPool } from '../workers/WorkerPool.ts';
 
 export class ScreenCapturer {
   private lastCapture: ScreenCapture | null = null;
@@ -23,11 +23,11 @@ export class ScreenCapturer {
     let perceptualHash = rawCapture.perceptualHash;
     if (this.workerPool) {
       try {
-        const hashResult = await this.workerPool.dispatch<{ hash: string }, { hash: string }>(
+        const hashResult = await this.workerPool.dispatch<Buffer, { hash: string }>(
           'perceptual_hash',
           rawCapture.buffer
         );
-        if (hashResult && hashResult.hash) {
+        if (hashResult?.hash) {
           perceptualHash = hashResult.hash;
         }
       } catch {
@@ -42,6 +42,11 @@ export class ScreenCapturer {
 
     this.lastCapture = capture;
     return capture;
+  }
+
+  /** Records a capture obtained elsewhere (e.g. captureActiveWindow) as the latest observation. */
+  public recordCapture(capture: ScreenCapture): void {
+    this.lastCapture = capture;
   }
 
   public hasScreenChanged(newCapture: ScreenCapture): boolean {

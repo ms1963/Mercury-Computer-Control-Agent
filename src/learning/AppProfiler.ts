@@ -61,7 +61,7 @@ export class AppProfiler {
         titlePattern: new RegExp(window.title.replace(/[0-9]/g, '\\d'), 'i'),
         typicalElements: capture.accessibilityNodes?.map(n => n.name).filter(Boolean) as string[] || [],
         isModal,
-        stateSignature: capture.pHash ? capture.pHash.slice(0, 8) : '00000000',
+        stateSignature: (capture.pHash || capture.perceptualHash || '00000000').slice(0, 8),
         discoveryTimestamp: Date.now(),
         interactionCount: 1,
       };
@@ -112,7 +112,7 @@ export class AppProfiler {
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '_');
     const sanitizedTitle = window.title.toLowerCase().replace(/[^a-z0-9]/g, '_');
-    const hashPrefix = capture.pHash ? capture.pHash.slice(0, 6) : '000000';
+    const hashPrefix = (capture.pHash || capture.perceptualHash || '000000').slice(0, 6);
     return `${app}_${sanitizedTitle}_${hashPrefix}`;
   }
 }

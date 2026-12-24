@@ -1,24 +1,10 @@
-import type {
-  IVLMProvider,
-  VLMGroundingRequest,
-  VLMGroundingResponse,
-  VLMWindowAnalysisRequest,
-  VLMWindowAnalysisResponse,
-} from './IVLMProvider.ts';
+import { canonicalProvider, modelEndpoint, type ModelWireFormat, providerKeyFromEnv, type ProviderPreset, providerPreset } from '../../config/ProviderPresets.ts';
+import type { IVLMProvider, VLMGroundingRequest, VLMGroundingResponse, VLMWindowAnalysisRequest, VLMWindowAnalysisResponse } from './IVLMProvider.ts';
+import { VLMUnavailableError } from './VLMErrors.ts';
+import { analyzeWindowWithModel, groundTargetWithModel, type VisionEndpoint } from './VisionRequest.ts';
 
 export type SupportedLLMProvider =
-  | 'openrouter'
-  | 'abacus'
-  | 'openai'
-  | 'anthropic'
-  | 'meta'
-  | 'google'
-  | 'grok'
-  | 'lmstudio'
-  | 'ollama'
-  | 'mlx'
-  | 'vllm'
-  | 'custom';
+  | 'openrouter' | 'abacus' | 'openai' | 'anthropic' | 'meta' | 'google' | 'grok' | 'lmstudio' | 'ollama' | 'mlx' | 'vllm' | 'custom';
 
 export interface UniversalLLMConfig {
   provider?: SupportedLLMProvider | string;
@@ -27,117 +13,39 @@ export interface UniversalLLMConfig {
   model?: string;
   temperature?: number;
   maxTokens?: number;
+  timeoutMs?: number;
   extraHeaders?: Record<string, string>;
 }
 
-interface ProviderPreset {
-  name: string;
-  defaultBaseUrl: string;
-  defaultModel: string;
-  authHeader: (key: string) => Record<string, string>;
-}
-
+/**
+ * Element grounding and window analysis through any vision model (OpenAI-compatible, Anthropic
+ * Messages or native Ollama API). MCCA_LLM_BASE_URL / MCCA_LLM_MODEL apply only when this is the
+ * provider selected with MCCA_LLM_PROVIDER, so settings and keys never reach another vendor.
+ */
 export class UniversalLLMProvider implements IVLMProvider {
-  private providerType: SupportedLLMProvider | string;
-  private apiKey: string;
-  private baseUrl: string;
-  private model: string;
-  private extraHeaders: Record<string, string>;
+  private readonly preset: ProviderPreset;
+  private readonly format: ModelWireFormat;
+  private readonly baseUrl: string;
+  private readonly model: string;
+  private readonly key: string | undefined;
+  private readonly config: UniversalLLMConfig;
 
-  private static presets: Record<string, ProviderPreset> = {
-    openrouter: {
-      name: 'OpenRouter Universal Gateway',
-      defaultBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
-      defaultModel: 'anthropic/claude-3.5-sonnet',
-      authHeader: (key) => ({
-        Authorization: `Bearer ${key}`,
-        'HTTP-Referer': 'https://github.com/ms1963/Mercury-Computer-Control-Agent',
-        'X-Title': 'MCCA'
-      }),
-    },
-    abacus: {
-      name: 'Abacus.AI ChatLLM Enterprise',
-      defaultBaseUrl: 'https://chatllm.abacus.ai/api/v1/chat/completions',
-      defaultModel: 'gpt-4o',
-      authHeader: (key) => ({ Authorization: `Bearer ${key}` }),
-    },
-    openai: {
-      name: 'OpenAI Multimodal API',
-      defaultBaseUrl: 'https://api.openai.com/v1/chat/completions',
-      defaultModel: 'gpt-4o',
-      authHeader: (key) => ({ Authorization: `Bearer ${key}` }),
-    },
-    anthropic: {
-      name: 'Anthropic Claude Vision API',
-      defaultBaseUrl: 'https://api.anthropic.com/v1/messages',
-      defaultModel: 'claude-3-5-sonnet-20241022',
-      authHeader: (key) => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01' }),
-    },
-    meta: {
-      name: 'Meta Llama 3.2 Vision Gateway',
-      defaultBaseUrl: 'http://localhost:11434/v1/chat/completions',
-      defaultModel: 'llama3.2-vision:11b',
-      authHeader: (key) => key ? { Authorization: `Bearer ${key}` } : {},
-    },
-    google: {
-      name: 'Google Gemini Pro/Flash API',
-      defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-      defaultModel: 'gemini-2.0-flash',
-      authHeader: (key) => ({ Authorization: `Bearer ${key}` }),
-    },
-    grok: {
-      name: 'xAI Grok Vision API',
-      defaultBaseUrl: 'https://api.x.ai/v1/chat/completions',
-      defaultModel: 'grok-2-vision-1212',
-      authHeader: (key) => ({ Authorization: `Bearer ${key}` }),
-    },
-    lmstudio: {
-      name: 'LMStudio Local Server',
-      defaultBaseUrl: 'http://localhost:1234/v1/chat/completions',
-      defaultModel: 'local-model',
-      authHeader: () => ({}),
-    },
-    ollama: {
-      name: 'Ollama Sovereign Local Vision',
-      defaultBaseUrl: 'http://localhost:11434/v1/chat/completions',
-      defaultModel: 'llama3.2-vision',
-      authHeader: () => ({}),
-    },
-    mlx: {
-      name: 'Apple Silicon MLX-VLM Server',
-      defaultBaseUrl: 'http://localhost:8080/v1/chat/completions',
-      defaultModel: 'mlx-community/Qwen2-VL-7B-Instruct-4bit',
-      authHeader: () => ({}),
-    },
-    vllm: {
-      name: 'vLLM High-Throughput Cluster',
-      defaultBaseUrl: 'http://localhost:8000/v1/chat/completions',
-      defaultModel: 'Qwen/Qwen2-VL-7B-Instruct',
-      authHeader: (key) => key ? { Authorization: `Bearer ${key}` } : {},
-    },
-    custom: {
-      name: 'Custom OpenAI-Compatible Endpoint',
-      defaultBaseUrl: 'http://localhost:8000/v1/chat/completions',
-      defaultModel: 'default-model',
-      authHeader: (key) => key ? { Authorization: `Bearer ${key}` } : {},
-    }
-  };
-
-  constructor(config: UniversalLLMConfig = {}) {
-    const rawProvider = (config.provider || process.env.MCCA_LLM_PROVIDER || process.env.MCCA_VLM_PROVIDER || 'openai').toLowerCase();
-    this.providerType = rawProvider;
-
-    const preset = UniversalLLMProvider.presets[rawProvider] || UniversalLLMProvider.presets.custom;
-
-    this.apiKey = config.apiKey || process.env.MCCA_LLM_API_KEY || process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY || process.env.ANTHROPIC_API_KEY || '';
-    this.baseUrl = config.baseUrl || process.env.MCCA_LLM_BASE_URL || preset.defaultBaseUrl;
-    this.model = config.model || process.env.MCCA_LLM_MODEL || preset.defaultModel;
-    this.extraHeaders = config.extraHeaders || {};
+  constructor(config: UniversalLLMConfig = {}, format?: ModelWireFormat) {
+    const env = process.env;
+    const selected = env.MCCA_LLM_PROVIDER || env.MCCA_VLM_PROVIDER;
+    const provider = canonicalProvider(config.provider || selected || 'openai');
+    const isSelected = !!selected && canonicalProvider(selected) === provider;
+    this.config = config;
+    this.preset = providerPreset(provider);
+    this.format = format ?? this.preset.format;
+    const url = config.baseUrl || (isSelected ? env.MCCA_LLM_BASE_URL : undefined);
+    this.baseUrl = modelEndpoint(url, this.format, this.preset.url);
+    this.model = config.model || (isSelected && env.MCCA_LLM_MODEL) || this.preset.model;
+    this.key = config.apiKey ?? providerKeyFromEnv(provider);
   }
 
   public getProviderName(): string {
-    const preset = UniversalLLMProvider.presets[this.providerType] || UniversalLLMProvider.presets.custom;
-    return `${preset.name} [${this.model}]`;
+    return `${this.preset.name} (${this.model})`;
   }
 
   public getModel(): string {
@@ -149,88 +57,28 @@ export class UniversalLLMProvider implements IVLMProvider {
   }
 
   public async groundTarget(request: VLMGroundingRequest): Promise<VLMGroundingResponse> {
-    if (this.apiKey && !this.apiKey.startsWith('mock-')) {
-      try {
-        const base64Img = request.screenshot.toString('base64');
-        const width = request.displayBounds?.width || 1920;
-        const height = request.displayBounds?.height || 1080;
-
-        const preset = UniversalLLMProvider.presets[this.providerType] || UniversalLLMProvider.presets.custom;
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json',
-          ...preset.authHeader(this.apiKey),
-          ...this.extraHeaders,
-        };
-
-        const payload = {
-          model: this.model,
-          messages: [
-            {
-              role: 'system',
-              content: `You are an expert GUI grounding visual agent for a display resolution of ${width}x${height}. Analyze the provided screenshot and locate the interactive center coordinates of the specified target. Respond STRICTLY in JSON format: {"x": number, "y": number, "confidence": number, "reasoning": "short explanation"}`,
-            },
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'text',
-                  text: `Locate interactive target: "${request.targetDescription}". Provide absolute pixel coordinates.`,
-                },
-                {
-                  type: 'image_url',
-                  image_url: {
-                    url: `data:${request.mimeType || 'image/png'};base64,${base64Img}`,
-                  },
-                },
-              ],
-            },
-          ],
-          response_format: { type: 'json_object' },
-        };
-
-        const res = await fetch(this.baseUrl, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(payload),
-        });
-
-        if (res.ok) {
-          const data = (await res.json()) as any;
-          const content = data.choices?.[0]?.message?.content || '{}';
-          const parsed = JSON.parse(content);
-          if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-            return {
-              x: Math.round(parsed.x),
-              y: Math.round(parsed.y),
-              confidence: parsed.confidence || 0.96,
-              label: request.targetDescription,
-              reasoning: parsed.reasoning || `Grounded via ${this.getProviderName()}.`,
-            };
-          }
-        }
-      } catch {
-        // Fall back gracefully to deterministic local coordinates
-      }
-    }
-
-    // High-precision simulated fallback for air-gapped/test modes
-    return {
-      x: 640,
-      y: 360,
-      confidence: 0.95,
-      label: request.targetDescription,
-      reasoning: `Universal Provider (${this.providerType} / ${this.model}) coordinate grounding.`,
-    };
+    return groundTargetWithModel(this.endpoint(), request);
   }
 
   public async analyzeWindow(request: VLMWindowAnalysisRequest): Promise<VLMWindowAnalysisResponse> {
+    return analyzeWindowWithModel(this.endpoint(), request);
+  }
+
+  private endpoint(): VisionEndpoint {
+    const { key, format } = this;
+    if (!key && this.preset.keyRequired) {
+      throw new VLMUnavailableError(this.getProviderName(), `no API key configured (run "mcca setup" or set ${this.preset.keyEnv[0]})`);
+    }
+    const auth: Record<string, string> = format === 'anthropic' ? { 'x-api-key': key ?? '', 'anthropic-version': '2023-06-01' } : key ? { Authorization: `Bearer ${key}` } : {};
     return {
-      summary: `${this.getProviderName()} window analysis for "${request.windowTitle || 'Desktop Canvas'}"`,
-      detectedElements: [
-        { label: 'Primary Navigation', role: 'navigation', coordinates: { x: 200, y: 80 }, confidence: 0.96 },
-        { label: 'Action Confirmation Button', role: 'button', coordinates: { x: 450, y: 320 }, confidence: 0.94 },
-        { label: 'Document Content Area', role: 'canvas', coordinates: { x: 600, y: 400 }, confidence: 0.92 },
-      ],
+      providerName: this.getProviderName(),
+      format,
+      url: this.baseUrl,
+      model: this.model,
+      headers: { ...auth, ...this.preset.extraHeaders, ...this.config.extraHeaders },
+      temperature: this.config.temperature,
+      maxTokens: this.config.maxTokens,
+      timeoutMs: this.config.timeoutMs,
     };
   }
 }

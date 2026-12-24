@@ -7,20 +7,23 @@ import { WindowsController } from '../src/os/WindowsController.ts';
 import { MacOSController } from '../src/os/MacOSController.ts';
 import { LinuxController } from '../src/os/LinuxController.ts';
 import { WorkerPool } from '../src/workers/WorkerPool.ts';
-import { VisualGrounder, DefaultVLMProvider } from '../src/perception/VisualGrounder.ts';
+import { VisualGrounder, SimulatedDesktopGrounder } from '../src/perception/VisualGrounder.ts';
 import { ScreenCapturer } from '../src/perception/ScreenCapturer.ts';
 import { AccessibilityTree } from '../src/perception/AccessibilityTree.ts';
 import { ActionValidator } from '../src/safety/ActionValidator.ts';
 import { EmergencyKillSwitch } from '../src/safety/EmergencyKillSwitch.ts';
 import { AuditLogger } from '../src/safety/AuditLogger.ts';
-import { SOPSynthesizer } from '../src/learning/SOPSynthesizer.ts';
 import { TerminalController } from '../src/cli/TerminalController.ts';
-import { TaskPlanner } from '../src/orchestrator/TaskPlanner.ts';
 import { ExecutionLoop } from '../src/orchestrator/ExecutionLoop.ts';
 import { MercuryAgentClient } from '../src/integration/MercuryAgentClient.ts';
 import { AppProfiler } from '../src/learning/AppProfiler.ts';
 import { UIStateGraph } from '../src/learning/UIStateGraph.ts';
 import { ReinforcementLearningEngine } from '../src/learning/ReinforcementLearningEngine.ts';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Simulated-desktop test target (no user-specific paths).
+const TEST_DOC = join(tmpdir(), 'mcca-test', 'mybusinessletter.docx');
 
 
 describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
@@ -60,7 +63,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     assert.strictEqual(winClosed, true);
     await win.executeAction({ type: 'wait', durationMs: 10 });
 
-    const mac = new MacOSController('dummy', async (cmd, args) => {
+    const mac = new MacOSController('dummy', async (_cmd, args) => {
       if (args.includes('--check-accessibility')) {
         return { stdout: 'AUTHORIZED', stderr: '', exitCode: 0 };
       }
@@ -74,7 +77,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     await mac.closeApplication('com.apple.Safari');
     await mac.executeAction({ type: 'wait', durationMs: 10 });
 
-    const linux = new LinuxController(async (cmd, args) => {
+    const linux = new LinuxController(async (cmd, _args) => {
       if (cmd === 'which') return { stdout: '/usr/bin/xdotool', stderr: '', exitCode: 0 };
       if (cmd === 'wmctrl') return { stdout: '0x01 Desktop host Linux Window', stderr: '', exitCode: 0 };
       return { stdout: 'OK', stderr: '', exitCode: 0 };
@@ -95,8 +98,8 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
   test('Worker Pool - Multithreaded tasks and inline fallback', async () => {
     assert.strictEqual(workerPool.isUsingFallback(), true);
 
-    const hashRes = await workerPool.dispatch<{ hash: string }, { hash: string }>('perceptual_hash', Buffer.from('test screen frame'));
-    assert.ok(hashRes && hashRes.hash);
+    const hashRes = await workerPool.dispatch<Buffer, { hash: string }>('perceptual_hash', Buffer.from('test screen frame'));
+    assert.ok(hashRes?.hash);
 
     const analyzeRes = await workerPool.dispatch<any, any>('perception_analyze', {
       bufferString: JSON.stringify({ elements: [{ id: '1', role: 'button', label: 'Save', box: { ymin: 0, xmin: 0, ymax: 10, xmax: 10 }, isClickable: true, confidence: 1 }] }),
@@ -109,7 +112,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
       screenshotBase64: 'base64sample',
       previousHash: 'PREV_HASH',
     });
-    assert.ok(auditRes && auditRes.hash);
+    assert.ok(auditRes?.hash);
   });
 
   test('Perception Engine - Screen capturing, pHash, and Visual Grounding', async () => {
@@ -119,7 +122,16 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     assert.strictEqual(capturer.hasScreenChanged(capture), false);
     assert.ok(capturer.getLastCapture() !== null);
 
-    const grounder = new VisualGrounder(new DefaultVLMProvider());
+    // Offline SimulatedDesktopGrounder never guesses coordinates.
+    assert.strictEqual(await new VisualGrounder(new SimulatedDesktopGrounder()).ground(capture, 'Start Menu'), null);
+    // VLM double (real providers need network/API keys).
+    const vlmDouble = {
+      groundElement: async (_b64: string, target: string) => ({
+        found: true, label: target, role: 'button', box: { xmin: 0, ymin: 860, xmax: 60, ymax: 900 },
+        clickPoint: { x: 30, y: 880 }, confidence: 0.9,
+      }),
+    };
+    const grounder = new VisualGrounder(vlmDouble as any);
     const grounded = await grounder.ground(capture, 'Start Menu');
     assert.ok(grounded !== null);
     assert.strictEqual(grounded?.element.label, 'Start Menu');
@@ -169,20 +181,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     assert.strictEqual(logger.verifyIntegrity(), true);
   });
 
-  test('Learning & CLI Engines & TaskPlanner', async () => {
-    const synthesizer = new SOPSynthesizer();
-    const sop = await synthesizer.learnAndSynthesize('Word', 'create business letter');
-    assert.strictEqual(sop.length, 4);
-
-    const planner = new TaskPlanner(synthesizer);
-    const plan = await planner.plan({
-      taskId: 'plan-1',
-      goal: 'Write a Word document',
-      maxIterations: 5,
-      environment: 'desktop',
-    });
-    assert.strictEqual(plan.length, 4);
-
+  test('TerminalController runs a real command', async () => {
     const cli = new TerminalController();
     const res = await cli.runCommand('echo MCCA CLI Test');
     assert.strictEqual(res.exitCode, 0);
@@ -193,7 +192,7 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
     const os = new VirtualOSController();
     await os.initialize();
 
-    const grounder = new VisualGrounder(new DefaultVLMProvider());
+    const grounder = new VisualGrounder(new SimulatedDesktopGrounder());
     const capturer = new ScreenCapturer(os);
     const validator = new ActionValidator();
     const killSwitch = new EmergencyKillSwitch();
@@ -207,16 +206,16 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
 
     const result = await client.submitTask({
       taskId: 'task-business-letter-001',
-      goal: 'Write a Word document and store it under /home/michael/documents/mybusinessletter.docx',
+      goal: `Write a Word document and store it under ${TEST_DOC}`,
       maxIterations: 10,
       environment: 'desktop',
       parameters: {
-        targetPath: '/home/michael/documents/mybusinessletter.docx',
+        targetPath: TEST_DOC,
       },
     });
 
     assert.strictEqual(result.success, true);
-    assert.strictEqual(result.generatedArtifactPath, '/home/michael/documents/mybusinessletter.docx');
+    assert.strictEqual(result.generatedArtifactPath, TEST_DOC);
     assert.ok(events.includes('STARTED'));
     assert.ok(events.includes('COMPLETED'));
     assert.strictEqual(audit.verifyIntegrity(), true);
@@ -237,12 +236,16 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
       buffer: Buffer.from('fake'),
       width: 1920,
       height: 1080,
-      pHash: 'a1b2c3d4e5f60718',
-      accessibilityNodes: [{ role: 'button', name: 'File', bounds: { xmin: 0, ymin: 0, xmax: 50, ymax: 20 } }],
+      timestamp: 0,
+      perceptualHash: 'a1b2c3d4e5f60718',
+      accessibilityNodes: [{ id: 'n1', role: 'button', name: 'File', bounds: { xmin: 0, ymin: 0, xmax: 50, ymax: 20 } }],
     };
 
     const windowInfo = {
+      id: 'w1',
       title: 'Word - Templates',
+      ownerProcess: 'Word',
+      isFocused: true,
       processName: 'Word',
       bounds: { xmin: 0, ymin: 0, xmax: 1920, ymax: 1080 },
     };
@@ -258,7 +261,10 @@ describe('Mercury Computer Control Agent (MCCA) Full Test Suite', () => {
 
     // Modal dialog profiling
     const saveDialogInfo = {
+      id: 'w2',
       title: 'Save As Dialog',
+      ownerProcess: 'Word',
+      isFocused: true,
       processName: 'Word',
       bounds: { xmin: 200, ymin: 200, xmax: 800, ymax: 600 },
     };

@@ -8,13 +8,15 @@ export interface VLMGroundingRequest {
 export interface VLMGroundingResponse {
   x: number;
   y: number;
-  confidence: number;
+  /** Model-reported confidence (0-1); undefined when the model gave none. */
+  confidence?: number;
   label: string;
   reasoning?: string;
 }
 
 export interface VLMWindowAnalysisRequest {
   screenshot: Buffer;
+  mimeType?: string;
   windowTitle?: string;
 }
 
@@ -24,7 +26,7 @@ export interface VLMWindowAnalysisResponse {
     label: string;
     role: string;
     coordinates: { x: number; y: number };
-    confidence: number;
+    confidence?: number;
   }>;
 }
 

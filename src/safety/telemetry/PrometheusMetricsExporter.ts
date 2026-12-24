@@ -1,3 +1,5 @@
+import * as crypto from "node:crypto";
+import { MCCA_VERSION } from '../../version.ts';
 export interface MetricCounter {
   name: string;
   help: string;
@@ -31,8 +33,9 @@ export class PrometheusMetricsExporter {
   private activeSpans: Map<string, OpenTelemetrySpan> = new Map();
   private completedSpans: OpenTelemetrySpan[] = [];
 
-  constructor() {
-    this.initStandardMetrics();
+  /** @param withStandardMetrics register the in-process standard metric set (default true). */
+  constructor(withStandardMetrics: boolean = true) {
+    if (withStandardMetrics) this.initStandardMetrics();
   }
 
   private initStandardMetrics(): void {
@@ -112,8 +115,8 @@ export class PrometheusMetricsExporter {
    * Starts an OpenTelemetry trace span
    */
   public startSpan(name: string, attributes: Record<string, any> = {}): string {
-    const spanId = Math.random().toString(16).slice(2, 10);
-    const traceId = Math.random().toString(16).slice(2, 18);
+    const spanId = crypto.randomBytes(8).toString("hex");
+    const traceId = crypto.randomBytes(16).toString("hex");
     const startTimeUnixNano = (BigInt(Date.now()) * 1_000_000n).toString();
 
     const span: OpenTelemetrySpan = {
@@ -122,8 +125,8 @@ export class PrometheusMetricsExporter {
       name,
       startTimeUnixNano,
       attributes: {
-        'service.name': 'mcca-core',
-        'service.version': '0.1.2',
+        'service.name': 'mcca',
+        'service.version': MCCA_VERSION,
         ...attributes,
       },
       status: { code: 'OK' },
@@ -167,7 +170,7 @@ export class PrometheusMetricsExporter {
         {
           resource: {
             attributes: [
-              { key: 'service.name', value: { stringValue: 'mcca-core' } },
+              { key: 'service.name', value: { stringValue: 'mcca' } },
               { key: 'telemetry.sdk.language', value: { stringValue: 'typescript' } },
             ],
           },

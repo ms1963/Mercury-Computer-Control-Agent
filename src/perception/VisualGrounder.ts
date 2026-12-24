@@ -15,17 +15,31 @@ export interface IVLMProvider {
   groundElement(screenshotBase64: string, targetDescription: string, uiContext?: string): Promise<VLMProviderResponse>;
 }
 
-export class DefaultVLMProvider implements IVLMProvider {
+/** True for frames produced by the simulated desktop (VirtualOSController): JSON marked `simulated: true`, never a PNG. */
+export function parseSimulatedFrame(buf: Buffer | undefined): { elements: UIElement[] } | null {
+  if (!buf || buf.length === 0 || buf[0] !== 0x7b) return null;
+  try {
+    const frame = JSON.parse(buf.toString('utf-8'));
+    return frame && frame.simulated === true && Array.isArray(frame.elements) ? frame : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Grounder for the SIMULATED desktop only (`mcca demo --simulate`, the API option `simulate: true`, tests).
+ * It looks the target up in the element list embedded in the simulated frame. Anything else (a real
+ * PNG screenshot) is answered with `found: false`. AgentRuntime wires it only for simulated controllers.
+ */
+export class SimulatedDesktopGrounder implements IVLMProvider {
   public async groundElement(
     screenshotBase64: string,
     targetDescription: string,
-    uiContext?: string
+    _uiContext?: string
   ): Promise<VLMProviderResponse> {
-    try {
-      const jsonStr = Buffer.from(screenshotBase64, 'base64').toString('utf-8');
-      const parsed = JSON.parse(jsonStr);
-
-      if (parsed && Array.isArray(parsed.elements)) {
+    {
+      const parsed = parseSimulatedFrame(Buffer.from(screenshotBase64, 'base64'));
+      if (parsed) {
         const query = targetDescription.toLowerCase();
         const matched = parsed.elements.find((el: UIElement) => {
           const label = (el.label || '').toLowerCase();
@@ -54,33 +68,24 @@ export class DefaultVLMProvider implements IVLMProvider {
             label: matched.label,
             box,
             clickPoint,
-            confidence: matched.confidence || 0.98,
+            confidence: matched.confidence ?? 0, // 0 = not reported; never invent a score
           };
         }
       }
-    } catch {
-      // Non-JSON standard image
     }
 
-    // Default heuristic center fallback
-    return {
-      found: true,
-      role: 'button',
-      label: targetDescription,
-      box: { ymin: 400, xmin: 400, ymax: 500, xmax: 600 },
-      clickPoint: { x: 500, y: 450 },
-      confidence: 0.85,
-    };
+    // No silent guessing: an element that cannot be located is reported as not found.
+    return { found: false, label: targetDescription, confidence: 0 };
   }
 }
 
 export class VisualGrounder {
-  private vlmProvider: IVLMProvider;
+  private vlmProvider?: IVLMProvider;
   private a11yGrounder?: AccessibilityGrounder;
   private templateGrounder?: TemplateMatchingGrounder;
 
   constructor(
-    vlmProvider: IVLMProvider = new DefaultVLMProvider(),
+    vlmProvider?: IVLMProvider,
     a11yGrounder?: AccessibilityGrounder,
     templateGrounder: TemplateMatchingGrounder = new TemplateMatchingGrounder()
   ) {
@@ -106,7 +111,7 @@ export class VisualGrounder {
     targetDescription: string,
     uiContext?: string
   ): Promise<{ element: UIElement; clickCoordinates: { x: number; y: number }; source?: string } | null> {
-    // 1. Ultra-fast local Accessibility Tree Fast-Path (< 5ms)
+    // 1. Local accessibility-tree lookup (no network or model call)
     if (this.a11yGrounder) {
       const a11yResult = this.a11yGrounder.queryElement(targetDescription);
       if (a11yResult.found && a11yResult.confidence >= 0.75 && a11yResult.node) {
@@ -133,11 +138,12 @@ export class VisualGrounder {
       }
     }
 
-    // 2. High-speed local Template & Perceptual Icon Cache (< 10ms)
+    // 2. Local template / perceptual icon cache (no network or model call)
     if (this.templateGrounder) {
       const templateResult = this.templateGrounder.match(targetDescription, {
-        screenWidth: 1920,
-        screenHeight: 1080,
+        screenshot: capture.buffer,
+        screenWidth: capture.width,
+        screenHeight: capture.height,
       });
 
       if (templateResult.found && templateResult.box && templateResult.clickPoint && templateResult.confidence >= 0.85) {
@@ -158,7 +164,8 @@ export class VisualGrounder {
       }
     }
 
-    // 3. VLM / Perception Vision Fallback
+    // 3. Vision model (none configured: not found, never a guess)
+    if (!this.vlmProvider) return null;
     const base64 = capture.buffer.toString('base64');
     const response = await this.vlmProvider.groundElement(base64, targetDescription, uiContext);
 
@@ -172,7 +179,7 @@ export class VisualGrounder {
       label: response.label || targetDescription,
       box: response.box,
       isClickable: true,
-      confidence: response.confidence || 0.9,
+      confidence: response.confidence ?? 0, // 0 = not reported by the model
     };
 
     return {

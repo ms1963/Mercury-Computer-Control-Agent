@@ -15,7 +15,7 @@ export type ActionPrimitive =
   | { type: 'mouse_move'; x: number; y: number }
   | { type: 'mouse_click'; button: MouseButton; count: 1 | 2 | 3; x?: number; y?: number }
   | { type: 'mouse_drag'; fromX: number; fromY: number; toX: number; toY: number }
-  | { type: 'mouse_scroll'; deltaY: number; deltaX?: number }
+  | { type: 'mouse_scroll'; deltaY: number; deltaX?: number; x?: number; y?: number }
   | { type: 'key_press'; key: string; modifiers?: KeyModifier[] }
   | { type: 'key_type_text'; text: string; delayMs?: number }
   | { type: 'wait'; durationMs: number }

@@ -34,7 +34,6 @@ export class MCCASwarmMesh extends EventEmitter {
   private nodes: Map<string, SwarmNode> = new Map();
   private tasks: Map<string, SwarmTask> = new Map();
   private sharedClipboard: MeshSharedClipboard | null = null;
-  private heartbeatIntervalMs: number = 3000;
 
   constructor(localNodeId: string = `node-${Date.now().toString(36)}`) {
     super();

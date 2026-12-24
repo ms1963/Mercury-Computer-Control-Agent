@@ -1,25 +1,21 @@
-version: '3.8'
-
 services:
   mcca-agent:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: mcca-sandbox
-    restart: unless-stopped
+    # Keep the desktop running; run goals with:
+    #   docker exec -it mcca-sandbox node --experimental-strip-types bin/mcca.ts run "Open xcalc and compute 9*8"
+    command: ["sleep", "infinity"]
     ports:
-      - "6080:6080" # noVNC Web UI (open in browser to observe agent)
-      - "5900:5900" # VNC port
-      - "3000:3000" # MCCA Web HUD & Prometheus /metrics
+      # Bound to the host's loopback only: the VNC server has no password.
+      - "127.0.0.1:6080:6080" # noVNC (http://localhost:6080/vnc.html)
+      - "127.0.0.1:5900:5900" # VNC
     environment:
       - SCREEN_RESOLUTION=1920x1080x24
-      - NODE_ENV=production
-      - MCCA_SAFETY_TIER=2
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - MCCA_LLM_PROVIDER=${MCCA_LLM_PROVIDER:-openrouter}
+      - MCCA_LLM_API_KEY=${MCCA_LLM_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
     volumes:
-      - ./data:/app/data
-      - ./recordings:/app/recordings
+      - ./data:/data   # MCCA_HOME=/data/mcca: config, signed audit log, memory, vault
     shm_size: '2gb'
-    security_opt:
-      - seccomp:unconfined

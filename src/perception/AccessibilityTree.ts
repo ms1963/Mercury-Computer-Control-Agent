@@ -39,7 +39,7 @@ export class AccessibilityTree {
 
   public findElementByLabel(elements: UIElement[], labelSubstring: string): UIElement | undefined {
     const lower = labelSubstring.toLowerCase();
-    return elements.find((el) => el.label && el.label.toLowerCase().includes(lower));
+    return elements.find((el) => el.label?.toLowerCase().includes(lower));
   }
 
   private normalizeRole(role?: string): UIRole {

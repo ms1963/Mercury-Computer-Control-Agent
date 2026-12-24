@@ -1,8 +1,8 @@
 {
   "name": "mcca-core",
-  "version": "0.1.2",
-  "description": "Mercury Computer Control Agent (MCCA) - Multi-threaded UI & CLI Autonomous Desktop Control System",
-  "main": "dist/index.js",
+  "version": "0.5.0",
+  "description": "Mercury Computer Control Agent (MCCA): a vision-language-model agent that operates the real desktop (Linux X11, macOS, Windows) through screenshots, mouse and keyboard, with safety gates, a signed audit log, a CLI, a local web console and an MCP server.",
+  "main": "src/index.ts",
   "type": "module",
   "scripts": {
     "start": "node --experimental-strip-types ./bin/mcca.ts shell",
@@ -14,12 +14,13 @@
     "build": "tsc",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
     "test:coverage": "node --test --experimental-test-coverage --experimental-strip-types tests/*.test.ts",
-    "mcca": "./bin/mcca.ts"
+    "mcca": "./bin/mcca.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "biome lint --error-on-warnings"
   },
   "keywords": [
     "agent",
     "computer-use",
-    "skydive",
     "automation",
     "ui-control",
     "mercury",
@@ -27,9 +28,25 @@
     "vlm",
     "mcp"
   ],
-  "author": "Mercury Agent Systems",
+  "author": "Michael Stal <michael.stal@gmail.com>",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ms1963/Mercury-Computer-Control-Agent.git"
+  },
+  "homepage": "https://github.com/ms1963/Mercury-Computer-Control-Agent#readme",
+  "bugs": {
+    "url": "https://github.com/ms1963/Mercury-Computer-Control-Agent/issues"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  },
   "bin": {
     "mcca": "./bin/mcca.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
   }
 }

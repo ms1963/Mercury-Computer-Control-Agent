@@ -4,8 +4,8 @@ import type { VideoKeyframe } from './VideoDemoLearner.ts';
 import { VideoDemoLearner } from './VideoDemoLearner.ts';
 import { IncrementalSkillLearner, type LearnedSkill } from '../IncrementalSkillLearner.ts';
 import { ApplicationKnowledgeGraph } from '../ApplicationKnowledgeGraph.ts';
-import { LifelongKnowledgeEngine } from '../LifelongKnowledgeEngine.ts';
-import { FastPersistentMemoryStore } from '../storage/FastPersistentMemoryStore.ts';
+import type { LifelongKnowledgeEngine } from '../LifelongKnowledgeEngine.ts';
+import type { FastPersistentMemoryStore } from '../storage/FastPersistentMemoryStore.ts';
 
 export type DemoRecorderState = 
   | 'idle' 
@@ -26,7 +26,8 @@ export interface RecordedDemoAction {
 
 export interface VideoArtifact {
   videoId: string;
-  videoPath: string;
+  /** No video file is encoded by the recorder; keyframes are kept in memory ('raw_frames'). */
+  videoPath?: string;
   format: 'mp4' | 'webm' | 'raw_frames';
   fps: number;
   resolution: { width: number; height: number };
@@ -216,8 +217,7 @@ export class InteractiveUserDemoRecorder {
 
     const videoArtifact: VideoArtifact = {
       videoId: `vid-${this.demoId}`,
-      videoPath: `/workspace/recordings/${this.demoId}.mp4`,
-      format: 'mp4',
+      format: 'raw_frames',
       fps: this.fps,
       resolution: this.resolution,
       totalDurationMs: totalDuration,
@@ -302,8 +302,7 @@ export class InteractiveUserDemoRecorder {
 
     const videoArtifact: VideoArtifact = {
       videoId: `vid-${this.demoId}`,
-      videoPath: `/workspace/recordings/${this.demoId}.mp4`,
-      format: 'mp4',
+      format: 'raw_frames',
       fps: this.fps,
       resolution: this.resolution,
       totalDurationMs: totalDuration,
@@ -320,7 +319,13 @@ export class InteractiveUserDemoRecorder {
     const targetApp = clarification.targetApplication || this.targetApp;
     const skillName = clarification.taskName || this.generateSkillName(clarification.userExplanation);
 
-    const rawTrace = this.actions.map(a => {
+    // Duration of each step = measured time until the next recorded action (last step: until Stop).
+    const stepDurations = this.actions.map((a, i) => {
+      const next = this.actions[i + 1]?.relativeTimeMs ?? effectiveRecordingMs;
+      return Math.max(0, next - a.relativeTimeMs);
+    });
+
+    const rawTrace = this.actions.map((a, i) => {
       let actionType: 'click' | 'type' | 'shortcut' | 'wait' | 'scroll' = 'click';
       if (a.action.type === 'key_type_text') actionType = 'type';
       else if (a.action.type === 'key_press') actionType = 'shortcut';
@@ -330,7 +335,7 @@ export class InteractiveUserDemoRecorder {
         actionType,
         targetSelector: a.windowTitle,
         inputValue: a.action.type === 'key_type_text' ? a.action.text : undefined,
-        durationMs: 150,
+        durationMs: stepDurations[i],
       };
     });
 
@@ -342,9 +347,8 @@ export class InteractiveUserDemoRecorder {
       clarification.parameterBindings || {}
     );
 
-    // Boost confidence since this is an explicit human golden demonstration
-    learnedSkill.confidence = 0.90;
-    learnedSkill.successCount = 1;
+    // The demonstration is the skill's first (successful) execution; extractSkillFromTrace already
+    // records it with the learner's prior confidence. Later runs adjust it via recordExecutionOutcome.
     learnedSkill.description = clarification.userExplanation;
 
     // 3. Update Application Knowledge Graph with observed transitions
@@ -360,10 +364,9 @@ export class InteractiveUserDemoRecorder {
             fromStateId: prevWindow,
             toStateId: currentWindow,
             actionTrigger: this.actions[i - 1].action,
-            reliabilityScore: 0.95,
-            avgLatencyMs: 300,
-            successTransitions: 1,
-            failedTransitions: 0,
+            success: true,
+            // Measured: time from the triggering action to the first action in the new window.
+            avgLatencyMs: Math.max(1, this.actions[i].relativeTimeMs - this.actions[i - 1].relativeTimeMs),
           });
           graphEdgesAdded++;
           prevWindow = currentWindow;
@@ -373,36 +376,33 @@ export class InteractiveUserDemoRecorder {
 
     // 4. Save into LifelongKnowledgeEngine if attached
     if (this.lifelongEngine) {
-      await this.lifelongEngine.consolidateTaskExperience({
+      await this.lifelongEngine.ingestExperience({
         taskId: this.demoId,
-        taskName: skillName,
-        targetApp,
+        appName: targetApp,
+        taskIntent: skillName,
         success: true,
         durationMs: effectiveRecordingMs,
-        stepsExecuted: this.actions.length,
-        executionTrace: this.actions.map(a => ({
-          stepNumber: 1,
-          action: a.action,
-          observedContext: a.windowTitle,
-          durationMs: 100,
-        })),
-        windowTransitions: [],
+        visitedWindows: [...new Set(this.actions.map((a) => a.windowTitle))],
+        actionsTaken: rawTrace,
+        parameterBindings: clarification.parameterBindings,
       });
     }
 
     // 5. Persist demonstration session into FastPersistentMemoryStore if present
     if (this.memoryStore) {
-      this.memoryStore.learn(
-        `knowledge:demonstrations:${this.demoId}`,
-        {
+      await this.memoryStore.learn({
+        key: `knowledge:demonstrations:${this.demoId}`,
+        namespace: 'knowledge:demonstrations',
+        content: clarification.userExplanation,
+        data: {
           demoId: this.demoId,
           explanation: clarification.userExplanation,
           sopSteps: synthesizedSOP.length,
           skillId: learnedSkill.id,
           effectiveDurationMs: effectiveRecordingMs,
         },
-        ['demonstration', targetApp.toLowerCase()]
-      );
+        tags: ['demonstration', targetApp.toLowerCase()],
+      });
     }
 
     this.transition('completed');
@@ -422,12 +422,7 @@ export class InteractiveUserDemoRecorder {
 
   private compileDemonstrationToSOP(clarification: UserDemonstrationClarification): SOPStep[] {
     if (this.actions.length === 0) {
-      return [{
-        stepNumber: 1,
-        instruction: `Execute demonstrated workflow: ${clarification.userExplanation}`,
-        expectedUIAnchor: clarification.targetApplication || this.targetApp,
-        actionSequence: [],
-      }];
+      throw new Error('The demonstration contains no recorded user actions; nothing can be learned from it.');
     }
 
     return this.actions.map((rec, idx) => ({

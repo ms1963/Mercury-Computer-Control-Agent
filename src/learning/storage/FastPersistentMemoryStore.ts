@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import * as fs from 'node:fs';
+import { mccaHome } from '../../config/paths.ts';
 
 export interface MemoryEntry<T = any> {
   key: string;
@@ -36,13 +37,14 @@ export class FastPersistentMemoryStore {
   private memoryMap = new Map<string, MemoryEntry>();
 
   constructor(dbPath?: string) {
-    this.dbPath = dbPath || path.join(process.cwd(), 'mcca_memory.sqlite');
+    // Default: $MCCA_HOME/memory/mcca_memory.sqlite (never the current working directory).
+    this.dbPath = dbPath || path.join(mccaHome(), 'memory', 'mcca_memory.sqlite');
   }
 
   public async initialize(): Promise<void> {
     try {
       const sqlite = await import('node:sqlite');
-      if (sqlite && sqlite.DatabaseSync) {
+      if (sqlite?.DatabaseSync) {
         // Ensure directory exists if path contains directories
         const dir = path.dirname(this.dbPath);
         if (dir && !fs.existsSync(dir)) {
@@ -50,6 +52,8 @@ export class FastPersistentMemoryStore {
         }
 
         this.db = new sqlite.DatabaseSync(this.dbPath);
+        // Another process (or a parallel test file) may hold the write lock briefly: wait instead of failing.
+        this.db.exec('PRAGMA busy_timeout = 5000;');
         this.db.exec(`
           PRAGMA journal_mode = WAL;
           PRAGMA synchronous = NORMAL;
@@ -76,9 +80,23 @@ export class FastPersistentMemoryStore {
         `);
         return;
       }
-    } catch {
+      throw new Error('node:sqlite DatabaseSync not available');
+    } catch (e) {
+      // Never keep a half-initialized handle: every method must then use the in-memory map.
+      try {
+        this.db?.close();
+      } catch {
+        // The handle is discarded either way.
+      }
+      this.db = null;
       this.isMemoryFallback = true;
+      console.warn(`[MCCA] FastPersistentMemoryStore: SQLite unavailable (${(e as Error).message}); memories are kept IN MEMORY ONLY and will be lost on exit.`);
     }
+  }
+
+  /** True when entries are written to SQLite on disk; false in the in-memory fallback. */
+  public isPersistent(): boolean {
+    return !!this.db && !this.isMemoryFallback;
   }
 
   /* -------------------------------------------------------------------------- */

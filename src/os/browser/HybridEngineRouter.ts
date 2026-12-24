@@ -32,7 +32,7 @@ export class HybridEngineRouter {
     window: WindowInfo,
     os: IOSController,
     cdpSelector?: string
-  ): Promise<{ executedVia: TargetExecutionMode; success: boolean }> {
+  ): Promise<{ executedVia: TargetExecutionMode; success: boolean; error?: string }> {
     const mode = this.detectTargetMode(window);
 
     if (mode === 'browser_cdp' && cdpSelector) {
@@ -47,8 +47,12 @@ export class HybridEngineRouter {
     }
 
     // Default to OS native vision / input execution
-    await os.executeAction(action);
-    return { executedVia: 'desktop_vision', success: true };
+    try {
+      await os.executeAction(action);
+      return { executedVia: 'desktop_vision', success: true };
+    } catch (err: any) {
+      return { executedVia: 'desktop_vision', success: false, error: String(err?.message ?? err) };
+    }
   }
 
   public getCDPBridge(): CDPBrowserBridge {

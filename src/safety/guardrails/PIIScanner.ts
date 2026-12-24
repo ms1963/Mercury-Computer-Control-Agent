@@ -45,13 +45,13 @@ export class PIIScanner {
     // API Keys (Bearer, OpenAI sk-, AWS, Slack, GitHub tokens)
     {
       type: 'API_KEY',
-      regex: /\b(?:sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|bearer\s+[a-zA-Z0-9_\-\.]{20,}|api[_-]?key\s*[:=]\s*["']?[a-zA-Z0-9_\-]{16,}["']?)\b/gi,
+      regex: /\b(?:sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|bearer\s+[a-zA-Z0-9_\-.]{20,}|api[_-]?key\s*[:=]\s*["']?[a-zA-Z0-9_-]{16,}["']?)\b/gi,
       placeholder: '[REDACTED_API_KEY]',
     },
     // Passwords in config/key-value format
     {
       type: 'PASSWORD',
-      regex: /\b(?:password|passwd|pwd|secret)\s*[:=]\s*["']?(?![a-zA-Z_\-]+\s*[:=]|\[REDACTED_)([^\s"']{6,})["']?/gi,
+      regex: /\b(?:password|passwd|pwd|secret)\s*[:=]\s*["']?(?![a-zA-Z_-]+\s*[:=]|\[REDACTED_)([^\s"']{6,})["']?/gi,
       placeholder: '[REDACTED_PASSWORD]',
     },
     // Social Security Numbers (US: XXX-XX-XXXX or XXX XX XXXX)
@@ -94,9 +94,7 @@ export class PIIScanner {
     if (!text) return findings;
 
     for (const pattern of this.piiPatterns) {
-      pattern.regex.lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = pattern.regex.exec(text)) !== null) {
+      for (const match of text.matchAll(pattern.regex)) {
         findings.push({
           type: pattern.type,
           matchedText: match[0],
@@ -123,24 +121,10 @@ export class PIIScanner {
       };
     }
 
+    const findings = this.scan(text);
     let sanitized = text;
-    const findings: PIIFinding[] = [];
-
-    for (const pattern of this.piiPatterns) {
-      pattern.regex.lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = pattern.regex.exec(text)) !== null) {
-        findings.push({
-          type: pattern.type,
-          matchedText: match[0],
-          index: match.index,
-          length: match[0].length,
-          confidence: 0.95,
-        });
-      }
-
-      // Replace pattern matches with placeholder
-      sanitized = sanitized.replace(pattern.regex, pattern.placeholder);
+    if (findings.length) {
+      for (const pattern of this.piiPatterns) sanitized = sanitized.replace(pattern.regex, pattern.placeholder);
     }
 
     return {

@@ -68,7 +68,7 @@ export class WorkerPool {
       return Promise.reject(new Error('WorkerPool is already terminated.'));
     }
 
-    const taskId = 'task-' + crypto.randomUUID();
+    const taskId = `task-${crypto.randomUUID()}`;
     const message: WorkerTaskMessage<TPayload> = { id: taskId, type, payload };
 
     if (this.useInlineFallback) {

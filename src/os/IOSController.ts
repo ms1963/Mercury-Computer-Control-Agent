@@ -13,3 +13,10 @@ export interface IOSController {
   getPlatform(): string;
   isReady(): boolean;
 }
+
+/** True for controllers that drive the simulated (virtual) desktop instead of a real OS. */
+export function isSimulatedController(os: IOSController): boolean {
+  const anyOs = os as unknown as { isSimulated?: () => boolean };
+  if (typeof anyOs.isSimulated === 'function') return anyOs.isSimulated();
+  return os.getPlatform() === 'virtual';
+}

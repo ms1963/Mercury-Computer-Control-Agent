@@ -1,0 +1,60 @@
+import type { IOSController } from '../os/IOSController.ts';
+import type { ActionPrimitive } from '../types/action.ts';
+import type { WindowInfo } from '../types/perception.ts';
+
+/** What happened to one action the planner proposed in the previous step. */
+export interface ActionOutcome {
+  action: ActionPrimitive;
+  status: 'executed' | 'blocked' | 'error' | 'skipped';
+  detail?: string;
+}
+
+export interface PlannerHistoryEntry {
+  step: number;
+  reasoning?: string;
+  outcomes: ActionOutcome[];
+}
+
+/** Everything the planner sees before it chooses the next action(s). */
+export interface PlannerObservation {
+  goal: string;
+  step: number;
+  maxSteps: number;
+  /** Screenshot as sent to the model (PNG for real desktops; JSON UI description for the simulated desktop). */
+  screenshot: Buffer;
+  mimeType: string;
+  /** Size of `screenshot` in pixels. Coordinates returned by the planner refer to this space. */
+  width: number;
+  height: number;
+  window: WindowInfo;
+  history: PlannerHistoryEntry[];
+  parameters?: Record<string, string>;
+}
+
+export type PlannerDecision =
+  | { kind: 'actions'; actions: ActionPrimitive[]; reasoning?: string; targetLabel?: string }
+  | { kind: 'done'; summary: string; artifactPath?: string }
+  | { kind: 'fail'; reason: string };
+
+/**
+ * A planner decides, after looking at the current screen, which action(s) to run next.
+ * The ExecutionLoop runs: observe -> planner.decide -> safety check -> execute -> repeat.
+ */
+export interface IActionPlanner {
+  readonly name: string;
+  /** True for planners that need real pixels (vision models); false for the scripted demo. */
+  readonly needsImage: boolean;
+  reset(goal: string): void;
+  /** Optional one-time setup before the first observation (e.g. launching the demo app). */
+  prepare?(os: IOSController, goal: string): Promise<void>;
+  decide(observation: PlannerObservation): Promise<PlannerDecision>;
+}
+
+export class PlannerError extends Error {
+  public readonly cause?: unknown;
+  constructor(message: string, cause?: unknown) {
+    super(message);
+    this.cause = cause;
+    this.name = 'PlannerError';
+  }
+}

@@ -1,227 +1,575 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/png" href="data:image/png;base64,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">
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MCCA Control Console & Telemetry Dashboard</title>
-  <style>
-    :root {
-      --bg: #0b0f19;
-      --card-bg: #111827;
-      --card-hover: #1f2937;
-      --border: #374151;
-      --accent-cyan: #06b6d4;
-      --accent-green: #10b981;
-      --accent-purple: #8b5cf6;
-      --accent-amber: #f59e0b;
-      --text: #f3f4f6;
-      --text-muted: #9ca3af;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { background-color: var(--bg); color: var(--text); padding: 24px; line-height: 1.5; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; flex-wrap: wrap; gap: 12px; }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-logo { font-size: 1.8rem; }
-    .badge { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); border: 1px solid var(--accent-green); padding: 5px 14px; border-radius: 9999px; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
-    .badge-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); animation: pulse 2s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>MCCA Console</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<style>
+  :root {
+    --bg: #0b1020; --bg2: #0f1629; --panel: #131b31; --panel2: #18223d; --line: #24304f;
+    --text: #e6ebf5; --muted: #93a0bd; --faint: #61708f;
+    --accent: #5b8cff; --accent2: #7c5cff; --ok: #2fc58b; --warn: #f5b84b; --bad: #ff5d6c; --info: #46c2ff;
+    --radius: 14px; --shadow: 0 10px 30px rgba(0,0,0,.35);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f4f6fb; --bg2:#eef1f8; --panel:#ffffff; --panel2:#f6f8fd; --line:#dde3ef; --text:#141b2d; --muted:#56627d; --faint:#8592ad; --shadow:0 8px 24px rgba(20,30,60,.08); }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  html { background: var(--bg); }
+  body { background: radial-gradient(1200px 600px at 10% -10%, rgba(91,140,255,.18), transparent 60%), radial-gradient(900px 500px at 110% 0%, rgba(124,92,255,.14), transparent 60%), var(--bg); background-attachment: fixed; min-height: 100vh; color: var(--text); font-size: 14px; line-height: 1.45; }
+  a { color: var(--accent); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .show-sm { display: none; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+  .skip { position:absolute; left:-999px; top:8px; background:var(--accent); color:#fff; padding:8px 12px; border-radius:8px; z-index:100; }
+  .skip:focus { left: 8px; }
 
-    /* Interactive Command Bar */
-    .control-panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
-    .input-group { display: flex; gap: 12px; margin-top: 10px; }
-    .text-input { flex: 1; background: #080c14; border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; color: #fff; font-size: 0.95rem; outline: none; }
-    .text-input:focus { border-color: var(--accent-cyan); box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.2); }
-    .btn { background: var(--accent-cyan); color: #080c14; border: none; border-radius: 8px; padding: 12px 24px; font-weight: 700; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px; }
-    .btn:hover { background: #22d3ee; transform: translateY(-1px); }
-    .btn-secondary { background: #1f2937; color: #fff; border: 1px solid var(--border); }
-    .btn-secondary:hover { background: #374151; }
+  /* Header */
+  header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; padding: 12px 22px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+  .brand img { width: 38px; height: 38px; border-radius: 10px; box-shadow: 0 4px 14px rgba(91,140,255,.35); }
+  .brand h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand small { display:block; color: var(--muted); font-size: 12px; font-weight: 500; }
+  .spacer { flex: 1; }
+  .pill { display:inline-flex; align-items:center; gap:8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
+  .pill[data-state="idle"] .dot { background: var(--ok); }
+  .pill[data-state="running"] .dot { background: var(--info); animation: pulse 1.2s infinite; }
+  .pill[data-state="approval"] .dot { background: var(--warn); animation: pulse .8s infinite; }
+  .pill[data-state="error"] .dot, .pill[data-state="offline"] .dot { background: var(--bad); }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(70,194,255,.6)} 100%{box-shadow:0 0 0 10px rgba(70,194,255,0)} }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-    /* Stats Cards */
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .stat-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
-    .stat-label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .stat-value { font-size: 1.6rem; font-weight: 700; color: #fff; margin-top: 6px; }
-    .stat-sub { font-size: 0.75rem; color: var(--accent-cyan); margin-top: 4px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border: 1px solid var(--line); background: var(--panel2); padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: transform .05s, background .15s, border-color .15s; white-space: nowrap; }
+  .btn:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; }
+  .btn.danger { background: var(--bad); border-color: transparent; color: #fff; }
+  .btn.ok { background: var(--ok); border-color: transparent; color: #04140d; }
+  .btn.ghost { background: transparent; }
+  .btn.sm { padding: 6px 10px; font-size: 12.5px; border-radius: 8px; }
+  kbd { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 2px; background: var(--bg2); color: var(--muted); }
+  .btn kbd { background: rgba(0,0,0,.18); border-color: rgba(255,255,255,.25); color: inherit; }
 
-    /* Main Grid */
-    .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
-    .timeline { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
-    .timeline-item { display: flex; gap: 16px; position: relative; padding-bottom: 22px; }
-    .timeline-item:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: var(--border); }
-    .timeline-icon { width: 32px; height: 32px; border-radius: 50%; background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.85rem; border: 1px solid var(--accent-cyan); flex-shrink: 0; }
-    .timeline-content { flex: 1; }
-    .timeline-title { font-weight: 600; font-size: 0.95rem; color: #fff; }
-    .timeline-desc { font-size: 0.85rem; color: var(--text-muted); margin-top: 2px; }
-    .timeline-hash { font-family: monospace; font-size: 0.75rem; color: var(--accent-purple); background: rgba(139, 92, 246, 0.1); padding: 2px 6px; border-radius: 4px; display: inline-block; margin-top: 6px; }
-    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-    .code-box { background: #080c14; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 0.8rem; color: #a5b4fc; overflow-x: auto; margin-top: 10px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.85rem; }
-    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
-    th { color: var(--text-muted); font-weight: 600; }
-  </style>
+  /* Layout */
+  main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); gap: 18px; padding: 18px 22px 28px; max-width: 1680px; margin: 0 auto; }
+  .col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+  .card > .hd { display:flex; align-items:center; gap:10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .card > .hd h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; font-weight: 700; }
+  .card > .bd { padding: 16px; }
+  .muted { color: var(--muted); }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+
+  /* Composer */
+  .composer textarea { width: 100%; min-height: 84px; resize: vertical; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); font-size: 15px; }
+  .composer textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .row { display:flex; align-items:center; gap:10px; flex-wrap: wrap; }
+  .composer .row { margin-top: 10px; }
+  .field { display:inline-flex; align-items:center; gap:8px; color: var(--muted); }
+  .field input[type=number] { width: 72px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg2); }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-top: 10px; }
+  .chip { border:1px dashed var(--line); background: transparent; padding: 5px 10px; border-radius: 999px; color: var(--muted); cursor: pointer; font-size: 12.5px; }
+  .chip:hover { color: var(--text); border-style: solid; }
+
+  /* Screen */
+  .screen { position: relative; background: #05070d; border-radius: 0 0 var(--radius) var(--radius); aspect-ratio: 16 / 9; display:flex; align-items:center; justify-content:center; overflow: hidden; }
+  .screen img { width: 100%; height: 100%; object-fit: contain; display:block; cursor: zoom-in; }
+  .screen .empty { color: var(--faint); text-align:center; padding: 24px; max-width: 420px; }
+  .screen .badge { position:absolute; right: 12px; bottom: 12px; background: rgba(0,0,0,.6); color:#fff; font-size: 12px; padding: 4px 9px; border-radius: 8px; backdrop-filter: blur(4px); display:flex; gap:6px; align-items:center; }
+  .switch { display:inline-flex; align-items:center; gap:8px; cursor:pointer; color: var(--muted); user-select:none; }
+  .switch input { appearance:none; width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; margin:0; }
+  .switch input::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#fff; transition: left .15s; }
+  .switch input:checked { background: var(--accent); }
+  .switch input:checked::after { left: 17px; }
+
+  /* Task + timeline */
+  .task-goal { font-size: 16px; font-weight: 600; margin: 0 0 6px; word-break: break-word; }
+  .meta { display:flex; gap:14px; flex-wrap:wrap; color: var(--muted); font-size: 12.5px; }
+  .result { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border:1px solid var(--line); background: var(--bg2); }
+  .result.ok { border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+  .result.bad { border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); }
+  .result.warn { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+  ol.timeline { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; }
+  ol.timeline li { position: relative; padding: 8px 8px 8px 30px; border-radius: 8px; }
+  ol.timeline li + li { margin-top: 2px; }
+  ol.timeline li::before { content:""; position:absolute; left: 11px; top: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
+  ol.timeline li::after { content:""; position:absolute; left: 15px; top: 26px; bottom: -6px; width: 1px; background: var(--line); }
+  ol.timeline li:last-child::after { display:none; }
+  ol.timeline li[data-type="ACTION_EXECUTED"]::before { background: var(--accent); }
+  ol.timeline li[data-type="COMPLETED"]::before { background: var(--ok); }
+  ol.timeline li[data-type="FAILED"]::before { background: var(--bad); }
+  ol.timeline li[data-type="HUMAN_APPROVAL_REQUIRED"]::before { background: var(--warn); }
+  ol.timeline li[data-type="MILESTONE"]::before { background: var(--accent2); }
+  ol.timeline .t { color: var(--faint); font-family: var(--mono); font-size: 11.5px; margin-right: 8px; }
+  ol.timeline .k { font-size: 11px; font-weight: 700; letter-spacing: .05em; color: var(--muted); margin-right: 6px; }
+  ol.timeline .d { word-break: break-word; }
+
+  /* Tabs */
+  .tabs { display:flex; gap: 4px; padding: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tab { border: 0; background: transparent; padding: 8px 12px; border-radius: 8px; color: var(--muted); cursor: pointer; font-weight: 600; white-space: nowrap; }
+  .tab[aria-selected="true"] { background: var(--panel2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .tab .count { font-size: 11px; color: var(--faint); margin-left: 4px; }
+  .tabpanel { padding: 12px 16px 16px; max-height: 460px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  td.nowrap { white-space: nowrap; }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  td.wrap { word-break: break-word; }
+  .tag { display:inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; border: 1px solid var(--line); white-space: nowrap; }
+  .tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+  .tag.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+  .tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+  .kv { display:grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-word; }
+
+  /* Approval */
+  .approval { display:none; border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 14%, var(--panel)), var(--panel)); }
+  .approval.show { display:block; animation: rise .2s ease-out; }
+  @keyframes rise { from { transform: translateY(6px); opacity: 0 } to { transform: none; opacity: 1 } }
+  .approval h2 { color: var(--warn) !important; }
+  .approval .what { font-size: 15px; font-weight: 600; margin: 0 0 6px; word-break: break-word; }
+  .countdown { height: 4px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 12px 0; }
+  .countdown > i { display:block; height: 100%; background: var(--warn); width: 100%; transition: width 1s linear; }
+
+  /* Token gate, lightbox, toasts */
+  .gate { max-width: 520px; margin: 12vh auto; padding: 0 16px; }
+  .gate input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); margin: 10px 0; font-family: var(--mono); }
+  dialog.lightbox { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; }
+  dialog.lightbox::backdrop { background: rgba(3,6,14,.85); }
+  dialog.lightbox img { max-width: 96vw; max-height: 94vh; display:block; border-radius: 10px; }
+  .toasts { position: fixed; right: 18px; bottom: 18px; display:flex; flex-direction: column; gap: 8px; z-index: 50; max-width: min(420px, calc(100vw - 36px)); }
+  .toast { background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow); animation: rise .2s ease-out; }
+  .toast.bad { border-left-color: var(--bad); } .toast.ok { border-left-color: var(--ok); } .toast.warn { border-left-color: var(--warn); }
+  footer { color: var(--faint); text-align: center; padding: 0 16px 24px; font-size: 12px; }
+  .shortcuts { display:flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+
+  @media (max-width: 1080px) {
+    main { grid-template-columns: 1fr; padding: 14px; }
+    header { padding: 10px 14px; }
+  }
+  @media (max-width: 560px) {
+    .brand small, .hide-sm { display: none; }
+    .show-sm { display: inline; }
+    .brand h1 { font-size: 14px; }
+    header { gap: 8px; }
+    .pill { padding: 5px 9px; }
+    .card > .bd { padding: 12px; }
+    th:nth-child(3), td:nth-child(3) { display: none; }
+  }
+</style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <div class="brand-logo"><img src="data:image/png;base64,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" alt="MCCA logo" width="44" height="44" style="display:block;border-radius:10px"></div>
-      <div>
-        <h1 style="font-size: 1.5rem; font-weight: 700;">Mercury Computer Control Agent (MCCA)</h1>
-        <p style="color: var(--text-muted); font-size: 0.85rem;">Enterprise Desktop Autonomous Agent — Operator Console</p>
-      </div>
-    </div>
-    <span class="badge"><span class="badge-dot"></span> AGENT ENGINE READY</span>
-  </header>
+<a class="skip" href="#goal">Skip to the goal input</a>
 
-  <!-- Interactive Goal Runner Panel -->
-  <div class="control-panel">
-    <label style="font-weight: 600; font-size: 0.95rem;">Desktop Task Goal Execution</label>
-    <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 2px;">Enter a high-level desktop goal to trigger autonomous visual perception, planning, and execution:</p>
-    <div class="input-group">
-      <input id="goalInput" class="text-input" type="text" value="Create a quarterly presentation in PowerPoint and save to /home/michael/documents/q1_deck.pptx" />
-      <button class="btn" onclick="runTaskSimulation()">▶ Run Task</button>
-      <button class="btn btn-secondary" onclick="resetTelemetry()">Reset</button>
-    </div>
-  </div>
+<div id="gate" class="gate" hidden>
+  <div class="card"><div class="bd">
+    <div class="brand" style="margin-bottom:12px"><img src="/assets/logo.png" alt=""><h1>MCCA Console<small>Access token required</small></h1></div>
+    <p class="muted">Open the exact URL printed by <span class="mono">mcca web</span> (it contains <span class="mono">#token=…</span>), or paste the token here. The token is only kept in this browser tab.</p>
+    <form id="gateForm"><label for="gateToken" class="sr-only">Access token</label><input id="gateToken" autocomplete="off" spellcheck="false" placeholder="Access token" required><button class="btn primary" type="submit">Connect</button></form>
+    <p id="gateErr" class="muted" role="alert"></p>
+  </div></div>
+</div>
 
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-label">System Status</div>
-      <div id="statStatus" class="stat-value" style="color: var(--accent-green);">IDLE</div>
-      <div id="statSub" class="stat-sub">Ready for instructions</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">OODA Iterations</div>
-      <div id="statIter" class="stat-value">0 Cycles</div>
-      <div class="stat-sub">Telemetry sync active</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Target Artifact</div>
-      <div id="statArtifact" class="stat-value" style="font-size: 1.05rem; word-break: break-all;">None</div>
-      <div class="stat-sub">Destination path</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">RL Average Reward</div>
-      <div id="statReward" class="stat-value" style="color: var(--accent-cyan);">+0.00</div>
-      <div class="stat-sub">Curiosity exploration</div>
-    </div>
-  </div>
+<div id="app" hidden>
+<header>
+  <div class="brand"><img src="/assets/logo.png" alt="MCCA logo"><h1><span class="hide-sm">Mercury Computer Control Agent</span><span class="show-sm">MCCA</span><small id="sub">Local operator console</small></h1></div>
+  <div class="spacer"></div>
+  <span id="statePill" class="pill" data-state="offline" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="stateText">Connecting…</span></span>
+  <button id="stopBtn" class="btn danger" type="button" title="Emergency stop (Esc)" aria-keyshortcuts="Escape">■ Stop <kbd class="hide-sm">Esc</kbd></button>
+</header>
 
-  <div class="grid-2">
-    <div>
-      <h2 style="font-size: 1.15rem; font-weight: 600; margin-bottom: 12px;">⏱ Real-Time OODA Execution Loop</h2>
-      <div id="timelineContainer" class="timeline">
-        <div class="timeline-item">
-          <div class="timeline-icon">✓</div>
-          <div class="timeline-content">
-            <div class="timeline-title">Agent Engine Initialized</div>
-            <div class="timeline-desc">OS controller, DisplayManager (1920x1080), VisualGrounder, and CredentialVault active.</div>
-            <div class="timeline-hash">Ledger: GENESIS_BLOCK_VERIFIED</div>
+<main id="main">
+  <div class="col">
+    <section class="card composer" aria-labelledby="h-goal">
+      <div class="hd"><h2 id="h-goal">New task</h2><div class="spacer"></div><span class="muted mono" id="plannerInfo"></span></div>
+      <div class="bd">
+        <form id="taskForm">
+          <label for="goal" class="sr-only">Goal for the agent</label>
+          <textarea id="goal" name="goal" placeholder="Describe what the agent should do on this computer, e.g. “Open the calculator and compute 9*8”" maxlength="2000" required aria-keyshortcuts="Control+Enter"></textarea>
+          <div class="row">
+            <button id="runBtn" class="btn primary" type="submit">▶ Run task <kbd class="hide-sm">Ctrl ↵</kbd></button>
+            <label class="field">Max steps <input id="steps" type="number" min="1" max="200" value="25"></label>
+            <div class="spacer"></div>
+            <span class="muted hide-sm">Risky goals ask for your approval here.</span>
           </div>
-        </div>
+          <div class="chips" aria-label="Example goals">
+            <button class="chip" type="button">Open the calculator and compute 9*8</button>
+            <button class="chip" type="button">Open a terminal and show the current date</button>
+            <button class="chip" type="button">Take note of the open windows and describe them</button>
+          </div>
+        </form>
       </div>
-    </div>
+    </section>
 
-    <div>
-      <h2 style="font-size: 1.15rem; font-weight: 600; margin-bottom: 12px;">🧠 Multimodal Learning Telemetry</h2>
-      <div class="card">
-        <h3 style="font-size: 1rem; color: var(--accent-cyan); margin-bottom: 8px;">Video Demo Ingestion (YouTube / Loom)</h3>
-        <p style="font-size: 0.85rem; color: var(--text-muted);">Keyframe cursor optical flow correlated with Whisper speech transcripts:</p>
-        <div class="code-box">
-Step 1: "Click Template card" -> Anchor: Template (u=0.23, v=0.30)
-Step 2: "Click Save As to store file" -> Anchor: Save As (u=0.41, v=0.18)
+    <section id="approvalCard" class="card approval" role="alertdialog" aria-labelledby="h-appr" aria-describedby="apprWhat">
+      <div class="hd"><h2 id="h-appr">Approval required</h2><div class="spacer"></div><span class="muted mono" id="apprLeft"></span></div>
+      <div class="bd">
+        <p class="what" id="apprWhat"></p>
+        <div class="muted" id="apprMeta"></div>
+        <div class="countdown" aria-hidden="true"><i id="apprBar"></i></div>
+        <div class="row">
+          <button id="approveBtn" class="btn ok" type="button" aria-keyshortcuts="A">✓ Approve <kbd>A</kbd></button>
+          <button id="denyBtn" class="btn danger" type="button" aria-keyshortcuts="D">✕ Deny <kbd>D</kbd></button>
+          <span class="muted">No answer before the timer ends counts as <strong>deny</strong>.</span>
         </div>
       </div>
+    </section>
 
-      <div class="card">
-        <h3 style="font-size: 1rem; color: var(--accent-purple); margin-bottom: 8px;">Shadow Mode Recording (LfD)</h3>
-        <p style="font-size: 0.85rem; color: var(--text-muted);">Operator desktop session compilation to Golden SOP:</p>
-        <div class="code-box">
-Session: session-shadow-live | Total Actions: 3
-Compiled Golden SOP Steps: 3 standardized steps
-        </div>
+    <section class="card" aria-labelledby="h-screen">
+      <div class="hd">
+        <h2 id="h-screen">Live desktop</h2><div class="spacer"></div>
+        <label class="switch"><input id="liveToggle" type="checkbox" checked> Live</label>
+        <button id="shotBtn" class="btn sm" type="button" title="Refresh screenshot (R)">↻ Refresh</button>
       </div>
-
-      <div class="card">
-        <h3 style="font-size: 1rem; color: var(--accent-amber); margin-bottom: 8px;">Documentation RAG Index</h3>
-        <p style="font-size: 0.85rem; color: var(--text-muted);">Semantic manual retrieval:</p>
-        <div class="code-box">
-Query: "how to create document and save"
-Matched: "Enterprise SOP Manual" (Score: 0.812)
-        </div>
+      <div class="screen" id="screen">
+        <div class="empty" id="screenEmpty">Waiting for the first screenshot…</div>
+        <img id="screenImg" alt="Current screenshot of the controlled desktop" hidden>
+        <span class="badge" id="screenBadge" hidden></span>
       </div>
-    </div>
+    </section>
   </div>
 
-  <script>
-    function runTaskSimulation() {
-      const goal = document.getElementById('goalInput').value;
-      const statusEl = document.getElementById('statStatus');
-      const subEl = document.getElementById('statSub');
-      const iterEl = document.getElementById('statIter');
-      const artEl = document.getElementById('statArtifact');
-      const rewardEl = document.getElementById('statReward');
-      const timeline = document.getElementById('timelineContainer');
-
-      statusEl.innerText = 'EXECUTING';
-      statusEl.style.color = '#f59e0b';
-      subEl.innerText = 'OODA loop cycling...';
-
-      let step = 1;
-      const steps = [
-        { title: 'Desktop Orientation & App Launch', desc: 'Identified application launcher via VisualGrounder, dispatched launch command.', hash: '2ea0ee71b9bf9134a682c0f2' },
-        { title: 'Template Selection & Grounding', desc: 'VisualGrounder matched template anchor at (u=0.23, v=0.30), dispatched mouse click.', hash: '95d2b10a8d9fb4a8b79f22c1' },
-        { title: 'Content Injection & Format', desc: 'Injected document body content, dispatched Ctrl+S shortcut with settle stabilization.', hash: 'aadab32ea33969c27f6e02a9' },
-        { title: 'Save Dialog & Path Verification', desc: 'Injected target destination path, pressed Enter, confirmed file write lock.', hash: '37e88110b6fddaa525ebb979' }
-      ];
-
-      const interval = setInterval(() => {
-        if (step <= steps.length) {
-          const item = steps[step - 1];
-          iterEl.innerText = step + ' Cycles';
-          rewardEl.innerText = '+' + (step * 0.88).toFixed(2);
-
-          const div = document.createElement('div');
-          div.className = 'timeline-item';
-          div.innerHTML = `
-            <div class="timeline-icon">${step}</div>
-            <div class="timeline-content">
-              <div class="timeline-title">${item.title}</div>
-              <div class="timeline-desc">${item.desc}</div>
-              <div class="timeline-hash">Ledger Sig: ${item.hash}...</div>
-            </div>
-          `;
-          timeline.appendChild(div);
-          step++;
-        } else {
-          clearInterval(interval);
-          statusEl.innerText = 'COMPLETED';
-          statusEl.style.color = '#10b981';
-          subEl.innerText = 'Goal verified successfully';
-          artEl.innerText = goal.includes('.pptx') ? 'q1_deck.pptx' : 'mybusinessletter.docx';
-        }
-      }, 600);
-    }
-
-    function resetTelemetry() {
-      document.getElementById('statStatus').innerText = 'IDLE';
-      document.getElementById('statStatus').style.color = '#10b981';
-      document.getElementById('statSub').innerText = 'Ready for instructions';
-      document.getElementById('statIter').innerText = '0 Cycles';
-      document.getElementById('statArtifact').innerText = 'None';
-      document.getElementById('statReward').innerText = '+0.00';
-      document.getElementById('timelineContainer').innerHTML = `
-        <div class="timeline-item">
-          <div class="timeline-icon">✓</div>
-          <div class="timeline-content">
-            <div class="timeline-title">Agent Engine Initialized</div>
-            <div class="timeline-desc">OS controller, DisplayManager (1920x1080), VisualGrounder, and CredentialVault active.</div>
-            <div class="timeline-hash">Ledger: GENESIS_BLOCK_VERIFIED</div>
-          </div>
+  <div class="col">
+    <section class="card" aria-labelledby="h-task">
+      <div class="hd"><h2 id="h-task">Current task</h2><div class="spacer"></div><span class="muted mono" id="elapsed"></span></div>
+      <div class="bd">
+        <div id="taskEmpty" class="muted">No task has run in this session yet. Enter a goal and press <kbd>Ctrl</kbd>+<kbd>↵</kbd>.</div>
+        <div id="taskBox" hidden>
+          <p class="task-goal" id="taskGoal"></p>
+          <div class="meta"><span id="taskId" class="mono"></span><span id="taskSteps"></span></div>
+          <div id="taskResult" class="result" hidden role="status"></div>
         </div>
-      `;
+      </div>
+      <div class="hd" style="border-top:1px solid var(--line)"><h2>Step timeline</h2><div class="spacer"></div><span class="muted" id="evCount"></span></div>
+      <div class="bd" style="padding-top:8px">
+        <ol class="timeline" id="timeline" aria-live="polite" aria-relevant="additions"></ol>
+      </div>
+    </section>
+
+    <section class="card" aria-label="History, audit, learned procedures and system">
+      <div class="tabs" role="tablist" aria-label="Details">
+        <button class="tab" role="tab" id="tab-history" aria-controls="p-history" aria-selected="true">History<span class="count" id="c-history"></span></button>
+        <button class="tab" role="tab" id="tab-audit" aria-controls="p-audit" aria-selected="false" tabindex="-1">Audit<span class="count" id="c-audit"></span></button>
+        <button class="tab" role="tab" id="tab-learned" aria-controls="p-learned" aria-selected="false" tabindex="-1">Learned<span class="count" id="c-learned"></span></button>
+        <button class="tab" role="tab" id="tab-system" aria-controls="p-system" aria-selected="false" tabindex="-1">System</button>
+      </div>
+      <div class="tabpanel" role="tabpanel" id="p-history" aria-labelledby="tab-history"></div>
+      <div class="tabpanel" role="tabpanel" id="p-audit" aria-labelledby="tab-audit" hidden></div>
+      <div class="tabpanel" role="tabpanel" id="p-learned" aria-labelledby="tab-learned" hidden></div>
+      <div class="tabpanel" role="tabpanel" id="p-system" aria-labelledby="tab-system" hidden></div>
+    </section>
+  </div>
+</main>
+<footer>
+  <div class="shortcuts"><span><kbd>/</kbd> focus goal</span><span><kbd>Ctrl</kbd>+<kbd>↵</kbd> run</span><span><kbd>Esc</kbd> stop</span><span><kbd>A</kbd>/<kbd>D</kbd> approve/deny</span><span><kbd>R</kbd> refresh screen</span><span><kbd>1</kbd>–<kbd>4</kbd> tabs</span></div>
+  <p>Served from 127.0.0.1 only · every action is recorded in the signed audit log · <span id="ver"></span></p>
+</footer>
+</div>
+
+<dialog class="lightbox" id="lightbox" aria-label="Screenshot full size"><img id="lightboxImg" alt="Screenshot full size"></dialog>
+<div class="toasts" id="toasts" aria-live="assertive"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else n.setAttribute(k, v); } for (const c of kids) n.append(c); return n; };
+  const fmtTime = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+  const fmtDate = (ms) => ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const fmtDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; };
+
+  // ---- token ----
+  const fromHash = new URLSearchParams(location.hash.slice(1)).get('token');
+  if (fromHash) { sessionStorage.setItem('mcca-token', fromHash); history.replaceState(null, '', location.pathname); }
+  let token = sessionStorage.getItem('mcca-token') || '';
+
+  async function api(path, init = {}) {
+    const res = await fetch(path, { ...init, headers: { 'X-MCCA-Token': token, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(init.headers || {}) } });
+    if (res.status === 401) { showGate('The token was rejected. Use the URL printed by “mcca web”.'); throw new Error('unauthorized'); }
+    return res;
+  }
+  const getJson = async (path) => (await api(path)).json();
+  const postJson = async (path, body) => { const r = await api(path, { method: 'POST', body: JSON.stringify(body || {}) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); return j; };
+
+  function showGate(msg) { $('app').hidden = true; $('gate').hidden = false; $('gateErr').textContent = msg || ''; $('gateToken').focus(); running = false; }
+  $('gateForm').addEventListener('submit', (e) => { e.preventDefault(); token = $('gateToken').value.trim(); sessionStorage.setItem('mcca-token', token); start(); });
+
+  function toast(msg, kind = '') { const t = el('div', { class: `toast ${kind}`, text: msg }); $('toasts').append(t); setTimeout(() => t.remove(), 5000); }
+
+  // ---- state ----
+  let running = false, lastStatus = null, task = null, events = [], pending = [], decided = new Set();
+  let shotUrl = null, shotBusy = false, shotFails = 0, timers = [];
+
+  function setState(state, text) { $('statePill').dataset.state = state; $('stateText').textContent = text; }
+
+  function renderState() {
+    if (!lastStatus) return setState('offline', 'Offline');
+    if (pending.length) return setState('approval', 'Awaiting your approval');
+    if (task?.running) return setState('running', 'Running');
+    if (task && task.error) return setState('error', 'Error');
+    setState('idle', 'Idle · ready');
+  }
+
+  // ---- status / system ----
+  async function pollStatus() {
+    try {
+      const s = await getJson('/api/status');
+      lastStatus = s;
+      $('ver').textContent = `MCCA ${s.version} · ${s.platform}`;
+      $('sub').textContent = s.runtime ? `${s.runtime.desktop} desktop · planner ${s.runtime.planner || 'none'}` : `MCCA ${s.version} · ${s.platform}`;
+      const c = s.config || {};
+      $('plannerInfo').textContent = c.configured ? `${c.provider} · ${c.model || 'default model'}` : 'no model configured';
+      renderSystem(s);
+      setPending(s.approvals || []);
+      if (s.task && (!task || s.task.taskId !== task.taskId || s.task.running !== task.running)) await pollTask();
+    } catch (e) { if (e.message !== 'unauthorized') { lastStatus = null; } }
+    renderState();
+  }
+
+  function renderSystem(s) {
+    const c = s.config || {}, a = s.audit || {};
+    const dl = el('dl', { class: 'kv' });
+    const add = (k, v) => dl.append(el('dt', { text: k }), el('dd', {}, v instanceof Node ? v : document.createTextNode(String(v ?? '—'))));
+    add('Version', `MCCA ${s.version}`);
+    add('Platform', s.platform);
+    add('Desktop', s.runtime ? s.runtime.desktop : 'created on the first task');
+    add('Model', c.configured ? `${c.provider} · ${c.model || 'provider default'} (${c.agentMode})` : el('span', { class: 'tag bad', text: 'not configured — run “mcca setup”' }));
+    add('API key', c.apiKeySet ? 'set (never shown)' : 'not set');
+    add('Config from', (c.sources || []).join(', ') || 'defaults');
+    add('Audit log', a.ok ? el('span', { class: 'tag ok', text: `valid · ${a.entries} signed entries` }) : el('span', { class: 'tag bad', text: `INVALID${a.brokenAt !== undefined ? ` at entry ${a.brokenAt}` : ''}${a.error ? `: ${a.error}` : ''}` }));
+    add('Audit file', el('span', { class: 'mono', text: a.file || '—' }));
+    add('Metrics', el('a', { href: '/metrics', target: '_blank', rel: 'noopener', text: '/metrics (Prometheus)' }));
+    $('p-system').replaceChildren(dl);
+  }
+
+  // ---- task + timeline ----
+  async function pollTask() {
+    try {
+      const since = events.length;
+      let t = await getJson(`/api/task?since=${since}`);
+      setPending(t.approvals || []);
+      if (!t.taskId) { task = null; renderTask(); return; }
+      if (!task || task.taskId !== t.taskId) {
+        // A different task than the one on screen: restart the timeline from its first event.
+        events = []; $('timeline').replaceChildren();
+        if (since > 0) t = await getJson('/api/task?since=0');
+      }
+      const wasRunning = task?.running;
+      task = t;
+      appendEvents(t.events);
+      renderTask();
+      if (wasRunning && !t.running) { finished(t); }
+    } catch {}
+    renderState();
+  }
+
+  function appendEvents(list) {
+    const ol = $('timeline');
+    const atBottom = ol.scrollTop + ol.clientHeight >= ol.scrollHeight - 30;
+    for (const e of list) {
+      events.push(e);
+      const label = { ACTION_EXECUTED: 'ACTION', SCREEN_CAPTURED: 'SCREEN', HUMAN_APPROVAL_REQUIRED: 'APPROVAL', MILESTONE: 'STEP', STARTED: 'START', COMPLETED: 'DONE', FAILED: 'FAILED' }[e.eventType] || e.eventType;
+      ol.append(el('li', { 'data-type': e.eventType }, el('span', { class: 't', text: fmtTime(e.timestamp) }), el('span', { class: 'k', text: label }), el('span', { class: 'd', text: e.description || '' })));
     }
-  </script>
+    if (list.length && atBottom) ol.scrollTop = ol.scrollHeight;
+    $('evCount').textContent = events.length ? `${events.length} events` : '';
+  }
+
+  function renderTask() {
+    $('taskEmpty').hidden = !!task; $('taskBox').hidden = !task;
+    $('runBtn').disabled = !!task?.running; $('goal').disabled = !!task?.running;
+    if (!task) { $('elapsed').textContent = ''; return; }
+    $('taskGoal').textContent = task.goal;
+    $('taskId').textContent = task.taskId;
+    const actions = events.filter((e) => e.eventType === 'ACTION_EXECUTED').length;
+    $('taskSteps').textContent = `${actions} action${actions === 1 ? '' : 's'}${task.result ? ` · ${task.result.iterations} iterations` : ''}`;
+    $('elapsed').textContent = fmtDur((task.finishedAt || Date.now()) - task.startedAt);
+    const box = $('taskResult');
+    if (task.running) { box.hidden = true; return; }
+    box.hidden = false;
+    const r = task.result;
+    if (task.error) { box.className = 'result bad'; box.textContent = `Error: ${task.error}`; }
+    else if (r?.success) { box.className = 'result ok'; box.textContent = `✓ Completed — ${r.message}`; }
+    else if (r?.aborted) { box.className = 'result warn'; box.textContent = `■ Stopped — ${r.message}`; }
+    else if (r?.blocked) { box.className = 'result warn'; box.textContent = `⛔ Blocked — ${r.message}`; }
+    else if (r) { box.className = 'result bad'; box.textContent = `✕ Not completed — ${r.message}`; }
+  }
+
+  function finished(t) {
+    const r = t.result;
+    if (t.error) toast(`Task error: ${t.error}`, 'bad');
+    else if (r?.success) toast('Task completed.', 'ok');
+    else if (r?.aborted) toast('Task stopped.', 'warn');
+    else if (r?.blocked) toast('Task blocked by the safety policy or by you.', 'warn');
+    else toast('Task did not complete.', 'bad');
+    loadHistory(); loadAudit(); refreshShot();
+  }
+
+  // ---- approvals ----
+  let apprTimer = null;
+  function setPending(list) {
+    pending = list.filter((p) => !decided.has(p.requestId));
+    const card = $('approvalCard');
+    const p = pending[0];
+    if (!p) { if (card.classList.contains('show')) card.classList.remove('show'); clearInterval(apprTimer); apprTimer = null; return; }
+    const isNew = card.dataset.id !== p.requestId;
+    card.dataset.id = p.requestId;
+    $('apprWhat').textContent = p.description || p.reason;
+    $('apprMeta').textContent = [p.category && `Category: ${p.category}`, p.windowTitle && `Window: ${p.windowTitle}`, pending.length > 1 && `${pending.length - 1} more waiting`].filter(Boolean).join(' · ');
+    if (isNew) {
+      card.classList.add('show');
+      const total = Math.max(1, p.expiresAt - p.createdAt);
+      const tick = () => { const left = Math.max(0, p.expiresAt - Date.now()); $('apprLeft').textContent = `${Math.ceil(left / 1000)}s left`; $('apprBar').style.width = `${(left / total) * 100}%`; };
+      clearInterval(apprTimer); tick(); apprTimer = setInterval(tick, 500);
+      $('approveBtn').focus({ preventScroll: true });
+      card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      try { if (document.hidden && Notification?.permission === 'granted') new Notification('MCCA needs your approval', { body: p.description || p.reason }); } catch {}
+    }
+    renderState();
+  }
+  async function decide(approve) {
+    const id = $('approvalCard').dataset.id; if (!id || !pending.length) return;
+    decided.add(id);
+    try { await postJson('/api/approval', { requestId: id, approve }); toast(approve ? 'Approved.' : 'Denied.', approve ? 'ok' : 'warn'); }
+    catch (e) { toast(`Could not send the decision: ${e.message}`, 'bad'); }
+    setPending(pending); pollTask();
+  }
+  $('approveBtn').addEventListener('click', () => decide(true));
+  $('denyBtn').addEventListener('click', () => decide(false));
+
+  // ---- actions ----
+  $('taskForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const goal = $('goal').value.trim(); if (!goal) return $('goal').focus();
+    $('runBtn').disabled = true;
+    try {
+      const t = await postJson('/api/task', { goal, steps: Number($('steps').value) || 25 });
+      task = { ...t, running: true }; events = []; $('timeline').replaceChildren(); renderTask(); renderState();
+      toast('Task started.');
+      try { if (Notification?.permission === 'default') Notification.requestPermission(); } catch {}
+    } catch (err) { toast(err.message, 'bad'); $('runBtn').disabled = false; }
+  });
+  document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { $('goal').value = c.textContent; $('goal').focus(); }));
+  $('stopBtn').addEventListener('click', async () => {
+    try { const r = await postJson('/api/stop'); toast(r.stopped ? 'Emergency stop sent.' : (r.message || 'Nothing to stop.'), r.stopped ? 'warn' : ''); } catch (e) { toast(e.message, 'bad'); }
+    pollTask();
+  });
+
+  // ---- screenshot ----
+  async function refreshShot() {
+    if (shotBusy || document.hidden) return; shotBusy = true;
+    try {
+      const r = await api('/api/screenshot');
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `HTTP ${r.status}`); }
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const img = $('screenImg');
+      img.onload = () => { if (shotUrl) URL.revokeObjectURL(shotUrl); shotUrl = url; $('screenBadge').hidden = false; $('screenBadge').textContent = `${img.naturalWidth}×${img.naturalHeight} · ${fmtTime(Date.now())}`; };
+      img.src = url; img.hidden = false; $('screenEmpty').hidden = true; shotFails = 0;
+    } catch (e) {
+      if (e.message === 'unauthorized') return;
+      shotFails++;
+      if ($('screenImg').hidden || shotFails > 2) { $('screenEmpty').hidden = false; $('screenEmpty').textContent = `No screenshot: ${e.message}`; $('screenImg').hidden = true; $('screenBadge').hidden = true; }
+    } finally { shotBusy = false; }
+  }
+  $('shotBtn').addEventListener('click', refreshShot);
+  $('screenImg').addEventListener('click', () => { if (!shotUrl) return; $('lightboxImg').src = shotUrl; $('lightbox').showModal(); });
+  $('lightbox').addEventListener('click', () => $('lightbox').close());
+
+  // ---- tabs ----
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  function selectTab(t, focus) {
+    for (const x of tabs) { const on = x === t; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; $(x.getAttribute('aria-controls')).hidden = !on; }
+    if (focus) t.focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(t));
+    t.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); selectTab(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length], true); } });
+  });
+
+  function emptyRow(panel, text) { $(panel).replaceChildren(el('p', { class: 'muted', text })); }
+  async function loadHistory() {
+    try {
+      const { history } = await getJson('/api/history');
+      $('c-history').textContent = history.length || '';
+      if (!history.length) return emptyRow('p-history', 'No finished tasks yet.');
+      const tb = el('tbody');
+      for (const h of history) {
+        const cls = h.outcome === 'completed' ? 'ok' : h.outcome === 'blocked' || h.outcome === 'stopped' ? 'warn' : 'bad';
+        const reuse = el('button', { class: 'btn sm ghost', type: 'button', title: 'Use this goal again', text: '↺' });
+        reuse.setAttribute('aria-label', `Use goal again: ${h.goal}`);
+        reuse.addEventListener('click', () => { $('goal').value = h.goal; $('goal').focus(); });
+        tb.append(el('tr', {}, el('td', {}, el('span', { class: `tag ${cls}`, text: h.outcome })), el('td', { class: 'wrap' }, el('div', { text: h.goal }), el('div', { class: 'muted clamp', text: h.message, title: h.message })), el('td', { class: 'muted nowrap' }, el('div', { text: fmtDate(h.startedAt) }), el('div', { text: fmtDur(h.finishedAt - h.startedAt) })), el('td', {}, reuse)));
+      }
+      $('p-history').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'Result' }), el('th', { text: 'Goal' }), el('th', { text: 'When' }), el('th', {}, el('span', { class: 'sr-only', text: 'Actions' })))), tb));
+    } catch {}
+  }
+  async function loadAudit() {
+    try {
+      const a = await getJson('/api/audit?limit=100');
+      $('c-audit').textContent = a.total || '';
+      if (!a.entries.length) return emptyRow('p-audit', 'The audit log is empty.');
+      const tb = el('tbody');
+      for (const e of a.entries) {
+        const d = typeof e.details === 'string' ? e.details : JSON.stringify(e.details ?? '');
+        tb.append(el('tr', {}, el('td', { class: 'mono', text: String(e.seq ?? '') }), el('td', {}, el('span', { class: 'tag', text: e.event })), el('td', { class: 'muted mono', text: e.time ? fmtDate(typeof e.time === 'number' ? e.time : Date.parse(e.time)) : '' }), el('td', { class: 'wrap', text: d.length > 220 ? `${d.slice(0, 220)}…` : d })));
+      }
+      $('p-audit').replaceChildren(el('p', { class: 'muted mono', text: `${a.total} entries · newest first · ${a.file}` }), el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: '#' }), el('th', { text: 'Event' }), el('th', { text: 'Time' }), el('th', { text: 'Details' }))), tb));
+    } catch {}
+  }
+  async function loadLearned() {
+    try {
+      const { procedures } = await getJson('/api/learned');
+      $('c-learned').textContent = procedures.length || '';
+      if (!procedures.length) return emptyRow('p-learned', 'No learned procedures yet. Record one with “mcca observe”.');
+      const tb = el('tbody');
+      for (const p of procedures) {
+        tb.append(el('tr', {}, el('td', { class: 'wrap' }, el('strong', { text: p.name || p.id }), el('div', { class: 'muted mono', text: p.id })), el('td', { class: 'muted', text: `${(p.steps || []).length} steps` }), el('td', { class: 'muted', text: p.createdAt ? fmtDate(Date.parse(p.createdAt)) : '' })));
+      }
+      $('p-learned').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'Procedure' }), el('th', { text: 'Steps' }), el('th', { text: 'Recorded' }))), tb));
+    } catch {}
+  }
+
+  // ---- keyboard ----
+  document.addEventListener('keydown', (e) => {
+    const typing = /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName || '');
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.activeElement === $('goal')) { e.preventDefault(); $('taskForm').requestSubmit(); return; }
+    if (e.key === 'Escape') { if ($('lightbox').open) return; if (task?.running) { e.preventDefault(); $('stopBtn').click(); } else if (typing) document.activeElement.blur(); return; }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (pending.length && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); decide(true); }
+    else if (pending.length && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); decide(false); }
+    else if (e.key === '/') { e.preventDefault(); $('goal').focus(); }
+    else if (e.key === 'r' || e.key === 'R') refreshShot();
+    else if (/^[1-4]$/.test(e.key)) selectTab(tabs[Number(e.key) - 1], true);
+  });
+
+  // ---- loops ----
+  function every(ms, fn) { const id = setInterval(fn, ms); timers.push(id); }
+  async function start() {
+    if (!token) return showGate();
+    try { await getJson('/api/status'); } catch { return; }
+    $('gate').hidden = true; $('app').hidden = false; running = true;
+    timers.forEach(clearInterval); timers = [];
+    await pollStatus(); await pollTask(); refreshShot(); loadHistory(); loadAudit(); loadLearned();
+    every(2000, pollStatus);
+    every(800, () => { if (task?.running || pending.length) pollTask(); else renderTask(); });
+    every(1500, () => { if ($('liveToggle').checked && (task?.running || !shotUrl)) refreshShot(); });
+    every(10000, () => { if ($('liveToggle').checked && !task?.running) refreshShot(); });
+    every(15000, () => { loadAudit(); loadLearned(); });
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && running) { pollStatus(); refreshShot(); } });
+  start();
+})();
+</script>
 </body>
 </html>

@@ -1,3 +1,5 @@
+import { MCCA_VERSION } from '../../version.ts';
+
 export interface TelemetrySnapshot {
   totalTasksExecuted: number;
   totalActionsDispatched: number;
@@ -6,7 +8,6 @@ export interface TelemetrySnapshot {
   selfHealingRecoveries: number;
   fastPathRatio: number;
   averageActionLatencyMs: number;
-  averageSpeedupFactor: number;
   uptimeSeconds: number;
 }
 
@@ -23,8 +24,6 @@ export class AgentTelemetryCollector {
   private vlmHits: number = 0;
   private recoveries: number = 0;
   private latencySumMs: number = 0;
-  private speedupSum: number = 0;
-  private speedupEntries: number = 0;
 
   public recordTask(): void {
     this.totalTasks++;
@@ -44,16 +43,10 @@ export class AgentTelemetryCollector {
     this.recoveries++;
   }
 
-  public recordPipelineSpeedup(speedup: number): void {
-    this.speedupSum += speedup;
-    this.speedupEntries++;
-  }
-
   public getSnapshot(): TelemetrySnapshot {
     const totalGroundings = this.a11yHits + this.vlmHits;
     const fastPathRatio = totalGroundings > 0 ? Math.round((this.a11yHits / totalGroundings) * 100) / 100 : 0;
     const averageActionLatencyMs = this.totalActions > 0 ? Math.round(this.latencySumMs / this.totalActions) : 0;
-    const averageSpeedupFactor = this.speedupEntries > 0 ? Math.round((this.speedupSum / this.speedupEntries) * 10) / 10 : 1.0;
     const uptimeSeconds = Math.round((Date.now() - this.startTime) / 1000);
 
     return {
@@ -64,7 +57,6 @@ export class AgentTelemetryCollector {
       selfHealingRecoveries: this.recoveries,
       fastPathRatio,
       averageActionLatencyMs,
-      averageSpeedupFactor,
       uptimeSeconds,
     };
   }
@@ -75,7 +67,7 @@ export class AgentTelemetryCollector {
       resource: {
         attributes: {
           'service.name': 'mcca-computer-control-agent',
-          'service.version': '2.2.0',
+          'service.version': MCCA_VERSION,
         },
       },
       metrics: [

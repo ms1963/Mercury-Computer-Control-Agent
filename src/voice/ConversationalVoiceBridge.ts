@@ -22,6 +22,7 @@ export class ConversationalVoiceBridge {
   private config: Required<VoiceBridgeConfig>;
   private dialogHistory: VoiceDialogTurn[] = [];
   private isMuted: boolean = false;
+  // biome-ignore lint/suspicious/noConfusingVoidType: handlers may return nothing
   private userCommandHandlers: Array<(command: string) => Promise<string | void>> = [];
 
   constructor(
@@ -61,12 +62,17 @@ export class ConversationalVoiceBridge {
             await this.say(response);
           }
         } catch (err: any) {
-          await this.say(`Sorry, I encountered an error: ${err.message || 'unknown error'}`);
+          try {
+            await this.say(`Sorry, I encountered an error: ${err.message || 'unknown error'}`);
+          } catch (ttsErr: any) {
+            console.error(`[MCCA Voice] ${err.message || err}; speech output also failed: ${ttsErr.message}`);
+          }
         }
       }
     });
   }
 
+  // biome-ignore lint/suspicious/noConfusingVoidType: handlers may return nothing
   public onUserCommand(handler: (command: string) => Promise<string | void>): () => void {
     this.userCommandHandlers.push(handler);
     return () => {

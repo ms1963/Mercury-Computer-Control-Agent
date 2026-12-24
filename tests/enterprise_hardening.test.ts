@@ -1,4 +1,9 @@
 import { test, describe } from 'node:test';
+import * as fs from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { encodePng, decodePng } from '../src/perception/image/PngCodec.ts';
+
+const HAS = (bin: string) => spawnSync('which', [bin]).status === 0;
 import * as assert from 'node:assert/strict';
 
 import { DisplayManager } from '../src/os/display/DisplayManager.ts';
@@ -66,7 +71,7 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     assert.strictEqual(combined.width, 5760);
   });
 
-  test('2. NativeOSBridge: Low-latency binding abstraction', async () => {
+  test('2. NativeOSBridge: Low-latency binding abstraction', { skip: !(process.platform === 'linux' && process.env.DISPLAY && HAS('xdotool')) && 'needs a Linux X display with xdotool' }, async () => {
     const bridge = new NativeOSBridge();
     assert.ok(bridge.getPlatform());
     const binding = bridge.getBinding();
@@ -75,21 +80,29 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const mouseOk = await binding.sendMouseMove(100, 200);
     assert.strictEqual(mouseOk, true);
 
-    const handles = await binding.enumerateWindowHandles();
-    assert.ok(Array.isArray(handles));
-    assert.ok(handles.length > 0);
+    // A bare X server (CI) has no windows, so open one to enumerate.
+    const app = HAS('xcalc') ? spawn('xcalc', [], { stdio: 'ignore' }) : null;
+    try {
+      let handles: unknown[] = await binding.enumerateWindowHandles();
+      for (let i = 0; app && handles.length === 0 && i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        handles = await binding.enumerateWindowHandles();
+      }
+      assert.ok(Array.isArray(handles));
+      if (app) assert.ok(handles.length > 0, 'xcalc window was not enumerated');
+    } finally {
+      app?.kill();
+    }
   });
 
   test('3. Multimodal VLM Providers: Claude, OpenAI, Ollama & Factory', async () => {
     const claude = VLMProviderFactory.createProvider('claude');
     assert.ok(claude.getProviderName().includes('Claude'));
 
-    const resClaude = await claude.groundTarget({
-      screenshot: Buffer.from('mock-png'),
-      targetDescription: 'Save Button',
-    });
-    assert.strictEqual(resClaude.label, 'Save Button');
-    assert.ok(resClaude.confidence > 0.9);
+    // Without an API key the real provider refuses instead of inventing an answer.
+    if (!process.env.ANTHROPIC_API_KEY && !process.env.MCCA_LLM_API_KEY) {
+      await assert.rejects(claude.groundTarget({ screenshot: Buffer.from('not-a-png'), targetDescription: 'Save Button' }), /no API key/);
+    }
 
     const openai = VLMProviderFactory.createProvider('openai');
     assert.ok(openai.getProviderName().includes('OpenAI'));
@@ -107,9 +120,9 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
       stateId: 'state-doc-1',
       appId: 'word',
       windowTitle: 'Document 1 - Word',
-      archetype: 'editor',
+      pHash: '',
       visitCount: 1,
-      elements: [],
+      isModal: false,
       discoveredAt: Date.now(),
     });
 
@@ -130,30 +143,39 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
 
     // App profile
     await storage.saveAppProfile({
-      appId: 'word',
-      appName: 'Microsoft Word',
-      archetypesEncountered: ['editor', 'dialog'],
-      avgTransitionLatencyMs: 120,
-      shortcutsDiscovered: { 'Ctrl+S': 'Save Document' },
-      lastUpdated: Date.now(),
+      appIdentifier: 'word',
+      processName: 'Microsoft Word',
+      knownWindowArchetypes: new Map(),
+      frequentShortcuts: new Map([['Save Document', 'Ctrl+S']]),
+      averageActionLatencyMs: 120,
+      totalInteractions: 3,
     });
 
     const prof = await storage.getAppProfile('word');
-    assert.strictEqual(prof?.appName, 'Microsoft Word');
+    assert.strictEqual(prof?.processName, 'Microsoft Word');
+    assert.strictEqual(prof?.frequentShortcuts.get('Save Document'), 'Ctrl+S');
 
     await storage.close();
   });
 
   test('5. OCR & Edge Detection Fallback Engine', async () => {
+    const png = fs.readFileSync(new URL('./fixtures/ocr_save_button.png', import.meta.url));
     const segmenter = new EdgeDetectionSegmenter();
-    const contours = segmenter.segmentInteractiveRegions(Buffer.alloc(2048));
-    assert.ok(contours.length >= 3);
-    assert.ok(contours.some(c => c.estimatedRole === 'button'));
+    const contours = segmenter.segmentInteractiveRegions(png);
+    assert.ok(contours.length >= 1);
+    // The drawn button (40,90)-(200,140) is found as a region.
+    assert.ok(contours.some(c => c.box.xmin <= 50 && c.box.xmax >= 190 && c.box.ymin <= 100 && c.box.ymax >= 130), JSON.stringify(contours));
+    assert.deepStrictEqual(segmenter.segmentInteractiveRegions(Buffer.alloc(2048)), []); // non-PNG: nothing invented
 
-    const ocr = new TesseractOCRFallback();
-    const result = await ocr.recognize(Buffer.from('sample-screen'));
-    assert.ok(result.items.length > 0);
-    assert.ok(result.fullText.includes('Save'));
+    const parsed = TesseractOCRFallback.parseTsv('level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n5\t1\t1\t1\t1\t1\t70\t100\t60\t30\t95.5\tSave\n');
+    assert.strictEqual(parsed.items.length, 1);
+    assert.strictEqual(parsed.items[0].text, 'Save');
+
+    if (HAS('tesseract')) {
+      const result = await new TesseractOCRFallback().recognize(png);
+      assert.ok(result.items.length > 0);
+      assert.ok(result.fullText.includes('Save'), result.fullText);
+    }
   });
 
   test('6. HumanTakeoverManager: HITL takeover, timer, and resolution', async () => {
@@ -216,19 +238,21 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const redactor = new PIIRedactor();
     const sensitive = redactor.identifySensitiveElements([
       {
-        id: 'el-1',
         label: 'Enter Password',
         role: 'password',
         purpose: 'Authentication',
-        affordances: ['editable'],
         bounds: { xmin: 100, ymin: 200, xmax: 400, ymax: 250 },
         confidence: 0.99,
       },
     ]);
     assert.strictEqual(sensitive.length, 1);
 
-    const redactedBuf = redactor.redactBuffer(Buffer.alloc(100, 0xff), sensitive);
-    assert.ok(redactedBuf);
+    const white = encodePng({ width: 500, height: 300, data: Buffer.alloc(500 * 300 * 4, 0xff) });
+    const redacted = decodePng(redactor.redactBuffer(white, sensitive));
+    const px = (x: number, y: number) => redacted.data[(y * 500 + x) * 4];
+    assert.strictEqual(px(250, 225), 0);   // inside the password box: blacked out
+    assert.strictEqual(px(50, 50), 0xff);  // outside: untouched
+    assert.throws(() => redactor.redactBuffer(Buffer.alloc(100, 0xff), sensitive), /PNG/);
   });
 
   test('9. BacktrackingManager: Cycle detection and multi-stage recovery', async () => {
@@ -254,12 +278,12 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     // Recovery stage 2: Undo
     const step2 = await recovery.executeRecovery(os, 'dialog-save-stuck');
     assert.strictEqual(step2.stage, 'undo');
-    assert.strictEqual(step2.action.key, 'z');
+    assert.strictEqual((step2.action as { key?: string }).key, 'z');
 
     // Recovery stage 3: Close Dialog
     const step3 = await recovery.executeRecovery(os, 'dialog-save-stuck');
     assert.strictEqual(step3.stage, 'close_dialog');
-    assert.strictEqual(step3.action.key, 'F4');
+    assert.strictEqual((step3.action as { key?: string }).key, 'F4');
   });
 
   test('10. VisualHUDOverlay: Action spotlight telemetry', async () => {
@@ -286,8 +310,33 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const os = new VirtualOSController();
     await os.initialize();
 
-    const cdp = new CDPBrowserBridge();
-    await cdp.connect();
+    // Fake DevTools transport: a two-element page, answering the CDP commands the bridge sends.
+    const dom: Record<string, { tagName: string; value: string; rect: number[] }> = {
+      'input#search-query': { tagName: 'INPUT', value: '', rect: [300, 120, 400, 40] },
+      'button.btn-submit': { tagName: 'BUTTON', value: 'Submit Order', rect: [720, 120, 120, 40] },
+    };
+    const sent: string[] = [];
+    let focused = '';
+    const transport = {
+      async send(method: string, params: any = {}) {
+        sent.push(method);
+        if (method === 'Runtime.evaluate') {
+          const sel = Object.keys(dom).find((k) => params.expression.includes(JSON.stringify(k)));
+          if (!sel) return { result: { value: params.expression.includes('focus') ? false : null } };
+          const n = dom[sel];
+          if (params.expression.includes('focus')) { focused = sel; n.value = ''; return { result: { value: true } }; }
+          const [x, y, width, height] = n.rect;
+          return { result: { value: { tagName: n.tagName, innerText: n.value, x, y, width, height } } };
+        }
+        if (method === 'Input.insertText') dom[focused].value += params.text;
+        if (method === 'DOM.getDocument') return { root: { nodeId: 1 } };
+        if (method === 'DOM.querySelector') return { nodeId: 7 };
+        return {};
+      },
+      close() {},
+    };
+    const cdp = new CDPBrowserBridge({ transport });
+    assert.strictEqual(await cdp.connect(), true);
     assert.strictEqual(cdp.isConnected(), true);
 
     const searchInput = await cdp.querySelector('input#search-query');
@@ -303,7 +352,9 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const browserMode = router.detectTargetMode({
       id: 'win-chrome-1',
       title: 'Google Chrome - Enterprise Portal',
-      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      ownerProcess: 'chrome',
+      isFocused: true,
+      bounds: { xmin: 0, ymin: 0, xmax: 1920, ymax: 1080 },
     });
     assert.strictEqual(browserMode, 'browser_cdp');
 
@@ -311,18 +362,27 @@ describe('MCCA Enterprise Production Hardening Test Suite', () => {
     const desktopMode = router.detectTargetMode({
       id: 'win-word-1',
       title: 'Word - Templates',
-      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      ownerProcess: 'winword',
+      isFocused: true,
+      bounds: { xmin: 0, ymin: 0, xmax: 1920, ymax: 1080 },
     });
     assert.strictEqual(desktopMode, 'desktop_vision');
 
     // Routed action execution
     const res = await router.executeRoutedAction(
       { type: 'mouse_click', button: 'left', count: 1, x: 750, y: 140 },
-      { id: 'win-chrome-1', title: 'Google Chrome', bounds: { x: 0, y: 0, width: 1920, height: 1080 } },
+      { id: 'win-chrome-1', title: 'Google Chrome', ownerProcess: 'chrome', isFocused: true, bounds: { xmin: 0, ymin: 0, xmax: 1920, ymax: 1080 } },
       os,
       'button.btn-submit'
     );
     assert.strictEqual(res.executedVia, 'browser_cdp');
     assert.strictEqual(res.success, true);
+    assert.strictEqual(dom['input#search-query'].value, 'Product Catalog');
+    assert.ok(sent.includes('Input.dispatchMouseEvent'), 'click is sent as real mouse events');
+
+    // Without a reachable browser connect() reports false with a reason instead of pretending.
+    const offline = new CDPBrowserBridge({ port: 9, timeoutMs: 1000 });
+    assert.strictEqual(await offline.connect(), false);
+    assert.ok(offline.getLastError()?.includes('Cannot reach'));
   });
 });

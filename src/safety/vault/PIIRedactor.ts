@@ -1,5 +1,6 @@
 import type { BoundingBox } from '../../types/action.ts';
 import type { UIElementSemantics } from '../../types/perception.ts';
+import { isPng, decodePng, encodePng } from '../../perception/image/PngCodec.ts';
 
 /**
  * PIIRedactor blackouts sensitive fields (passwords, SSNs, credit cards, auth tokens)
@@ -22,20 +23,21 @@ export class PIIRedactor {
   /**
    * Identifies candidate elements containing sensitive PII or credentials.
    */
-  public identifySensitiveElements(elements: UIElementSemantics[]): BoundingBox[] {
+  public identifySensitiveElements(elements: Array<Pick<UIElementSemantics, 'label' | 'role'> & { purpose?: string; box?: BoundingBox; bounds?: BoundingBox; [extra: string]: unknown }>): BoundingBox[] {
     const boxes: BoundingBox[] = [];
 
     for (const el of elements) {
       const label = el.label.toLowerCase();
-      const purpose = el.purpose.toLowerCase();
+      const purpose = (el.purpose ?? '').toLowerCase();
       const role = el.role.toLowerCase();
 
       const isSensitive =
         role === 'password' ||
         this.sensitiveKeywords.some(kw => label.includes(kw) || purpose.includes(kw));
 
-      if (isSensitive && el.bounds) {
-        boxes.push(el.bounds);
+      const box = el.box ?? el.bounds;
+      if (isSensitive && box) {
+        boxes.push(box);
       }
     }
 
@@ -43,25 +45,33 @@ export class PIIRedactor {
   }
 
   /**
-   * Zeroes out pixel data within the specified bounding boxes to prevent leak to cloud VLMs.
+   * Paints the given boxes solid black in a PNG screenshot (decode -> mask RGBA -> re-encode),
+   * so sensitive fields never reach a cloud VLM. Boxes are in screenshot pixel coordinates.
+   * Non-PNG input cannot be masked reliably and is rejected rather than silently passed through.
    */
   public redactBuffer(buffer: Buffer, sensitiveBoxes: BoundingBox[]): Buffer {
     if (!buffer || buffer.length === 0 || sensitiveBoxes.length === 0) {
       return buffer;
     }
-
-    // Clone buffer
-    const copy = Buffer.from(buffer);
-
-    // If buffer is mock or small, mask metadata section
-    for (let i = 0; i < sensitiveBoxes.length; i++) {
-      const box = sensitiveBoxes[i];
-      const startOffset = Math.min(copy.length, Math.max(0, Math.floor((box.ymin * copy.length) / 1080)));
-      const endOffset = Math.min(copy.length, Math.max(startOffset, Math.floor((box.ymax * copy.length) / 1080)));
-
-      copy.fill(0x00, startOffset, endOffset);
+    if (!isPng(buffer)) {
+      throw new Error('PIIRedactor.redactBuffer: only PNG screenshots can be redacted.');
     }
-
-    return copy;
+    const img = decodePng(buffer);
+    for (const box of sensitiveBoxes) {
+      const x0 = Math.max(0, Math.floor(box.xmin));
+      const y0 = Math.max(0, Math.floor(box.ymin));
+      const x1 = Math.min(img.width, Math.ceil(box.xmax));
+      const y1 = Math.min(img.height, Math.ceil(box.ymax));
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const p = (y * img.width + x) * 4;
+          img.data[p] = 0;
+          img.data[p + 1] = 0;
+          img.data[p + 2] = 0;
+          img.data[p + 3] = 255;
+        }
+      }
+    }
+    return encodePng(img);
   }
 }

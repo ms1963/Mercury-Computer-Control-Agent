@@ -18,7 +18,7 @@ async function runStdioServer() {
     try {
       const response = await server.handleJsonRpc(trimmed);
       if (response) {
-        process.stdout.write(response + '\n');
+        process.stdout.write(`${response}\n`);
       }
     } catch (err: any) {
       const errResp = JSON.stringify({
@@ -26,7 +26,7 @@ async function runStdioServer() {
         id: null,
         error: { code: -32603, message: err.message }
       });
-      process.stdout.write(errResp + '\n');
+      process.stdout.write(`${errResp}\n`);
     }
   });
 }

@@ -148,10 +148,12 @@ describe('MCCA Interactive Video Demonstration Mode Test Suite', () => {
     assert.strictEqual(learnedDemo.synthesizedSOP.length, 3);
     assert.strictEqual(learnedDemo.synthesizedSOP[0].instruction, 'Click Export Button');
 
-    // Verify Skill Learner registered demonstrated skill with high confidence
+    // Skill registered with the learner's prior confidence for one observed success (not a fixed boost)
     assert.ok(learnedDemo.learnedSkill);
     assert.strictEqual(learnedDemo.learnedSkill.name, 'ExportQuarterlyInvoicePDF');
-    assert.strictEqual(learnedDemo.learnedSkill.confidence, 0.90);
+    assert.strictEqual(learnedDemo.learnedSkill.confidence, 0.75);
+    assert.strictEqual(learnedDemo.videoArtifact.format, 'raw_frames');
+    assert.strictEqual(learnedDemo.videoArtifact.videoPath, undefined);
     assert.strictEqual(learnedDemo.learnedSkill.successCount, 1);
 
     // Verify Application Knowledge Graph recorded transition between Invoices -> Save As Dialog
@@ -159,5 +161,15 @@ describe('MCCA Interactive Video Demonstration Mode Test Suite', () => {
     const transitions = knowledgeGraph.getTransitions('Accounting Suite - Invoices');
     assert.strictEqual(transitions.length, 1);
     assert.strictEqual(transitions[0].toStateId, 'Accounting Suite - Save As Dialog');
+  });
+
+  test('4. A demonstration without recorded actions is rejected instead of producing a placeholder step', async () => {
+    const recorder = new InteractiveUserDemoRecorder();
+    recorder.pressRecord({ sessionTitle: 'Empty' });
+    recorder.pressStop();
+    await assert.rejects(
+      recorder.specifyDemonstration({ userExplanation: 'nothing happened' }),
+      /no recorded user actions/
+    );
   });
 });

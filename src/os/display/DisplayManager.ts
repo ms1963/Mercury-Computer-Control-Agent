@@ -1,3 +1,6 @@
+import { execFileExecutor } from '../native/CommandRunner.ts';
+import type { CommandExecutor } from '../native/CommandRunner.ts';
+
 export interface DisplayBounds {
   x: number;
   y: number;
@@ -34,16 +37,19 @@ export class DisplayManager {
   private displays: Map<string, DisplayInfo> = new Map();
   private primaryDisplayId: string = 'display-1';
 
+  /**
+   * Without arguments a single ASSUMED 1920x1080 display is registered (name says so).
+   * Use `await DisplayManager.detect()` to query the real monitor layout.
+   */
   constructor(initialDisplays?: DisplayInfo[]) {
     if (initialDisplays && initialDisplays.length > 0) {
       for (const d of initialDisplays) {
         this.addDisplay(d);
       }
     } else {
-      // Default standard single/dual display setup
       this.addDisplay({
         id: 'display-1',
-        name: 'Primary Built-in Display',
+        name: 'Assumed display (not detected; use DisplayManager.detect())',
         bounds: { x: 0, y: 0, width: 1920, height: 1080 },
         workArea: { x: 0, y: 0, width: 1920, height: 1040 },
         scaleFactor: 1.0,
@@ -51,6 +57,24 @@ export class DisplayManager {
         orientation: 'landscape',
       });
     }
+  }
+
+  /** True when the layout came from the OS rather than the assumed default. */
+  public detected = false;
+
+  /**
+   * Detects the real monitor layout:
+   *  - Linux/X11: `xrandr --query` (connected outputs with geometry), else `xdotool getdisplaygeometry`
+   *  - Windows: PowerShell System.Windows.Forms.Screen.AllScreens
+   *  - macOS: `system_profiler SPDisplaysDataType -json` (positions unknown; laid out left-to-right)
+   * Throws if nothing could be detected.
+   */
+  public static async detect(executor: CommandExecutor = execFileExecutor, platform: string = process.platform): Promise<DisplayManager> {
+    const displays = await detectDisplays(executor, platform);
+    if (displays.length === 0) throw new Error('No displays detected.');
+    const dm = new DisplayManager(displays);
+    dm.detected = true;
+    return dm;
   }
 
   public addDisplay(display: DisplayInfo): void {
@@ -164,4 +188,78 @@ export class DisplayManager {
       height: maxY - minY,
     };
   }
+}
+
+function mk(id: string, name: string, x: number, y: number, width: number, height: number, isPrimary: boolean, scaleFactor = 1): DisplayInfo {
+  return {
+    id,
+    name,
+    bounds: { x, y, width, height },
+    workArea: { x, y, width, height },
+    scaleFactor,
+    isPrimary,
+    orientation: width >= height ? 'landscape' : 'portrait',
+  };
+}
+
+/** Parses `xrandr --query` output. Exported for tests. */
+export function parseXrandr(out: string): DisplayInfo[] {
+  const res: DisplayInfo[] = [];
+  const re = /^(\S+) connected( primary)? (\d+)x(\d+)\+(-?\d+)\+(-?\d+)/gm;
+  for (const m of out.matchAll(re)) {
+    res.push(mk(`display-${res.length + 1}`, m[1], Number(m[5]), Number(m[6]), Number(m[3]), Number(m[4]), Boolean(m[2])));
+  }
+  if (res.length && !res.some(d => d.isPrimary)) res[0].isPrimary = true;
+  return res;
+}
+
+async function detectDisplays(executor: CommandExecutor, platform: string): Promise<DisplayInfo[]> {
+  if (platform === 'win32') {
+    const script =
+      'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { "{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}|{9}" -f $_.DeviceName,$_.Primary,$_.Bounds.X,$_.Bounds.Y,$_.Bounds.Width,$_.Bounds.Height,$_.WorkingArea.X,$_.WorkingArea.Y,$_.WorkingArea.Width,$_.WorkingArea.Height }';
+    const r = await executor('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
+    if (r.exitCode !== 0) throw new Error(`Display detection failed: ${r.stderr.trim()}`);
+    return r.stdout
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((line, i) => {
+        const [name, primary, x, y, w, h, wx, wy, ww, wh] = line.split('|');
+        const d = mk(`display-${i + 1}`, name, +x, +y, +w, +h, primary === 'True');
+        d.workArea = { x: +wx, y: +wy, width: +ww, height: +wh };
+        return d;
+      });
+  }
+  if (platform === 'darwin') {
+    const r = await executor('system_profiler', ['SPDisplaysDataType', '-json']);
+    if (r.exitCode !== 0) throw new Error(`Display detection failed: ${r.stderr.trim()}`);
+    const json = JSON.parse(r.stdout);
+    const out: DisplayInfo[] = [];
+    let x = 0;
+    for (const gpu of json.SPDisplaysDataType ?? []) {
+      for (const disp of gpu.spdisplays_ndrvs ?? []) {
+        const px = /(\d+)\s*x\s*(\d+)/.exec(String(disp._spdisplays_pixels ?? disp._spdisplays_resolution ?? ''));
+        const ui = /(\d+)\s*x\s*(\d+)/.exec(String(disp._spdisplays_resolution ?? ''));
+        if (!px) continue;
+        const w = ui ? +ui[1] : +px[1];
+        const h = ui ? +ui[2] : +px[2];
+        const scale = ui ? Math.round((+px[1] / +ui[1]) * 100) / 100 : 1;
+        const primary = disp.spdisplays_main === 'spdisplays_yes';
+        out.push(mk(`display-${out.length + 1}`, String(disp._name ?? 'Display'), x, 0, w, h, primary, scale));
+        x += w;
+      }
+    }
+    if (out.length && !out.some(d => d.isPrimary)) out[0].isPrimary = true;
+    return out;
+  }
+  const xr = await executor('xrandr', ['--query']);
+  if (xr.exitCode === 0) {
+    const parsed = parseXrandr(xr.stdout);
+    if (parsed.length) return parsed;
+  }
+  const xd = await executor('xdotool', ['getdisplaygeometry']);
+  if (xd.exitCode === 0) {
+    const [w, h] = xd.stdout.trim().split(/\s+/).map(Number);
+    if (w > 0 && h > 0) return [mk('display-1', `X11 screen ${process.env.DISPLAY ?? ''}`.trim(), 0, 0, w, h, true)];
+  }
+  throw new Error('Display detection failed: neither xrandr nor xdotool returned a screen geometry (is DISPLAY set?).');
 }

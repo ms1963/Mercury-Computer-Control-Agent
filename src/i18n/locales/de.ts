@@ -42,8 +42,8 @@ export const de = {
     stealthDispatch: 'Hintergrundaktion {{action}} an Arbeitsplatz {{seatId}} gesendet, ohne den Hauptcursor zu bewegen.',
     foregroundStolenWarning: 'Physischer Cursorschutz aktiv: Verhindere Fokusdiebstahl durch Hintergrundfenster.'
   },
-  zk: {
-    proofGenerated: 'zk-SNARK Groth16-Compliance-Beweis generiert (R1CS-Bedingungen erfüllt: {{constraints}}).',
+  attestation: {
+    created: 'Signierte Compliance-Bestätigung erstellt (Ed25519; kein Zero-Knowledge-Beweis).',
     piiConstraintVerified: 'Null-PII-Bedingung verifiziert: piiDetectedFlag = 0.'
   }
 };

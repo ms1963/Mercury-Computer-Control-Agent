@@ -2,179 +2,124 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide 📖
+# MCCA User & Developer Guide (v0.5.0)
 
-This guide details the workflows, interfaces, cognitive memory storage, and programming APIs for the Mercury Computer Control Agent (MCCA).
+## Contents
+1. [Execution loop](#1-execution-loop)
+2. [Running tasks](#2-running-tasks)
+3. [Web console](#3-web-console)
+4. [Interactive shell](#4-interactive-shell)
+5. [Observation and learned procedures](#5-observation-and-learned-procedures)
+6. [Persistent memory](#6-persistent-memory)
+7. [Safety, vault and audit](#7-safety-vault-and-audit)
+8. [Programmatic TypeScript API](#8-programmatic-typescript-api)
+9. [Simulation (tests and offline demo only)](#9-simulation-tests-and-offline-demo-only)
 
----
+## 1. Execution loop
 
-## Table of Contents
-1. [Architecture & OODA Execution Loop](#1-architecture--ooda-execution-loop)
-2. [Multi-Screen Observational Learning](#2-multi-screen-observational-learning)
-3. [Fast Persistent Cognitive Memory](#3-fast-persistent-cognitive-memory)
-4. [Interactive Shell (REPL) Reference](#4-interactive-shell-repl-reference)
-5. [Web UI Dashboard](#5-web-ui-dashboard)
-6. [Programmatic TypeScript API](#6-programmatic-typescript-api)
-7. [Enterprise Safety, Vault & Audit](#7-enterprise-safety-vault--audit)
+For each step MCCA (`src/orchestrator/ExecutionLoop.ts`):
+1. checks the emergency stop,
+2. captures the real screen and the active window,
+3. asks the planner (the configured vision model) for the next actions or a final answer,
+4. passes every action through the guardrails (approval for risky actions),
+5. executes it with the OS controller and writes a signed audit entry,
+6. waits until the screen stops changing (at most 1.5 s), then repeats until the model reports done or failed, or the step limit (`--steps`, default 25) is reached.
 
----
+The goal itself is screened first by `GoalSafetyGate`: catastrophic goals (mass deletion, formatting a drive, ransomware-like actions) are blocked, risky ones need approval.
 
-## 1. Architecture & OODA Execution Loop
+## 2. Running tasks
 
-MCCA executes desktop control tasks via an **Observe-Orient-Decide-Act (OODA)** loop:
-1. **Observe:** Captures high-resolution screen frames across all monitors and extracts accessibility trees and UI element bounding boxes.
-2. **Orient:** Runs perceptual hash (`pHash`) stabilization and identifies interactive components using multimodal VLMs or local edge detection fallbacks.
-3. **Decide:** Queries the Reinforcement Learning topological state graph, procedural DocRAG, and persistent memory to construct the next atomic action.
-4. **Act:** Safely dispatches keyboard, mouse, or window management primitives through native OS bridges, verifying each action in the SHA-256 audit ledger.
+```bash
+mcca run "Open the calculator and compute 9*8" --steps 15
+mcca "Open a terminal and show the current date"     # shortcut
+mcca run "Write a short letter" --target ~/Documents/letter.txt
+```
 
----
+`MCCA_AGENT_MODE` selects the planner: `auto` (native computer-use API for Anthropic/OpenAI when available, otherwise JSON), `computer-use` or `json`. The planner can click, drag, scroll, type, press keys and wait; it cannot start programs directly, so a desktop with a launcher, terminal or window manager is needed.
 
-## 2. Multi-Screen Observational Learning
+## 3. Web console
 
-Observational learning allows human operators to demonstrate tasks across multiple monitors while MCCA watches, learns, and generates reusable **Golden SOPs**.
+`mcca web [--port 3000]` prints `http://127.0.0.1:<port>/#token=...`. Open it on the same machine.
 
-### Consent Protocol
-* **Hard-Coded Gating:** Observation is disabled by default (`PENDING`).
-* Before recording any frames or input events, MCCA requires explicit authorization (`approve`).
-* Revoking consent immediately halts capture and purges active frame buffers.
+- **New task**: goal, step limit, example goals; `Ctrl+Enter` runs.
+- **Live desktop**: real screenshots (`/api/screenshot`), click to enlarge; the simulated desktop is never shown as real.
+- **Current task and step timeline**: every screen, action, approval and result.
+- **Approvals**: risky actions show an approve/deny card with a countdown; no answer = deny. `A` / `D` answer from the keyboard.
+- **Tabs**: History (reuse a goal, kept in `~/.mcca/web/history.json`), Audit (verified log), Learned (procedures), System (version, desktop, model).
+- **Stop** (`Esc`) triggers the kill switch.
 
-### The Mini Dialog Window
-The observation lifecycle is controlled by a dedicated Mini Dialog state machine:
+API (all under `/api`, header `X-MCCA-Token` required): `GET status`, `POST task`, `GET task`, `POST stop`, `GET/POST approval`, `GET screenshot`, `GET history`, `GET audit`, `GET learned`; `GET /metrics` serves Prometheus text derived from the audit log.
 
-| Control | Mode Transition | Behavior |
-| :--- | :--- | :--- |
-| **▶ Run** | `IDLE` / `STOPPED` $\rightarrow$ `OBSERVING` | Initializes multi-screen capture and logs normalized mouse/keyboard events. |
-| **⏸ Pause** | `OBSERVING` $\leftrightarrow$ `PAUSED` | Temporarily suspends screen capture. Clicking pause again seamlessly resumes. |
-| **⏹ Stop** | `OBSERVING` $\rightarrow$ `STOPPED` | Finalizes session and executes **Incremental Learning Synthesis**. |
+## 4. Interactive shell
 
-### Incremental Learning Pipeline
-Upon clicking **Stop**, MCCA synthesizes:
-1. **Golden SOP:** Deduplicated, ordered procedural step definitions.
-2. **RL Transition Graph:** Observed state transitions are rewarded with $+1.50$ imitation weight.
-3. **Fast Persistent Memory:** Ingests the workflow for sub-millisecond future recall.
+`mcca shell` (or `npm start`):
 
----
+| Command | Purpose |
+|---|---|
+| `run <goal>` | Execute a goal (Ctrl+C stops it) |
+| `status` | Active window, planner, learning statistics |
+| `screenshot` | Capture the active window, show size and hash |
+| `vault store <key> <secret>` / `vault list` / `vault delete <key>` | Encrypted secrets |
+| `rag ingest <id> <text>` / `rag query <text>` | Procedure index |
+| `memory learn <key> <content>` / `recall` / `forget` / `delete` / `count` | Persistent memory |
+| `observe` / `record` | Observation recording |
+| `audit` | Verify the audit log |
+| `clear`, `help`, `exit` | |
 
-## 3. Fast Persistent Cognitive Memory
+## 5. Observation and learned procedures
 
-MCCA features an embedded, ACID-compliant **`FastPersistentMemoryStore`** backed by SQLite WAL mode.
+```bash
+mcca observe record "export report"   # consent prompt; p = pause, s/Enter = stop and learn, q = discard
+mcca observe list
+mcca observe show <id>
+mcca observe replay <id>              # every step passes the guardrails and approvals
+```
 
-### Core Operations
+Linux X11 only (`xinput test-xi2 --root` and `xmodmap -pke`). Input typed into the terminal running MCCA is ignored. Procedures are stored in `~/.mcca/learned`.
 
-#### 1. Learn (Ingest Knowledge)
-```typescript
-await agent.learn({
-  key: 'sop:sap_invoice_export',
-  namespace: 'erp_workflows',
-  content: 'To export invoices in SAP: Transaction VF03 -> Document Flow -> Print Preview -> PDF',
-  importance: 0.9,     // 0.0 to 1.0
-  decayRate: 0.02,      // Lambda for forgetting curve
-  ttlMs: 86400000,      // Optional 24h expiration
-  tags: ['sap', 'invoice', 'pdf'],
-  data: { transactionCode: 'VF03' }
+## 6. Persistent memory
+
+`FastPersistentMemoryStore` keeps entries in SQLite at `~/.mcca/memory/mcca_memory.sqlite` (`node:sqlite`, busy timeout for concurrent use). If SQLite cannot be opened, MCCA prints a warning and keeps memories in memory only.
+
+```ts
+await agent.learn({ key: 'vpn-steps', namespace: 'user_knowledge', content: 'Open the VPN client, choose Office', importance: 0.8 });
+const entry = await agent.remember('vpn-steps');
+const removed = await agent.forgetDecayed(0.15);   // drops entries whose retention fell below 0.15
+await agent.deleteMemory('vpn-steps');
+```
+
+## 7. Safety, vault and audit
+
+- **Emergency stop**: Ctrl+C / SIGINT / SIGTERM, `touch ~/.mcca/STOP` (checked before every action), web Stop button, MCP `mcca_stop`.
+- **Approvals**: terminal prompt in `mcca run`, browser card in `mcca web`, or your own `approvalHandler`.
+- **Audit**: `~/.mcca/audit/audit.jsonl`, SHA-256 hash chain, Ed25519 signatures; `mcca audit` verifies it.
+- **Vault**: AES-256-GCM, `~/.mcca/vault.json`; key from `MCCA_VAULT_KEY` or `~/.mcca/vault.key` (random, 0600).
+- **PII**: `PIIScanner` detects and redacts private keys, JWTs, API keys, passwords, SSNs, card numbers, IBANs, e-mail addresses and phone numbers in text; `PIIRedactor` blanks regions in PNG screenshots. Both are library components; screenshots sent to the model are currently not redacted automatically.
+
+## 8. Programmatic TypeScript API
+
+```ts
+import { MCCAAgent } from './src/index.ts';
+
+const agent = new MCCAAgent({
+  persistAudit: true,
+  approvalHandler: async (req) => {
+    console.log('Approve?', req);
+    return false;          // deny by default
+  },
 });
-```
-
-#### 2. Remember (Recall Knowledge)
-* **By Key:** `await agent.remember('sop:sap_invoice_export')` (automatically increments `accessCount` and updates `lastAccessedAt`).
-* **By Query:** Fuzzy token scoring + recency weight + importance ranking:
-  ```typescript
-  const results = await agent.getMemoryStore().rememberQuery('SAP invoice');
-  ```
-
-#### 3. Forget (Cognitive Decay & Expiration)
-MCCA models memory retention using the **Ebbinghaus Cognitive Forgetting Curve**:
-$$R = \text{Importance} \times \exp(-\lambda \times \Delta t) \times \left(1 + \ln(1 + \text{AccessCount})\right)$$
-* Frequently accessed or high-importance memories endure.
-* Low-importance or stale memories decay and are purged when $R < \text{threshold}$ (default `0.15`).
-* Trigger forgetting:
-  ```typescript
-  const prunedCount = await agent.forgetDecayed(0.15);
-  ```
-
-#### 4. Delete (Purge)
-* **Single Key:** `await agent.deleteMemory('sop:sap_invoice_export')`
-* **Namespace Wipe:** `await agent.getMemoryStore().deleteNamespace('erp_workflows')`
-* **Complete Reset:** `await agent.getMemoryStore().clear()`
-
----
-
-## 4. Interactive Shell (REPL) Reference
-
-Start the shell:
-```bash
-node --experimental-strip-types ./bin/mcca.ts shell
-```
-
-### Available Shell Commands
-* `status` — View active window, display topology, RL engine stats, and memory size.
-* `run <goal>` — Autonomously plan and execute a desktop workflow.
-* `observe <status|approve|run|pause|stop>` — Control the observational learning mini dialog.
-* `memory learn <key> <content>` — Store knowledge into persistent memory.
-* `memory recall <query>` — Search or recall stored memories.
-* `memory forget` — Run cognitive decay forgetting.
-* `memory delete <key>` — Permanently delete a memory key.
-* `memory count` — Show total active memories in store.
-* `vault store <key> <secret>` — Securely store credentials in the AES-256-GCM vault.
-* `audit` — Verify the SHA-256 Merkle chain integrity.
-
----
-
-## 5. Web UI Dashboard
-
-MCCA includes a self-contained Web Console at `web/index.html`:
-* **Mini Dialog Widget:** One-click Run, Pause, and Stop buttons with live state badges.
-* **Multi-Screen Visualizer:** Real-time monitor resolution and normalized coordinate bounds.
-* **Live Feed:** Stream of detected actions, keyboard inputs, and synthesized SOP steps.
-* **Telemetry Gauges:** RL Q-graph size, memory entries, and audit verification.
-
----
-
-### OpenRouter Gateway Connection
-To route vision queries through OpenRouter (e.g. Anthropic, Google Gemini 2.0 Flash, Qwen2-VL):
-```bash
-export MCCA_VLM_PROVIDER="openrouter"
-export OPENROUTER_API_KEY="sk-or-v1-..."
-export OPENROUTER_MODEL="anthropic/claude-3.5-sonnet" # or google/gemini-2.0-flash-exp:free
-```
-
-## 6. Programmatic TypeScript API
-
-```typescript
-import { MCCAAgent } from './src/agent/MCCAAgent.ts';
-
-const agent = new MCCAAgent();
-await agent.initialize();
-
-// 1. Check system telemetry
-const status = await agent.getSystemStatus();
-console.log(`Connected Displays: ${status.connectedMonitorsCount}`);
-
-// 2. Multi-screen observation with consent
-agent.grantObservationApproval();
-agent.dialogRun();    // Started observing
-
-// Simulate actions...
-agent.dialogPause();  // Paused
-agent.dialogRun();    // Resumed
-await agent.dialogStop(); // Stopped & synthesized learning
-
-// 3. Autonomous Execution
+await agent.initialize();  // real desktop; throws with a clear message if it is not reachable
 const result = await agent.submitTask({
-  taskId: 'task-101',
-  goal: 'Create business letter in Word',
+  taskId: 'example-1',
+  goal: 'Open the calculator and compute 9*8',
   maxIterations: 15,
   environment: 'desktop',
-  parameters: { targetPath: '/docs/letter.docx' }
 });
-
-console.log(`Task completed: ${result.success}`);
+console.log(result.success, result.message, result.iterations);
 ```
 
----
+Run with `node --experimental-strip-types your-script.ts`. Other entry points: `createAgentRuntime()` (`src/runtime/AgentRuntime.ts`), `createOSController()` (`src/os/OSControllerFactory.ts`), `MCPServer` (`src/mcp/MCPServer.ts`).
 
-## 7. Enterprise Safety, Vault & Audit
+## 9. Simulation (tests and offline demo only)
 
-* **Credential Vault:** Never sends plaintext credentials to LLMs. Secrets are referenced via placeholders (e.g. `{{vault:corp_sso}}`) and injected directly into native OS input streams.
-* **PII Redaction:** Strips sensitive regex patterns (API keys, JWTs, credit card numbers) from logs and terminal output.
-* **Cryptographic Ledger:** Every action creates a block linked to the previous block's SHA-256 hash. Run `agent.getAuditLogger().verifyIntegrity()` to detect any tampering.
+The simulated desktop (`VirtualOSController`) and the scripted demo planner are only used with `mcca demo --simulate` or `simulate: true`. Results are marked `simulated: true`, the web console refuses to show simulated screens as real, and `tests/simulation_boundary.test.ts` checks that no other path reaches them.

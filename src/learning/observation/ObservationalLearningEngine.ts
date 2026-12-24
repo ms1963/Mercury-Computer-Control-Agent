@@ -1,8 +1,18 @@
-import { DisplayManager, type DisplayInfo, type NormalizedPoint } from '../../os/display/DisplayManager.ts';
+import { DisplayManager, } from '../../os/display/DisplayManager.ts';
 import { ReinforcementLearningEngine } from '../ReinforcementLearningEngine.ts';
 import { DocRAGRetriever } from '../multimodal/DocRAGRetriever.ts';
 import type { ActionPrimitive } from '../../types/action.ts';
-import type { SOPStep } from '../../types/task.ts';
+/** One step of a procedure learned from a human demonstration. */
+export interface ObservedSOPStep {
+  id: string;
+  stepIndex: number;
+  action: ActionPrimitive;
+  expectedAnchorLabel: string;
+  expectedPHash: string;
+  description: string;
+}
+/** @deprecated use ObservedSOPStep */
+export type SOPStep = ObservedSOPStep;
 
 export type UserApprovalStatus = 'PENDING' | 'GRANTED' | 'DENIED' | 'REVOKED';
 export type ObservationDialogMode = 'IDLE' | 'AWAITING_APPROVAL' | 'OBSERVING' | 'PAUSED' | 'STOPPED';
@@ -69,26 +79,8 @@ export class ObservationalLearningEngine {
     rlEngine?: ReinforcementLearningEngine,
     rag?: DocRAGRetriever
   ) {
-    this.displayManager = displayManager || new DisplayManager([
-      {
-        id: 'display-1',
-        name: 'Primary Workplace Monitor',
-        bounds: { x: 0, y: 0, width: 1920, height: 1080 },
-        workArea: { x: 0, y: 0, width: 1920, height: 1040 },
-        scaleFactor: 1.0,
-        isPrimary: true,
-        orientation: 'landscape'
-      },
-      {
-        id: 'display-2',
-        name: 'Secondary Productivity Monitor',
-        bounds: { x: 1920, y: 0, width: 2560, height: 1440 },
-        workArea: { x: 1920, y: 0, width: 2560, height: 1400 },
-        scaleFactor: 1.0,
-        isPrimary: false,
-        orientation: 'landscape'
-      }
-    ]);
+    // Pass `await DisplayManager.detect()` for the real monitor layout; the default is one assumed display.
+    this.displayManager = displayManager || new DisplayManager();
     this.rlEngine = rlEngine || new ReinforcementLearningEngine();
     this.rag = rag || new DocRAGRetriever();
   }
@@ -267,7 +259,7 @@ export class ObservationalLearningEngine {
     displayId: string,
     windowTitle: string,
     rawCoordinates?: { x: number; y: number },
-    pHash: string = '24bb669edb4b8e70',
+    pHash: string = '',
     notes?: string
   ): boolean {
     if (this.dialogMode !== 'OBSERVING' || !this.currentSession) {
@@ -427,7 +419,7 @@ export class ObservationalLearningEngine {
       case 'key_type_text':
         return `Type text into "${windowTitle}"${screenTag}`;
       case 'key_press':
-        return `Press key combination [${(action.modifiers || []).concat(action.key).join('+')}]${screenTag}`;
+        return `Press key combination [${[...(action.modifiers || []), action.key].join('+')}]${screenTag}`;
       default:
         return `Execute ${action.type}${screenTag} in "${windowTitle}"`;
     }

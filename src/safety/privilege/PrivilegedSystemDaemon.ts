@@ -17,18 +17,19 @@ export interface ElevatedActionCommand {
   parameters: Record<string, any>;
 }
 
+/**
+ * Detects OS secure-desktop / elevation prompts (UAC, TCC, polkit) from window titles.
+ * It does NOT bypass session isolation: there is no privileged helper, so executeElevatedAction()
+ * always reports success=false and the agent must request a human takeover.
+ */
 export class PrivilegedSystemDaemon extends EventEmitter {
   private isDaemonRunning: boolean = false;
   private currentSecureDesktopState: SecureDesktopState = {
     isActive: false,
     promptType: 'NONE',
-    sessionIsolationBypassAvailable: true
+    sessionIsolationBypassAvailable: false
   };
   private executionLog: ElevatedActionCommand[] = [];
-
-  constructor() {
-    super();
-  }
 
   public startDaemon(): boolean {
     this.isDaemonRunning = true;
@@ -67,7 +68,7 @@ export class PrivilegedSystemDaemon extends EventEmitter {
       promptType,
       promptTitle: screenTitle,
       detectedAt: isActive ? Date.now() : undefined,
-      sessionIsolationBypassAvailable: this.isDaemonRunning
+      sessionIsolationBypassAvailable: false
     };
 
     if (isActive) {
@@ -77,17 +78,20 @@ export class PrivilegedSystemDaemon extends EventEmitter {
     return this.currentSecureDesktopState;
   }
 
-  public async executeElevatedAction(command: ElevatedActionCommand): Promise<{ success: boolean; executedInSession: string }> {
+  public async executeElevatedAction(command: ElevatedActionCommand): Promise<{ success: boolean; executedInSession: string; reason?: string }> {
     if (!this.isDaemonRunning) {
       throw new Error('PrivilegedSystemDaemon is not running.');
     }
 
+    // MCCA does not ship a privileged helper service (Windows Session 0 / secure desktop,
+    // macOS TCC, polkit agent). Acting on secure prompts is therefore NOT possible; the action is
+    // recorded and reported as not executed so callers hand over to the human instead.
     this.executionLog.push(command);
-    this.emit('elevated_action_executed', command);
-
+    this.emit('elevated_action_rejected', command);
     return {
-      success: true,
-      executedInSession: command.targetSession
+      success: false,
+      executedInSession: 'NONE',
+      reason: 'No privileged helper is installed; secure-desktop / elevation prompts must be handled by the user (HumanTakeoverManager).'
     };
   }
 

@@ -23,7 +23,6 @@ export class ReinforcementLearningEngine {
   private graph: UIStateGraph;
   private profiler: AppProfiler;
   private replayBuffer: TrajectoryStep[] = [];
-  private gamma: number = 0.95;       // Temporal discount factor
   private epsilon: number = 0.15;     // Epsilon-greedy exploration rate
   private curiosityWeight: number = 0.35; // Weight of intrinsic exploration bonus
 
@@ -100,7 +99,7 @@ export class ReinforcementLearningEngine {
       this.replayBuffer.shift();
     }
 
-    // Update Q-value / transition graph
+    // Record the transition and its reward in the state graph (no discounted TD update is performed)
     this.graph.recordTransition(
       fullStep.stateId,
       fullStep.action,

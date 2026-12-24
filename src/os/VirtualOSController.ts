@@ -1,4 +1,5 @@
 import { BaseOSController } from './BaseOSController.ts';
+import { defaultDocumentPath } from '../config/paths.ts';
 import type { ActionPrimitive, BoundingBox } from '../types/action.ts';
 import type { ScreenCapture, WindowInfo, UIElement } from '../types/perception.ts';
 import * as crypto from 'node:crypto';
@@ -67,13 +68,19 @@ export class VirtualOSController extends BaseOSController {
     this.ready = true;
   }
 
+  /** The virtual desktop is a simulation; callers must label results accordingly. */
+  public isSimulated(): boolean {
+    return true;
+  }
+
   public getPlatform(): string {
     return process.platform;
   }
 
-  public async captureScreen(region?: BoundingBox): Promise<ScreenCapture> {
+  public async captureScreen(_region?: BoundingBox): Promise<ScreenCapture> {
     const activeApp = this.getActiveApp();
     const payload = JSON.stringify({
+      simulated: true,
       activeApp: activeApp?.name || 'Desktop',
       windowTitle: activeApp?.windowTitle || 'Desktop',
       elements: activeApp?.elements || [],
@@ -222,6 +229,14 @@ export class VirtualOSController extends BaseOSController {
         box: { ymin: 200, xmin: 550, ymax: 350, xmax: 750 },
         isClickable: true,
         confidence: 0.98
+      },
+      {
+        id: 'tmpl-search-input',
+        role: 'input',
+        label: 'Search Templates',
+        box: { ymin: 150, xmin: 300, ymax: 185, xmax: 900 },
+        isClickable: true,
+        confidence: 0.97
       }
     ];
 
@@ -383,7 +398,7 @@ export class VirtualOSController extends BaseOSController {
   }
 
   private finalizeSave(activeApp: VirtualAppState): void {
-    const rawPath = activeApp.internalState.pendingSavePath || '/home/michael/documents/mybusinessletter.docx';
+    const rawPath = activeApp.internalState.pendingSavePath || defaultDocumentPath('mybusinessletter.docx');
     activeApp.internalState.currentSavePath = rawPath;
     activeApp.internalState.stage = 'saved';
 

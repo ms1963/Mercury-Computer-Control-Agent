@@ -6,7 +6,7 @@ import { InProcessAccessibilitySpy } from '../src/perception/accessibility/InPro
 import { EnterpriseSOPMiner } from '../src/learning/mining/EnterpriseSOPMiner.ts';
 import { DynamicMicroPluginSynthesizer } from '../src/agent/plugins/DynamicMicroPluginSynthesizer.ts';
 import { AcousticPerceptionMonitor } from '../src/perception/audio/AcousticPerceptionMonitor.ts';
-import { ZkAuditProver } from '../src/safety/zk/ZkAuditProver.ts';
+import { ComplianceAttestor } from '../src/safety/attestation/ComplianceAttestor.ts';
 
 describe('Cognitive Horizons 1 through 7 Test Suite', () => {
 
@@ -27,7 +27,7 @@ describe('Cognitive Horizons 1 through 7 Test Suite', () => {
     assert.equal(f2.deltaScore < 0.5, true);
 
     // Frame 3: abrupt change (triggers barge-in interrupt)
-    const f3 = engine.processNextFrame({ base64: 'abc3', width: 1920, height: 1080, hash: 'ZZZZ9999' });
+    engine.processNextFrame({ base64: 'abc3', width: 1920, height: 1080, hash: 'ZZZZ9999' });
     assert.equal(bargeInDetected, true);
     assert.equal(tokenCount, 3);
   });
@@ -60,7 +60,10 @@ describe('Cognitive Horizons 1 through 7 Test Suite', () => {
 
   it('Horizon 3: InProcessAccessibilitySpy indexes DOM tree and resolves center coordinates', async () => {
     const spy = new InProcessAccessibilitySpy();
-    await spy.attach({ targetApp: 'VS Code' });
+    // No DevTools endpoint on this port: attach must fail honestly.
+    const attached = await spy.attach({ targetApp: 'VS Code', debugPort: 1, fetchImpl: (async () => { throw new Error('ECONNREFUSED'); }) as any });
+    assert.equal(attached, false);
+    assert.ok(spy.getLastError());
 
     spy.injectDOMSnapshot({
       backendNodeId: 1,
@@ -148,8 +151,8 @@ describe('Cognitive Horizons 1 through 7 Test Suite', () => {
     assert.equal(event.confidence > 0.8, true);
   });
 
-  it('Horizon 7: ZkAuditProver generates and cryptographically verifies compliance proofs', () => {
-    const prover = new ZkAuditProver();
+  it('Horizon 7: ComplianceAttestor signs (Ed25519) and verifies compliance attestations', () => {
+    const prover = new ComplianceAttestor();
     const statement = {
       policyId: 'BOUNDED_UI_EXECUTION',
       description: 'Bounded UI execution within Word app bounds',
@@ -164,18 +167,28 @@ describe('Cognitive Horizons 1 through 7 Test Suite', () => {
       piiItemsDetected: [] // Zero PII leaked
     };
 
-    const proof = prover.generateComplianceProof(statement, validWitness);
-    assert.equal(proof.publicInputs.boundsConstraintSatisfied, true);
-    assert.equal(proof.publicInputs.piiZeroLeakedProof, true);
+    const proof = prover.attest(statement, validWitness);
+    assert.equal(proof.results.boundsConstraintSatisfied, true);
+    assert.equal(proof.results.piiZeroLeaked, true);
+    assert.equal(proof.algorithm, 'ed25519');
 
-    const verification = prover.verifyProof(proof);
-    assert.equal(verification.isValid, true);
+    assert.equal(prover.verify(proof).isValid, true);
+    assert.equal(ComplianceAttestor.verifyWith(proof, prover.getPublicKeyBase64()).isValid, true);
 
-    // Test tamper resistance
+    // Tamper resistance: flipping a result breaks the signature
     const tamperedProof = JSON.parse(JSON.stringify(proof));
-    tamperedProof.publicInputs.piiZeroLeakedProof = false;
-    const tamperedVerification = prover.verifyProof(tamperedProof);
+    tamperedProof.results.boundsConstraintSatisfied = false;
+    const tamperedVerification = prover.verify(tamperedProof);
     assert.equal(tamperedVerification.isValid, false);
+    assert.match(tamperedVerification.reason!, /Signature/);
+
+    // A different key is not trusted
+    assert.equal(new ComplianceAttestor().verify(proof).isValid, false);
+
+    // Out-of-bounds click: validly signed, but the policy check fails
+    const bad = prover.attest(statement, { ...validWitness, clickedCoordinates: { x: 5, y: 5 } });
+    assert.equal(prover.verify(bad).isValid, false);
+    assert.match(prover.verify(bad).reason!, /bounds/);
   });
 
 });

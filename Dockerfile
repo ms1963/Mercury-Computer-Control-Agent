@@ -1,8 +1,11 @@
-# Multi-stage enterprise container for MCCA sandboxed execution
-FROM node:22-bullseye-slim
+# Sandboxed Linux desktop (Xvfb + Fluxbox + VNC) in which MCCA operates.
+# Not verified live by the maintainers yet: build and test it before relying on it.
+FROM node:22-bookworm-slim
 
-LABEL maintainer="MCCA Team"
-LABEL description="Sandboxed headless container environment for Mercury Computer Control Agent"
+LABEL maintainer="Michael Stal <michael.stal@gmail.com>"
+LABEL org.opencontainers.image.source="https://github.com/ms1963/Mercury-Computer-Control-Agent"
+LABEL org.opencontainers.image.licenses="MIT"
+LABEL description="Sandboxed X11 desktop for the Mercury Computer Control Agent"
 
 # Install X11, virtual framebuffer, VNC, noVNC, and desktop automation tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -13,6 +16,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     websockify \
     xdotool \
     scrot \
+    imagemagick \
+    tesseract-ocr \
+    xclip \
+    xinput \
+    x11-xserver-utils \
+    x11-utils \
+    x11-apps \
+    xterm \
     libnss3 \
     libatk1.0-0 \
     libatk-bridge2.0-0 \
@@ -33,7 +44,8 @@ WORKDIR /app
 
 # Copy project manifest and install dependencies
 COPY package*.json tsconfig.json ./
-RUN npm install --ignore-scripts || true
+# No runtime dependencies; dev tools are not needed in the image.
+RUN npm install --omit=dev --ignore-scripts --no-audit
 
 # Copy MCCA source and test files
 COPY . .
@@ -44,13 +56,15 @@ RUN chmod +x entrypoint.sh
 # Environment settings
 ENV DISPLAY=:99
 ENV NODE_ENV=production
+ENV MCCA_HOME=/data/mcca
 ENV SCREEN_RESOLUTION=1920x1080x24
 
 # Ports:
 # 6080: noVNC web viewer
 # 5900: Raw VNC server
-# 3000: MCCA Web HUD / Prometheus metrics
-EXPOSE 6080 5900 3000
+# The MCCA web console listens on 127.0.0.1 inside the container only (by design);
+# use "docker exec" to run goals and watch them through noVNC.
+EXPOSE 6080 5900
 
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["node", "--experimental-strip-types", "bin/mcca.ts", "web", "--port", "3000"]
+CMD ["node", "--experimental-strip-types", "bin/mcca.ts", "doctor"]

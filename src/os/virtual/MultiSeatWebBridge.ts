@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { MultiSeatDesktopManager, type VirtualSeat, type SeatActionDispatch } from './MultiSeatDesktopManager.ts';
+import type { MultiSeatDesktopManager, VirtualSeat, SeatActionDispatch } from './MultiSeatDesktopManager.ts';
 
 export interface MultiSeatTelemetryFrame {
   timestamp: number;
@@ -53,7 +53,7 @@ export class MultiSeatWebBridge extends EventEmitter {
     };
   }
 
-  public dispatchWebAction(seatId: string, action: SeatActionDispatch['action'], coordinates?: { x: number; y: number }, text?: string) {
+  public async dispatchWebAction(seatId: string, action: SeatActionDispatch['action'], coordinates?: { x: number; y: number }, text?: string) {
     const dispatch: SeatActionDispatch = {
       actionId: `web-act-${Date.now().toString(36)}`,
       seatId,

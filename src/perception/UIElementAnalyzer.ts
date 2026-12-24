@@ -1,6 +1,8 @@
 import type { IOCREngine } from './ocr/IOCREngine.ts';
 import { TesseractOCRFallback } from './ocr/TesseractOCRFallback.ts';
 import { EdgeDetectionSegmenter } from './ocr/EdgeDetectionSegmenter.ts';
+import { isPng } from './image/PngCodec.ts';
+import { parseSimulatedFrame } from './VisualGrounder.ts';
 import type { IOSController } from '../os/IOSController.ts';
 import type { BoundingBox, ActionPrimitive } from '../types/action.ts';
 import type {
@@ -15,6 +17,8 @@ export class UIElementAnalyzer {
   private os: IOSController;
   private ocrEngine: IOCREngine;
   private edgeSegmenter: EdgeDetectionSegmenter;
+  /** Non-fatal problems from the last analysis (e.g. OCR not installed). */
+  public lastWarnings: string[] = [];
 
   constructor(
     os: IOSController,
@@ -38,8 +42,9 @@ export class UIElementAnalyzer {
   /**
    * Analyzes an existing screen capture and window metadata.
    */
-  public analyzeScreenshot(capture: ScreenCapture, window: WindowInfo): WindowAnalysisReport {
-    const rawElements = this.detectElements(capture, window);
+  public async analyzeScreenshot(capture: ScreenCapture, window: WindowInfo): Promise<WindowAnalysisReport> {
+    this.lastWarnings = [];
+    const rawElements = await this.detectElements(capture);
     const semanticElements: UIElementSemantics[] = rawElements.map(el =>
       this.inferElementSemantics(el, window)
     );
@@ -94,101 +99,54 @@ export class UIElementAnalyzer {
     return report.elements.find(el => el.label.toLowerCase().includes(l));
   }
 
-  private detectElements(
-    capture: ScreenCapture,
-    window: WindowInfo
-  ): Array<{ id: string; label: string; role: UIRole; box: BoundingBox }> {
+  /**
+   * Collects elements from real sources only:
+   *  1. accessibility nodes attached to the capture,
+   *  2. the element list embedded in a simulated (VirtualOSController, --simulate) JSON frame,
+   *  3. for real PNG screenshots: Tesseract OCR words/lines plus edge-detected regions.
+   * Nothing is guessed from the window title.
+   */
+  private async detectElements(
+    capture: ScreenCapture
+  ): Promise<Array<{ id: string; label: string; role: UIRole; box: BoundingBox }>> {
     const detected: Array<{ id: string; label: string; role: UIRole; box: BoundingBox }> = [];
 
-    // If accessibility tree nodes are present, map them
     if (capture.accessibilityNodes && capture.accessibilityNodes.length > 0) {
       for (const node of capture.accessibilityNodes) {
-        detected.push({
-          id: node.id,
-          label: node.name,
-          role: (node.role as UIRole) || 'button',
-          box: node.bounds,
-        });
+        detected.push({ id: node.id, label: node.name, role: (node.role as UIRole) || 'button', box: node.bounds });
       }
     }
 
-    // Heuristic contextual extraction based on active application window
-    const title = window.title.toLowerCase();
-
-    if (title.includes('template')) {
-      detected.push(
-        {
-          id: 'tpl-blank',
-          label: 'Blank Document',
-          role: 'button',
-          box: { ymin: 200, xmin: 200, ymax: 350, xmax: 400 },
-        },
-        {
-          id: 'tpl-business-letter',
-          label: 'Business Letter',
-          role: 'button',
-          box: { ymin: 200, xmin: 550, ymax: 350, xmax: 750 },
-        },
-        {
-          id: 'tpl-search-input',
-          label: 'Search Templates',
-          role: 'input',
-          box: { ymin: 100, xmin: 200, ymax: 140, xmax: 800 },
-        }
-      );
-    } else if (title.includes('save') || title.includes('dialog')) {
-      detected.push(
-        {
-          id: 'save-filename-input',
-          label: 'File name',
-          role: 'input',
-          box: { ymin: 400, xmin: 250, ymax: 440, xmax: 850 },
-        },
-        {
-          id: 'save-btn-confirm',
-          label: 'Save',
-          role: 'button',
-          box: { ymin: 500, xmin: 700, ymax: 540, xmax: 800 },
-        },
-        {
-          id: 'save-btn-cancel',
-          label: 'Cancel',
-          role: 'button',
-          box: { ymin: 500, xmin: 820, ymax: 540, xmax: 920 },
-        }
-      );
-    } else {
-      // General editor canvas and navigation
-      detected.push(
-        {
-          id: 'nav-file',
-          label: 'File',
-          role: 'menu_item',
-          box: { ymin: 30, xmin: 10, ymax: 60, xmax: 60 },
-        },
-        {
-          id: 'btn-save-quick',
-          label: 'Save',
-          role: 'button',
-          box: { ymin: 30, xmin: 70, ymax: 60, xmax: 120 },
-        },
-        {
-          id: 'editor-canvas',
-          label: 'Document Editor Canvas',
-          role: 'input',
-          box: { ymin: 150, xmin: 100, ymax: 900, xmax: 1100 },
-        }
-      );
+    const buf = capture.buffer;
+    const frame = parseSimulatedFrame(buf);
+    if (frame) {
+      for (const el of frame.elements) {
+        if (!el?.box) continue;
+        detected.push({ id: String(el.id), label: String(el.label ?? el.id), role: (el.role as UIRole) || 'button', box: el.box });
+      }
+    } else if (buf && isPng(buf)) {
+      try {
+        const ocr = await this.ocrEngine.recognize(buf);
+        ocr.items.forEach((item, i) => {
+          detected.push({ id: `ocr-${i}`, label: item.text, role: 'text', box: item.box });
+        });
+      } catch (err: any) {
+        this.lastWarnings.push(`OCR unavailable: ${err?.message ?? err}`);
+      }
+      this.edgeSegmenter.segmentInteractiveRegions(buf).forEach((c, i) => {
+        if (c.estimatedRole === 'unknown') return;
+        const inside = detected.filter(
+          d => d.role === 'text' && d.box.xmin >= c.box.xmin && d.box.xmax <= c.box.xmax && d.box.ymin >= c.box.ymin && d.box.ymax <= c.box.ymax
+        );
+        const label = inside.map(d => d.label).join(' ') || `${c.estimatedRole} region ${i}`;
+        detected.push({ id: `edge-${i}`, label, role: c.estimatedRole === 'card' ? 'window' : (c.estimatedRole as UIRole), box: c.box });
+      });
     }
 
-    // De-duplicate elements by ID
     const uniqueMap = new Map<string, (typeof detected)[0]>();
     for (const el of detected) {
-      if (!uniqueMap.has(el.id)) {
-        uniqueMap.set(el.id, el);
-      }
+      if (!uniqueMap.has(el.id)) uniqueMap.set(el.id, el);
     }
-
     return Array.from(uniqueMap.values());
   }
 
@@ -262,18 +220,21 @@ export class UIElementAnalyzer {
       affordances,
       suggestedAction,
       isEnabled: true,
-      confidence: 0.95,
+      confidence: el.id.startsWith('edge-') ? 0.4 : el.id.startsWith('ocr-') ? 0.7 : 0.95,
     };
   }
 
   private synthesizeWindowSummary(window: WindowInfo, elements: UIElementSemantics[]): string {
-    const t = window.title.toLowerCase();
-    if (t.includes('save') || t.includes('dialog')) {
-      return `Save dialog window for ${window.ownerProcess || 'application'}. Allows specifying target destination path and confirming or canceling the save operation.`;
-    }
-    if (t.includes('template')) {
-      return `Template selector view in ${window.ownerProcess || 'application'}. Provides pre-formatted documents including Blank and Business Letter templates.`;
-    }
-    return `Main workspace window for ${window.title}. Contains authoring canvas, toolbars, and file management menus.`;
+    const counts = new Map<string, number>();
+    for (const el of elements) counts.set(el.role, (counts.get(el.role) ?? 0) + 1);
+    const parts = Array.from(counts.entries()).map(([role, n]) => `${n} ${role}`);
+    const labels = elements
+      .filter(e => e.role !== 'text')
+      .slice(0, 5)
+      .map(e => `'${e.label}'`)
+      .join(', ');
+    return `Window '${window.title}' (${window.ownerProcess || 'unknown process'}): ${elements.length} detected element(s)${
+      parts.length ? ` [${parts.join(', ')}]` : ''
+    }${labels ? `; e.g. ${labels}` : ''}.`;
   }
 }

@@ -15,10 +15,6 @@ export class AcousticPerceptionMonitor extends EventEmitter {
   private isListening: boolean = false;
   private recentEvents: AcousticEvent[] = [];
 
-  constructor() {
-    super();
-  }
-
   public startListening(): void {
     this.isListening = true;
     this.emit('listening_started');

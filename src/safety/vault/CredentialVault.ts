@@ -1,4 +1,7 @@
 import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { mccaPath } from '../../config/paths.ts';
 import type { IOSController } from '../../os/IOSController.ts';
 
 export interface VaultSecretEntry {
@@ -11,15 +14,43 @@ export interface VaultSecretEntry {
 
 /**
  * CredentialVault handles encrypted storage of corporate secrets (API keys, SSO passwords)
- * and zero-knowledge keystroke injection into native windows without echoing secrets to logs.
+ * and keystroke injection of secrets into native windows without echoing them to logs or the audit trail.
  */
 export class CredentialVault {
   private masterKey: Buffer;
   private entries: Map<string, VaultSecretEntry> = new Map();
+  private readonly storageFile?: string;
 
-  constructor(masterSecret?: string) {
-    const rawSecret = masterSecret || process.env.MCCA_VAULT_KEY || 'mcca-enterprise-default-vault-key-32b!';
+  /** With `storageFile` the encrypted entries (never plaintext) survive restarts; otherwise they live in memory. */
+  constructor(masterSecret?: string, storageFile?: string) {
+    const rawSecret = masterSecret || process.env.MCCA_VAULT_KEY || CredentialVault.loadOrCreateKeyFile();
     this.masterKey = crypto.createHash('sha256').update(rawSecret).digest();
+    this.storageFile = storageFile;
+    if (storageFile && fs.existsSync(storageFile)) {
+      let stored: VaultSecretEntry[];
+      try {
+        stored = JSON.parse(fs.readFileSync(storageFile, 'utf8'));
+      } catch (err) {
+        throw new Error(`Vault file ${storageFile} is not readable: ${(err as Error).message}`);
+      }
+      for (const entry of stored) this.entries.set(entry.key, entry);
+    }
+  }
+
+  /**
+   * There is deliberately no built-in default key. Without an explicit secret or
+   * MCCA_VAULT_KEY, a random 256-bit key is generated once and stored in
+   * ~/.mcca/vault.key with permissions 0600.
+   */
+  public static loadOrCreateKeyFile(keyFile: string = mccaPath('vault.key')): string {
+    if (fs.existsSync(keyFile)) {
+      const existing = fs.readFileSync(keyFile, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+      throw new Error(`Vault key file ${keyFile} is too short or corrupt; delete it or set MCCA_VAULT_KEY.`);
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(keyFile, `${generated}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    return generated;
   }
 
   public storeSecret(key: string, plainTextValue: string): void {
@@ -37,6 +68,22 @@ export class CredentialVault {
       tag,
       updatedAt: Date.now(),
     });
+    this.persist();
+  }
+
+  public deleteSecret(key: string): boolean {
+    const removed = this.entries.delete(key);
+    if (removed) this.persist();
+    return removed;
+  }
+
+  /** Writes a temporary file and renames it, so a crash never leaves a half-written vault. */
+  private persist(): void {
+    if (!this.storageFile) return;
+    fs.mkdirSync(path.dirname(this.storageFile), { recursive: true, mode: 0o700 });
+    const tmp = `${this.storageFile}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify([...this.entries.values()], null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, this.storageFile);
   }
 
   public retrieveSecret(key: string): string | null {
@@ -55,7 +102,8 @@ export class CredentialVault {
       decrypted += decipher.final('utf8');
       return decrypted;
     } catch {
-      return null;
+      // A wrong key or a modified entry must not look like a missing secret.
+      throw new Error(`Vault secret "${key}" cannot be decrypted: wrong vault key (MCCA_VAULT_KEY / ~/.mcca/vault.key) or modified vault file.`);
     }
   }
 
@@ -66,6 +114,7 @@ export class CredentialVault {
   public listKeys(): string[] {
     return Array.from(this.entries.keys());
   }
+
   public hasSecret(key: string): boolean {
     return this.entries.has(key);
   }
@@ -92,7 +141,12 @@ export class CredentialVault {
   public maskText(text: string): string {
     let sanitized = text;
     for (const key of this.entries.keys()) {
-      const val = this.retrieveSecret(key);
+      let val: string | null = null;
+      try {
+        val = this.retrieveSecret(key);
+      } catch {
+        continue; // an entry that cannot be decrypted cannot appear in the text either
+      }
       if (val && val.length > 2) {
         sanitized = sanitized.replaceAll(val, `***REDACTED_${key.toUpperCase()}***`);
       }

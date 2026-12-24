@@ -1,5 +1,5 @@
-import { FastPersistentMemoryStore } from './storage/FastPersistentMemoryStore.ts';
-import { IncrementalSkillLearner } from './IncrementalSkillLearner.ts';
+import type { FastPersistentMemoryStore } from './storage/FastPersistentMemoryStore.ts';
+import type { IncrementalSkillLearner } from './IncrementalSkillLearner.ts';
 
 export type FeedbackRating = 'thumbs_up' | 'thumbs_down';
 
@@ -83,7 +83,7 @@ export class StrategyFeedbackEngine {
       }
     }
 
-    let extractedRule: LearnedPreferenceRule | undefined = undefined;
+    let extractedRule: LearnedPreferenceRule | undefined ;
     if (fullSubmission.reason && fullSubmission.reason.trim().length > 0) {
       const ruleId = `rule_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       extractedRule = {
@@ -99,9 +99,9 @@ export class StrategyFeedbackEngine {
     }
 
     if (this.memoryStore) {
-      await this.memoryStore.learn(`fb:${id}`, fullSubmission, { namespace: 'preferences:feedback' });
+      await this.memoryStore.learn({ key: `fb:${id}`, namespace: 'preferences:feedback', content: JSON.stringify(fullSubmission), data: fullSubmission });
       if (extractedRule) {
-        await this.memoryStore.learn(`rule:${extractedRule.id}`, extractedRule, { namespace: 'preferences:rules' });
+        await this.memoryStore.learn({ key: `rule:${extractedRule.id}`, namespace: 'preferences:rules', content: JSON.stringify(extractedRule), data: extractedRule, importance: 0.8 });
       }
     }
 

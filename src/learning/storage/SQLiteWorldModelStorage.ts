@@ -1,11 +1,20 @@
-import * as path from 'node:path';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { mccaHome } from '../../config/paths.ts';
 import type { IUIWorldModelStorage, StoredTransition } from './IUIWorldModelStorage.ts';
 import type { UIStateNode } from '../UIStateGraph.ts';
 import type { AppProfile } from '../AppProfiler.ts';
 
+/** AppProfile contains Maps; store them as tagged objects so they survive a JSON round-trip. */
+function mapReplacer(_k: string, v: unknown): unknown {
+  return v instanceof Map ? { __map: [...v.entries()] } : v;
+}
+function mapReviver(_k: string, v: any): unknown {
+  return v && typeof v === 'object' && Array.isArray(v.__map) ? new Map(v.__map) : v;
+}
+
 export interface SQLiteStorageConfig {
-  dbPath?: string; // Default: /tmp/mcca_world_model.sqlite or memory
+  dbPath?: string; // Default: $MCCA_HOME/memory/world_model.sqlite (in-memory fallback with a warning if SQLite is unavailable)
 }
 
 export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
@@ -20,22 +29,36 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
   };
 
   constructor(config: SQLiteStorageConfig = {}) {
-    this.dbPath = config.dbPath || path.join(process.cwd(), 'world_model.sqlite');
+    this.dbPath = config.dbPath || path.join(mccaHome(), 'memory', 'world_model.sqlite');
   }
 
   public async initialize(): Promise<void> {
     try {
       // Use Node 22 native node:sqlite DatabaseSync
       const sqlite = await import('node:sqlite');
-      if (sqlite && sqlite.DatabaseSync) {
+      if (sqlite?.DatabaseSync) {
+        if (this.dbPath !== ':memory:') fs.mkdirSync(path.dirname(this.dbPath), { recursive: true, mode: 0o700 });
         this.db = new sqlite.DatabaseSync(this.dbPath);
+        this.db.exec('PRAGMA busy_timeout = 5000;');
         this.createSchema();
         return;
       }
-    } catch {
-      // If native sqlite fails or is restricted, use persistent memory WAL store
+      throw new Error('node:sqlite DatabaseSync not available');
+    } catch (e) {
+      try {
+        this.db?.close();
+      } catch {
+        // The handle is discarded either way.
+      }
+      this.db = null;
       this.isMemoryFallback = true;
+      console.warn(`[MCCA] SQLiteWorldModelStorage: SQLite unavailable (${(e as Error).message}); the world model is kept IN MEMORY ONLY and will be lost on exit.`);
     }
+  }
+
+  /** True when the world model is written to SQLite on disk; false in the in-memory fallback. */
+  public isPersistent(): boolean {
+    return !!this.db && !this.isMemoryFallback;
   }
 
   private createSchema(): void {
@@ -94,7 +117,7 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
         node.stateId,
         node.appId,
         node.windowTitle,
-        node.archetype,
+        node.isModal ? 'modal' : 'window',
         node.visitCount,
         JSON.stringify(node),
         Date.now()
@@ -108,7 +131,7 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
     if (this.db) {
       const stmt = this.db.prepare('SELECT data FROM ui_states WHERE state_id = ?');
       const row = stmt.get(stateId) as any;
-      if (row && row.data) {
+      if (row?.data) {
         return JSON.parse(row.data) as UIStateNode;
       }
       return null;
@@ -189,9 +212,9 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
           data = excluded.data,
           updated_at = excluded.updated_at
       `);
-      stmt.run(profile.appId, profile.appName, JSON.stringify(profile), Date.now());
+      stmt.run(profile.appIdentifier, profile.processName, JSON.stringify(profile, mapReplacer), Date.now());
     } else {
-      this.memoryFallbackStore.profiles.set(profile.appId, profile);
+      this.memoryFallbackStore.profiles.set(profile.appIdentifier, profile);
     }
   }
 
@@ -199,8 +222,8 @@ export class SQLiteWorldModelStorage implements IUIWorldModelStorage {
     if (this.db) {
       const stmt = this.db.prepare('SELECT data FROM app_profiles WHERE app_id = ?');
       const row = stmt.get(appId) as any;
-      if (row && row.data) {
-        return JSON.parse(row.data) as AppProfile;
+      if (row?.data) {
+        return JSON.parse(row.data, mapReviver) as AppProfile;
       }
       return null;
     }

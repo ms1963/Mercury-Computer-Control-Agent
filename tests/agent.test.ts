@@ -1,10 +1,12 @@
 import { test, describe } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { MCCAAgent } from '../src/agent/MCCAAgent.ts';
+import * as os from 'node:os';
+import * as path from 'node:path';
 
 describe('MCCAAgent Unified Enterprise Facade Test Suite', () => {
   test('1. Initialization & System Status Telemetry', async () => {
-    const agent = new MCCAAgent();
+    const agent = new MCCAAgent({ simulate: true });
     await agent.initialize();
 
     const status = await agent.getSystemStatus();
@@ -15,7 +17,7 @@ describe('MCCAAgent Unified Enterprise Facade Test Suite', () => {
   });
 
   test('2. Autonomous Task Execution via Unified Facade', async () => {
-    const agent = new MCCAAgent();
+    const agent = new MCCAAgent({ simulate: true });
     await agent.initialize();
 
     const result = await agent.submitTask({
@@ -23,7 +25,7 @@ describe('MCCAAgent Unified Enterprise Facade Test Suite', () => {
       goal: 'Create business letter in Word',
       maxIterations: 10,
       environment: 'desktop',
-      parameters: { targetPath: '/home/michael/documents/briefing.docx' }
+      parameters: { targetPath: path.join(os.tmpdir(), 'mcca-test', 'briefing.docx') }
     });
 
     assert.strictEqual(result.success, true);
@@ -32,7 +34,7 @@ describe('MCCAAgent Unified Enterprise Facade Test Suite', () => {
   });
 
   test('3. Observational Learning Mini Dialog via Unified Facade', async () => {
-    const agent = new MCCAAgent();
+    const agent = new MCCAAgent({ simulate: true });
     await agent.initialize();
 
     // 1. Cannot observe without approval

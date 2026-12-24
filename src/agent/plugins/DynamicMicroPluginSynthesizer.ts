@@ -19,13 +19,17 @@ export interface PluginExecutionResult {
   executionDurationMs: number;
 }
 
+/**
+ * Registry and runner for small generated helper scripts.
+ *
+ * SECURITY: node:vm is NOT a security sandbox. Code run here can escape the context and access the
+ * host process. Only execute plugin source you trust (or that a human reviewed); never feed raw model
+ * output or untrusted input into executeSandboxed(). The timeout only bounds synchronous execution.
+ * This module is a library component and is not wired into the default agent runtime.
+ */
 export class DynamicMicroPluginSynthesizer extends EventEmitter {
   private registry: Map<string, MicroPlugin> = new Map();
   private maxExecutionTimeoutMs: number = 3000;
-
-  constructor() {
-    super();
-  }
 
   public synthesizePlugin(
     name: string,
@@ -67,8 +71,8 @@ export class DynamicMicroPluginSynthesizer extends EventEmitter {
         const sandbox: Record<string, any> = {
           ...contextVars,
           console: {
-            log: (...args: any[]) => {},
-            error: (...args: any[]) => {}
+            log: (..._args: any[]) => {},
+            error: (..._args: any[]) => {}
           },
           result: null
         };
@@ -87,11 +91,10 @@ export class DynamicMicroPluginSynthesizer extends EventEmitter {
           executionDurationMs: duration
         };
       } else {
-        // Non-js mock / container runner
-        plugin.runCount++;
+        // Only JavaScript runs (in a node:vm context). TypeScript/shell plugins are not executed.
         return {
-          success: true,
-          output: { executed: true, simulated: true },
+          success: false,
+          error: `Plugin language '${plugin.language}' is not supported for execution (only 'javascript' runs in the vm sandbox)`,
           executionDurationMs: Date.now() - start
         };
       }

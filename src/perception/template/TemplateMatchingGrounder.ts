@@ -1,4 +1,6 @@
 import type { BoundingBox } from '../../types/perception.ts';
+import { isPng, decodePng, resizeRgba } from '../image/PngCodec.ts';
+import type { RgbaImage } from '../image/PngCodec.ts';
 
 export interface IconTemplate {
   id: string;
@@ -7,8 +9,10 @@ export interface IconTemplate {
   category: 'window_control' | 'action' | 'navigation' | 'input' | 'indicator';
   width: number;
   height: number;
-  hash: string;
-  defaultPosition?: { x: number; y: number };
+  /** PNG crop of the icon as it appears on screen. Required for matching. */
+  image?: Buffer;
+  /** Optional precomputed hash (informational; matching uses the image). */
+  hash?: string;
 }
 
 export interface TemplateMatchResult {
@@ -19,259 +23,173 @@ export interface TemplateMatchResult {
   clickPoint?: { x: number; y: number };
   confidence: number;
   executionTimeMs: number;
-  method: 'exact_alias' | 'perceptual_hash' | 'geometric_heuristic';
+  method: 'pixel_template' | 'none';
+  reason?: string;
+}
+
+export interface TemplateMatchContext {
+  /** Current PNG screenshot to search in. Without it nothing can be located. */
+  screenshot?: Buffer;
+  screenWidth?: number;
+  screenHeight?: number;
+  /** Minimum similarity (0..1) for a match (default 0.9). */
+  minConfidence?: number;
+}
+
+interface Gray {
+  w: number;
+  h: number;
+  px: Float32Array;
+}
+
+function toGray(img: RgbaImage): Gray {
+  const px = new Float32Array(img.width * img.height);
+  for (let i = 0, p = 0; i < px.length; i++, p += 4) {
+    px[i] = (img.data[p] * 299 + img.data[p + 1] * 587 + img.data[p + 2] * 114) / 1000;
+  }
+  return { w: img.width, h: img.height, px };
+}
+
+/** Mean absolute difference of template `t` placed at (x, y) in `s`, normalised to 0..1 similarity. */
+function similarityAt(s: Gray, t: Gray, x: number, y: number, best: number): number {
+  const n = t.w * t.h;
+  const limit = (1 - best) * 255 * n; // early exit once worse than the best so far
+  let sad = 0;
+  for (let ty = 0; ty < t.h; ty++) {
+    const so = (y + ty) * s.w + x;
+    const to = ty * t.w;
+    for (let tx = 0; tx < t.w; tx++) sad += Math.abs(s.px[so + tx] - t.px[to + tx]);
+    if (sad > limit) return 0;
+  }
+  return 1 - sad / (255 * n);
 }
 
 /**
- * High-speed local icon & template grounder.
- * Matches common desktop widgets and UI controls in sub-5ms without external VLM API calls.
+ * Local icon grounder based on real pixel template matching.
+ * Templates are registered with a PNG crop; `match()` searches the supplied screenshot
+ * (coarse search on a 1/4-scale image, then full-resolution refinement).
+ * There are no built-in templates and no assumed screen positions: without a registered
+ * image and a screenshot the result is `found: false`.
  */
 export class TemplateMatchingGrounder {
   private templates: Map<string, IconTemplate> = new Map();
-
-  constructor() {
-    this.seedStandardTemplates();
-  }
-
-  private seedStandardTemplates(): void {
-    const standardTemplates: IconTemplate[] = [
-      {
-        id: 'icon_close',
-        name: 'Window Close Button',
-        aliases: ['close', 'exit', 'quit', 'window close', 'x button', 'close window', 'schliessen'],
-        category: 'window_control',
-        width: 32,
-        height: 32,
-        hash: 'a1f8e2c4b0d9e8f1',
-        defaultPosition: { x: 1890, y: 15 },
-      },
-      {
-        id: 'icon_minimize',
-        name: 'Window Minimize Button',
-        aliases: ['minimize', 'min button', 'minimize window', 'minimieren'],
-        category: 'window_control',
-        width: 32,
-        height: 32,
-        hash: 'b2e7d3c5a1f8e9f2',
-        defaultPosition: { x: 1820, y: 15 },
-      },
-      {
-        id: 'icon_maximize',
-        name: 'Window Maximize Button',
-        aliases: ['maximize', 'max button', 'restore window', 'fullscreen', 'maximieren'],
-        category: 'window_control',
-        width: 32,
-        height: 32,
-        hash: 'c3d6c4b6f2e7d8e3',
-        defaultPosition: { x: 1855, y: 15 },
-      },
-      {
-        id: 'icon_save',
-        name: 'Save Icon',
-        aliases: ['save', 'save file', 'floppy disk', 'diskette', 'speichern', 'save document'],
-        category: 'action',
-        width: 24,
-        height: 24,
-        hash: 'd4c5b5a7e3d6c7d4',
-        defaultPosition: { x: 45, y: 45 },
-      },
-      {
-        id: 'icon_settings',
-        name: 'Settings Gear Icon',
-        aliases: ['settings', 'gear', 'preferences', 'options', 'configure', 'einstellungen'],
-        category: 'action',
-        width: 24,
-        height: 24,
-        hash: 'e5b4a6f8d4c5b6c5',
-        defaultPosition: { x: 1880, y: 80 },
-      },
-      {
-        id: 'icon_search',
-        name: 'Search Magnifier Icon',
-        aliases: ['search', 'find', 'magnifier', 'magnifying glass', 'search bar', 'suchen'],
-        category: 'input',
-        width: 28,
-        height: 28,
-        hash: 'f6a3f7e9c5b4a5b6',
-        defaultPosition: { x: 250, y: 45 },
-      },
-      {
-        id: 'icon_refresh',
-        name: 'Refresh Reload Icon',
-        aliases: ['refresh', 'reload', 'sync', 'update view', 'aktualisieren'],
-        category: 'action',
-        width: 24,
-        height: 24,
-        hash: 'a7f2e8d0b6a3f4a7',
-        defaultPosition: { x: 120, y: 45 },
-      },
-      {
-        id: 'icon_add',
-        name: 'New / Add Plus Icon',
-        aliases: ['new', 'add', 'create', 'plus', 'new item', 'neu', 'hinzufuegen'],
-        category: 'action',
-        width: 24,
-        height: 24,
-        hash: 'b8e1d9c1a7f2e3f8',
-        defaultPosition: { x: 80, y: 45 },
-      },
-      {
-        id: 'icon_trash',
-        name: 'Delete / Trash Icon',
-        aliases: ['delete', 'trash', 'remove', 'bin', 'loeschen', 'papierkorb'],
-        category: 'action',
-        width: 24,
-        height: 24,
-        hash: 'c9d0c0b2f8e1d2e9',
-        defaultPosition: { x: 160, y: 45 },
-      },
-      {
-        id: 'icon_dropdown',
-        name: 'Dropdown Chevron Arrow',
-        aliases: ['dropdown', 'chevron down', 'arrow down', 'expand menu', 'ausklappen'],
-        category: 'navigation',
-        width: 16,
-        height: 16,
-        hash: 'd0c9b1a3e9d0c1d0',
-        defaultPosition: { x: 300, y: 45 },
-      },
-    ];
-
-    for (const t of standardTemplates) {
-      this.templates.set(t.id, t);
-    }
-  }
+  private decoded: Map<string, RgbaImage> = new Map();
 
   public registerTemplate(template: IconTemplate): void {
+    if (template.image && !isPng(template.image)) {
+      throw new Error(`Template ${template.id}: image must be a PNG.`);
+    }
     this.templates.set(template.id, template);
+    this.decoded.delete(template.id);
   }
 
   public getTemplates(): IconTemplate[] {
     return Array.from(this.templates.values());
   }
 
-  /**
-   * Evaluates hamming distance between two 64-bit hexadecimal perceptual hashes
-   */
+  /** Hamming similarity of two hex hashes (utility for callers that store perceptual hashes). */
   public computeHashSimilarity(hashA: string, hashB: string): number {
-    if (hashA.length !== hashB.length) return 0;
+    if (hashA.length !== hashB.length || hashA.length === 0) return 0;
     let matchingBits = 0;
-    const totalBits = hashA.length * 4;
-
     for (let i = 0; i < hashA.length; i++) {
-      const valA = parseInt(hashA[i], 16);
-      const valB = parseInt(hashB[i], 16);
-      const xor = valA ^ valB;
-      // Count identical bits (4 - number of set bits in xor)
-      let diffBits = 0;
-      let temp = xor;
-      while (temp > 0) {
-        if (temp & 1) diffBits++;
-        temp >>= 1;
+      let xor = parseInt(hashA[i], 16) ^ parseInt(hashB[i], 16);
+      let diff = 0;
+      while (xor > 0) {
+        diff += xor & 1;
+        xor >>= 1;
       }
-      matchingBits += 4 - diffBits;
+      matchingBits += 4 - diff;
     }
-
-    return matchingBits / totalBits;
+    return matchingBits / (hashA.length * 4);
   }
 
-  /**
-   * Fast match against target query in sub-5ms
-   */
-  public match(
-    targetQuery: string,
-    visualContext?: { screenWidth?: number; screenHeight?: number; approximateHash?: string }
-  ): TemplateMatchResult {
-    const startTime = performance.now();
-    const cleanQuery = targetQuery.toLowerCase().trim();
+  public findTemplatesForQuery(targetQuery: string): IconTemplate[] {
+    const q = targetQuery.toLowerCase().trim();
+    if (!q) return [];
+    return this.getTemplates().filter(
+      t => t.name.toLowerCase() === q || t.aliases.some(a => q === a || q.includes(a) || a.includes(q))
+    );
+  }
 
-    // 1. Alias matching
-    for (const template of this.templates.values()) {
-      const isMatched = template.aliases.some(
-        (alias) => cleanQuery === alias || cleanQuery.includes(alias) || alias.includes(cleanQuery)
-      );
-
-      if (isMatched) {
-        const w = visualContext?.screenWidth || 1920;
-        const h = visualContext?.screenHeight || 1080;
-
-        let posX = template.defaultPosition?.x || 100;
-        let posY = template.defaultPosition?.y || 100;
-
-        // Adapt default position if screen resolution differs from 1080p
-        if (w !== 1920 && template.defaultPosition) {
-          posX = Math.round((template.defaultPosition.x / 1920) * w);
-        }
-        if (h !== 1080 && template.defaultPosition) {
-          posY = Math.round((template.defaultPosition.y / 1080) * h);
-        }
-
-        const box: BoundingBox = {
-          xmin: posX - Math.round(template.width / 2),
-          ymin: posY - Math.round(template.height / 2),
-          xmax: posX + Math.round(template.width / 2),
-          ymax: posY + Math.round(template.height / 2),
-        };
-
-        const executionTimeMs = performance.now() - startTime;
-
-        return {
-          found: true,
-          templateId: template.id,
-          templateName: template.name,
-          box,
-          clickPoint: { x: posX, y: posY },
-          confidence: 0.92,
-          executionTimeMs,
-          method: 'exact_alias',
-        };
-      }
-    }
-
-    // 2. Perceptual hash matching if hash context provided
-    if (visualContext?.approximateHash) {
-      let bestMatch: IconTemplate | null = null;
-      let highestSimilarity = 0;
-
-      for (const template of this.templates.values()) {
-        const sim = this.computeHashSimilarity(template.hash, visualContext.approximateHash);
-        if (sim > highestSimilarity && sim >= 0.8) {
-          highestSimilarity = sim;
-          bestMatch = template;
-        }
-      }
-
-      if (bestMatch) {
-        const posX = bestMatch.defaultPosition?.x || 100;
-        const posY = bestMatch.defaultPosition?.y || 100;
-
-        const box: BoundingBox = {
-          xmin: posX - Math.round(bestMatch.width / 2),
-          ymin: posY - Math.round(bestMatch.height / 2),
-          xmax: posX + Math.round(bestMatch.width / 2),
-          ymax: posY + Math.round(bestMatch.height / 2),
-        };
-
-        const executionTimeMs = performance.now() - startTime;
-
-        return {
-          found: true,
-          templateId: bestMatch.id,
-          templateName: bestMatch.name,
-          box,
-          clickPoint: { x: posX, y: posY },
-          confidence: Math.min(0.95, highestSimilarity),
-          executionTimeMs,
-          method: 'perceptual_hash',
-        };
-      }
-    }
-
-    return {
+  public match(targetQuery: string, context: TemplateMatchContext = {}): TemplateMatchResult {
+    const start = performance.now();
+    const none = (reason: string): TemplateMatchResult => ({
       found: false,
       confidence: 0,
-      executionTimeMs: performance.now() - startTime,
-      method: 'exact_alias',
-    };
+      executionTimeMs: performance.now() - start,
+      method: 'none',
+      reason,
+    });
+    const candidates = this.findTemplatesForQuery(targetQuery).filter(t => t.image);
+    if (candidates.length === 0) return none('no template image registered for this query');
+    if (!context.screenshot || !isPng(context.screenshot)) return none('no PNG screenshot supplied');
+
+    const screen = decodePng(context.screenshot);
+    const sFull = toGray(screen);
+    const sSmall = toGray(resizeRgba(screen, Math.max(1, Math.floor(screen.width / 4)), Math.max(1, Math.floor(screen.height / 4))));
+    const minConf = context.minConfidence ?? 0.9;
+
+    let best: TemplateMatchResult | null = null;
+    for (const tpl of candidates) {
+      let img = this.decoded.get(tpl.id);
+      if (!img) {
+        img = decodePng(tpl.image!);
+        this.decoded.set(tpl.id, img);
+      }
+      if (img.width > screen.width || img.height > screen.height) continue;
+      const tFull = toGray(img);
+
+      // Coarse search at 1/4 scale (if the template is big enough), else full-res search.
+      const positions: Array<[number, number]> = [];
+      if (img.width >= 8 && img.height >= 8) {
+        const tSmall = toGray(resizeRgba(img, Math.floor(img.width / 4), Math.floor(img.height / 4)));
+        const scored: Array<[number, number, number]> = [];
+        for (let y = 0; y + tSmall.h <= sSmall.h; y++) {
+          for (let x = 0; x + tSmall.w <= sSmall.w; x++) {
+            const sim = similarityAt(sSmall, tSmall, x, y, 0.75);
+            if (sim > 0) scored.push([sim, x, y]);
+          }
+        }
+        scored.sort((a, b) => b[0] - a[0]);
+        for (const [, x, y] of scored.slice(0, 5)) positions.push([x * 4, y * 4]);
+      } else {
+        positions.push([-1, -1]);
+      }
+
+      let bestSim = 0;
+      let bx = 0;
+      let by = 0;
+      for (const [cx, cy] of positions) {
+        const x0 = cx < 0 ? 0 : Math.max(0, cx - 4);
+        const y0 = cy < 0 ? 0 : Math.max(0, cy - 4);
+        const x1 = cx < 0 ? sFull.w - tFull.w : Math.min(sFull.w - tFull.w, cx + 4);
+        const y1 = cy < 0 ? sFull.h - tFull.h : Math.min(sFull.h - tFull.h, cy + 4);
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const sim = similarityAt(sFull, tFull, x, y, bestSim);
+            if (sim > bestSim) {
+              bestSim = sim;
+              bx = x;
+              by = y;
+            }
+          }
+        }
+      }
+      if (bestSim >= minConf && (!best || bestSim > best.confidence)) {
+        best = {
+          found: true,
+          templateId: tpl.id,
+          templateName: tpl.name,
+          box: { xmin: bx, ymin: by, xmax: bx + img.width, ymax: by + img.height },
+          clickPoint: { x: bx + Math.round(img.width / 2), y: by + Math.round(img.height / 2) },
+          confidence: Math.round(bestSim * 1000) / 1000,
+          executionTimeMs: 0,
+          method: 'pixel_template',
+        };
+      }
+    }
+    if (!best) return none('template not visible on screen');
+    best.executionTimeMs = performance.now() - start;
+    return best;
   }
 }

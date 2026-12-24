@@ -8,7 +8,7 @@ import { FocusGuard } from '../src/os/window/FocusGuard.ts';
 import { AutonomousViewportScroller } from '../src/perception/viewport/AutonomousViewportScroller.ts';
 
 describe('MCCA V2 Enterprise Performance & Robustness Enhancements', () => {
-  test('1. SpeculativeActionPipeline: Macro chunk execution & speedup factor', async () => {
+  test('1. SpeculativeActionPipeline: Macro chunk execution with verification barrier', async () => {
     const pipeline = new SpeculativeActionPipeline();
     pipeline
       .addAction({ id: '1', type: 'mouse_click', params: { target: 'Name' }, description: 'Click Name' })
@@ -18,14 +18,20 @@ describe('MCCA V2 Enterprise Performance & Robustness Enhancements', () => {
 
     assert.strictEqual(pipeline.getQueueLength(), 4);
 
+    const done: string[] = [];
     const result = await pipeline.executeChunk(async (action) => {
-      return true; // Simulate successful execution
+      done.push(action.id);
+      return true;
     });
-
     assert.strictEqual(result.success, true);
     assert.strictEqual(result.executedActions, 4);
-    assert.ok(result.speedupFactor >= 1.0);
-    assert.ok(result.durationMs < 100);
+    assert.deepStrictEqual(done, ['1', '2', '3', '4']);
+
+    // A failed verification stops the chunk after the action it checked.
+    const verified = await pipeline.executeChunk(async () => true, { verifyAfterEach: async (a) => a.id !== '2' });
+    assert.strictEqual(verified.success, false);
+    assert.strictEqual(verified.executedActions, 2);
+    assert.match(verified.failureReason!, /Verification failed after step 2/);
   });
 
   test('2. DifferentialCaptureEngine: Dirty bounding box and bandwidth reduction', () => {
@@ -91,22 +97,38 @@ describe('MCCA V2 Enterprise Performance & Robustness Enhancements', () => {
     assert.strictEqual(readBack[2][2], '890.50');
   });
 
-  test('5. FocusGuard: Detection and remediation of focus-stealing popups', () => {
-    const target = { pid: 1234, processName: 'excel.exe', windowTitle: 'Budget2026.xlsx', isForeground: true };
-    const guard = new FocusGuard(target);
+  test('5. FocusGuard: Detection and remediation of focus-stealing popups', async () => {
+    // Controller double that records focus changes (stands in for the real OS controller).
+    let focusedId = 'w-excel';
+    const windows = [
+      { id: 'w-excel', title: 'Budget2026.xlsx', ownerProcess: 'excel.exe', bounds: { x: 0, y: 0, width: 800, height: 600 }, isFocused: false },
+      { id: 'w-toast', title: 'New Message', ownerProcess: 'TeamsNotificationToast.exe', bounds: { x: 0, y: 0, width: 300, height: 80 }, isFocused: false },
+    ];
+    const controller: any = {
+      listWindows: async () => windows.map(w => ({ ...w, isFocused: w.id === focusedId })),
+      focusWindow: async (id: string) => { focusedId = id; return true; },
+    };
+    const target = { windowId: 'w-excel', pid: 1234, processName: 'excel.exe', windowTitle: 'Budget2026.xlsx', isForeground: true };
+    const guard = new FocusGuard(target, controller);
 
-    assert.strictEqual(guard.isFocusIntact(), true);
+    assert.strictEqual((await guard.enforceFocus()).focusRestored, true);
 
-    // Simulate Teams Toast stealing focus
-    const toast = { pid: 9999, processName: 'TeamsNotificationToast.exe', windowTitle: 'New Message', isForeground: true };
-    guard.setForegroundWindow(toast);
+    focusedId = 'w-toast'; // toast steals focus
+    await guard.refresh();
     assert.strictEqual(guard.isFocusIntact(), false);
 
-    // Enforce focus restoration
-    const restored = guard.enforceFocus();
+    const restored = await guard.enforceFocus();
     assert.strictEqual(restored.focusRestored, true);
-    assert.strictEqual(restored.toastDismissed, true);
+    assert.strictEqual(restored.stolenByTransientPopup, true);
+    assert.strictEqual(focusedId, 'w-excel');
     assert.strictEqual(guard.isFocusIntact(), true);
+
+    // Without a controller nothing can be restored, and the guard says so.
+    const blind = new FocusGuard(target);
+    blind.setForegroundWindow({ pid: 9999, processName: 'TeamsNotificationToast.exe', windowTitle: 'New Message', isForeground: true });
+    const r = await blind.enforceFocus();
+    assert.strictEqual(r.focusRestored, false);
+    assert.ok(r.reason);
   });
 
   test('6. AutonomousViewportScroller: Below-the-fold virtual scrolling', () => {

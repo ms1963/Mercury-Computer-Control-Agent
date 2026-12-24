@@ -4,7 +4,7 @@ import { MCCAShell } from '../src/cli/MCCAShell.ts';
 
 describe('MCCA Interactive Shell & CLI Test Suite', () => {
   test('MCCAShell: Command parsing and execution', async () => {
-    const shell = new MCCAShell();
+    const shell = new MCCAShell({ simulate: true });
     await shell.initialize();
 
     // 1. Help command

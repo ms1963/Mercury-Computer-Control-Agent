@@ -144,8 +144,11 @@ export class SkillBundleManager {
     // 2. Ingest into fast persistent memory if provided
     if (memoryStore) {
       for (const skill of data.skills) {
-        memoryStore.learn(`imported_skill:${skill.skillId}`, skill, {
+        void memoryStore.learn({
+          key: `imported_skill:${skill.id}`,
           namespace: `skills:${data.manifest.targetApp}`,
+          content: `${skill.name}: ${skill.description}`,
+          data: skill,
           tags: [data.manifest.targetApp, 'portable_skill', 'imported'],
           importance: 0.9,
         });

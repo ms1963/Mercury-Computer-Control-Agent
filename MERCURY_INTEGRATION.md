@@ -2,84 +2,53 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# Integrating MCCA with Mercury Agent (featuring Jev)
+# Integrating MCCA with Mercury Agent (v0.5.0)
 
-MCCA is built to operate either **100% standalone** or as the **embodied desktop computer-use subsystem** for [Mercury-Agent-featuring-Jev](https://github.com/ms1963/Mercury-Agent-featuring-Jev).
+MCCA works standalone or as the desktop computer-use tool of [Mercury-Agent-featuring-Jev](https://github.com/ms1963/Mercury-Agent-featuring-Jev) and any other MCP client (for example Claude Desktop).
 
----
-
-## Modality 1: Standalone Usage
-
-When used alone, MCCA runs without any dependency on Mercury Agent.
+## Standalone
 
 ```bash
-# 1. Interactive CLI Shell
-npm run cli
-
-# 2. Interactive Virtual Demo Mode
-npm run demo
-
-# 3. Web HUD Dashboard
-npm run web
+mcca run "<goal>"     # or: npm run cli / npm run web / npm run demo
 ```
 
----
+## As an MCP server
 
-## Modality 2: Integration into Mercury Agent featuring Jev
+`mcca mcp` (or `npm run mcp`) speaks the Model Context Protocol (JSON-RPC over stdio). The model provider comes from `~/.mcca/config.json` / `~/.mcca/.env` or from the `env` block below.
 
-Mercury Agent uses the **Model Context Protocol (MCP July 2026 Specification)** to communicate with external tools and agents. MCCA natively speaks this protocol via `npm run mcp`.
-
-### Step 1: Register MCCA in Mercury Agent Configuration
-
-In your `Mercury-Agent-featuring-Jev` repository, open `mercury.config.json` (or `config.yaml` / Claude Desktop config) and add MCCA under `mcpServers`:
+Register it in the client's `mcpServers` configuration:
 
 ```json
 {
   "mcpServers": {
     "mcca_desktop": {
       "command": "node",
-      "args": [
-        "--experimental-strip-types",
-        "/absolute/path/to/mcca-core/src/mcp/index.ts"
-      ],
+      "args": ["--experimental-strip-types", "/absolute/path/to/Mercury-Computer-Control-Agent/bin/mcca.ts", "mcp"],
       "env": {
-        "MCCA_VLM_PROVIDER": "ollama",
-        "OLLAMA_VLM_MODEL": "qwen2.5vl:7b",
-        "MCCA_SAFETY_TIER": "standard"
+        "MCCA_LLM_PROVIDER": "openrouter",
+        "OPENROUTER_API_KEY": "sk-or-..."
       }
     }
   }
 }
 ```
 
-*(If using OpenRouter instead of Ollama, configure `MCCA_VLM_PROVIDER="openrouter"` and provide `OPENROUTER_API_KEY`.)*
+For a local model use `"MCCA_LLM_PROVIDER": "ollama"` and optionally `"MCCA_LLM_MODEL": "qwen2.5vl:7b"`. `mcca mcp install` writes this entry into Claude Desktop's configuration for you.
 
----
+## Tools
 
-### Step 2: How Jev Triages & Routes to MCCA
+| Tool | Arguments | Purpose |
+|---|---|---|
+| `mcca_execute_goal` | `goal`, optional `maxIterations`, `parameters` | Run a goal on the real desktop through the guardrails; returns the task result |
+| `mcca_inspect_screen` | none | Active window and screen size |
+| `mcca_system_status` | none | Platform, planner, simulated flag, memory and audit status |
+| `mcca_remember_knowledge` | `key` | Recall an entry from MCCA's persistent memory |
+| `mcca_stop` | none | Emergency stop of the running task |
 
-Mercury Agent's **Jev System-1 Calibrated Decision Engine** automatically recognizes GUI and desktop application intents:
+## Approvals over MCP
 
-1. **System-1 Fast Reflex (<0.15ms):**  
-   When a user asks:
-   > *"Write a formal business letter in Microsoft Word to Global Industrial Energy"*
-   
-   Jev evaluates the intent confidence ($\ge 0.85$), classifies the task as a desktop GUI operation, and dispatches directly to MCCA's `mcca_execute_goal` tool without hallucinating backend API endpoints.
+An MCP server has no interactive terminal. Actions that need approval are therefore **denied** unless the operator approves them by other means; destructive goals are blocked by the goal gate. Use `mcca web` when you want to approve actions interactively.
 
-2. **System-2 Risk Arbitration & Gating:**  
-   If the goal involves overwriting files or accessing high-risk directories, Jev pauses execution and presents a structured confirmation prompt before MCCA triggers the OS mouse/keyboard actions.
+## What Mercury Agent receives
 
-3. **Knowledge Consolidation (Reflection Loop):**  
-   Upon completion, MCCA returns its Merkle audit signature and learned topological transitions. Jev incorporates this into Mercury's persistent knowledge store for instant recall in future chat turns.
-
----
-
-## Exposed MCP Tools
-
-| Tool Name | Description |
-| :--- | :--- |
-| `mcca_execute_goal` | Autonomous multimodal desktop automation with visual grounding and self-healing. |
-| `mcca_inspect_screen` | Retrieves active window, monitor dimensions, and visible controls. |
-| `mcca_system_status` | Healthcheck, connected monitors, reinforcement learning metrics, Merkle audit status. |
-| `mcca_remember_knowledge` | Recalls learned desktop navigation paths and application topologies. |
-
+`mcca_execute_goal` returns `success`, `taskId`, `message`, `iterations`, `simulated`, `blocked` (true when the goal gate refused the goal) and `auditSignature` (the Ed25519 signature of the last audit entry of the task). Every step is also in `~/.mcca/audit/audit.jsonl` and can be verified with `mcca audit`.

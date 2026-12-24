@@ -2,648 +2,213 @@
   <img src="assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# Mercury Computer Control Agent (MCCA) 💠
+# Mercury Computer Control Agent (MCCA)
 
-> **Sovereign, Enterprise Autonomous Computer Control Agent featuring Multi-Screen Observational Learning, Interactive Video Demonstration, Duplex Voice Interface, Multi-Seat Stealth Execution, Universal LLM Connectivity, and zk-SNARK Verifiable Compliance.**
+> A local computer-use agent: a vision-language model looks at your real screen and MCCA moves the mouse and types on your behalf, behind safety guardrails, an approval step for risky actions, an emergency stop and a signed audit log.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/ms1963/Mercury-Computer-Control-Agent?style=social)](https://github.com/ms1963/Mercury-Computer-Control-Agent/stargazers)
-[![Last commit](https://img.shields.io/github/last-commit/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/commits/main)
-[![Repo size](https://img.shields.io/github/repo-size/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED.svg?logo=docker&logoColor=white)](Dockerfile)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D22.6-brightgreen.svg)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x_Strip_Types-3178c6.svg)](https://www.typescriptlang.org/)
-[![Tests Passing](https://img.shields.io/badge/Tests-134%2F134_Passing-success.svg)](tests/)
-[![i18n Supported](https://img.shields.io/badge/i18n-English_%7C_Deutsch-orange.svg)](src/i18n/)
+[![CI](https://github.com/ms1963/Mercury-Computer-Control-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/ms1963/Mercury-Computer-Control-Agent/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22.6-brightgreen.svg)](https://nodejs.org/)
+[![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
----
+Current release: **v0.5.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
-### ⚡ Quick Install
 ```bash
-git clone --branch v0.1.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.5.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
-npm install && npm test
-npm start            # interactive MCCA shell
-```
-Requires Node.js 22.6+. Full step-by-step instructions are in [Prerequisites & Installation](#-prerequisites--installation).
-
----
-
-## 📑 Table of Contents
-1. [What is MCCA?](#-what-is-mcca)
-2. [Why MCCA? (MCCA vs. Cloud-Tethered Agents)](#-why-mcca-mcca-vs-cloud-tethered-agents)
-3. [System Architecture](#-system-architecture)
-4. [Internationalization (i18n) — English & German](#-internationalization-i18n--english--german)
-5. [Universal LLM & VLM Connectivity](#-universal-llm--vlm-connectivity)
-6. [Prerequisites & Installation](#-prerequisites--installation)
-7. [Operating Modes & How to Use](#-operating-modes--how-to-use)
-   - [Mode 1: Autonomous Goal Execution](#mode-1-autonomous-goal-execution)
-   - [Mode 2: Interactive Video Demonstration & LfD](#mode-2-interactive-video-demonstration--lfd)
-   - [Mode 3: Conversational Duplex Voice Interface](#mode-3-conversational-duplex-voice-interface)
-   - [Mode 4: Multi-Seat Stealth Virtual Desktop & Web Canvas](#mode-4-multi-seat-stealth-virtual-desktop--web-canvas)
-   - [Mode 5: Model Context Protocol (MCP) Server](#mode-5-model-context-protocol-mcp-server)
-   - [Mode 6: Interactive Enterprise Shell & CLI](#mode-6-interactive-enterprise-shell--cli)
-   - [Mode 7: Distributed Swarm Mesh](#mode-7-distributed-swarm-mesh)
-   - [Mode 8: zk-SNARK Cryptographic Compliance Prover](#mode-8-zk-snark-cryptographic-compliance-prover)
-8. [Enterprise Best Practices](#-enterprise-best-practices)
-9. [Configuration & Environment Settings Reference](#-configuration--environment-settings-reference)
-10. [Frequently Asked Questions (FAQs)](#-frequently-asked-questions-faqs)
-11. [Verification & Test Suite](#-verification--test-suite)
-12. [License & Acknowledgments](#-license--acknowledgments)
-
----
-
-## 🌐 What is MCCA?
-
-The **Mercury Computer Control Agent (MCCA)** is an open-source, sovereign, cross-platform autonomous computer-use agent. It enables AI systems to perceive, reason about, learn, and operate desktop software across **Windows**, **macOS**, **Linux**, and **virtual/containerized environments (Docker/Xvfb)**.
-
-MCCA bridges high-level semantic intentions ("*Compile the Q4 financial consolidation in SAP, cross-reference with Excel, and export a signed PDF*") with deterministic low-level OS operations (pixel coordinate grounding, accessibility tree parsing, vector mouse trajectories, and synthetic clipboard IPC).
-
-MCCA is built around a dual-process cognitive architecture:
-* **System-1 Reflex Engine:** Sub-0.15ms deterministic heuristics for routine desktop navigation, icon matching, and accessibility queries.
-* **System-2 Deliberation Engine:** High-capacity Multimodal Visual Language Models (VLMs) with typed risk arbitration, cycle detection, self-healing recovery, and Merkle audit logging.
-
----
-
-## ⚖️ Why MCCA? (MCCA vs. Cloud-Tethered Agents)
-
-| Capability / Dimension | OpenAI SkyDive (Dec 14, 2026) | Traditional RPA (UiPath / Power Automate) | Mercury Computer Control Agent (MCCA) 💠 |
-| :--- | :--- | :--- | :--- |
-| **Deployment Model** | Closed-source, cloud-tethered live video/audio stream | Enterprise on-premise server / workstation | **100% Open-Source, sovereign, fully air-gappable** |
-| **OS Support** | macOS exclusive | Windows focused, fragile Linux support | **Cross-Platform: Windows, macOS, Linux, Docker** |
-| **User Interruption** | **Hijacks primary physical mouse pointer** | Locks workstation or runs in separate VM | **Multi-Seat Stealth:** Operates background virtual seats without moving primary cursor |
-| **LLM Provider Choice** | Locked to proprietary cloud models | Hardcoded OCR or cloud add-ons | **Universal:** OpenRouter, Abacus.AI, OpenAI, Anthropic, Meta, Google, Grok, LMStudio, Ollama, mlx, vLLM |
-| **Learning Paradigm** | Zero-shot prompt conditioning | Brittle manual selector scripting | **Lifelong Incremental:** Knowledge Graphs, Shadow Mode (LfD), and Video Demonstration Mining |
-| **Sub-Millisecond Reflex** | None (~1.2s cloud VLM round-trip) | None (rule-based sleep timers) | **Sub-5ms UI Fast-Path:** In-process DOM/A11y spy + Sub-0.15ms Jev reflex triage |
-| **Privacy & Security** | Raw screen video streamed to vendor cloud | Role-based ACLs | **Zero-PII Redaction, In-Memory Masking & zk-SNARK Verifiable Proofs** |
-| **Protocol Standards** | Proprietary WebSocket protocol | Proprietary runner protocols | **Native MCP (Model Context Protocol 2026-07-01)** |
-
----
-
-## 🏗 System Architecture
-
-```mermaid
-flowchart TD
-    User([Human Operator / Voice / CLI / MCP Client]) --> Entry["Interaction Modalities<br>(Voice Duplex / Mini Dialog / Shell CLI / MCP Server / Web HUD)"]
-    
-    subgraph SafetyGuard["Enterprise Safety, Security & zk-SNARK Guardrails"]
-        Triage["Jev Reflex Triage Pipeline<br>(<0.15ms System-1 vs. System-2 Deliberation)"]
-        RiskClass["Risk Classifier<br>(SAFE / REQUIRES_APPROVAL / CRITICAL_BLOCKED)"]
-        PIIScan["Zero-Leakage PII Redactor<br>(SSN, Cards, IBAN, Keys, Passwords)"]
-        InjDetect["Injection Detector<br>(OCR & Perception Sanitizer)"]
-        ZkProver["zk-SNARK Prover (Circom 2.1.6 & Groth16)"]
-        AuditLedger["SHA-256 Merkle Audit Chain"]
-    end
-
-    Entry --> SafetyGuard
-    SafetyGuard --> AgentFacade["MCCAAgent Enterprise Facade"]
-
-    subgraph CoreLoop["Autonomous Execution Loop"]
-        OODALoop["Autonomous OODA Loop<br>(Observe - Orient - Decide - Act)"]
-        SelfHealing["Self-Healing Engine<br>(Transient Error Recovery & Re-try)"]
-        SpecPipeline["Speculative Action Pipeline<br>(High-Speed Macro Chunking)"]
-        FocusGuard["FocusGuard & SettleDetector<br>(pHash Motion Stabilization)"]
-    end
-
-    AgentFacade --> CoreLoop
-
-    subgraph LearningEngine["Lifelong Incremental Learning Subsystem"]
-        DemoRecorder["Interactive User Demo Recorder<br>(Record / Pause / Resume / Stop / Clarify)"]
-        ObsEngine["Multi-Screen Observational Engine"]
-        TopologyGraph["Application Knowledge Graph<br>(UI Nodes, Transitions, Shortest Path)"]
-        SkillLearner["Incremental Skill Learner<br>(Generalization & Param Extraction)"]
-        FastMemory[("Fast Persistent Memory Store<br>(ACID SQLite WAL Mode)")]
-    end
-
-    CoreLoop <--> LearningEngine
-
-    subgraph OSPerception["Perception, Virtual OS & Multi-Seat Layer"]
-        DisplayMgr["DisplayManager (Multi-DPI UV Normalization)"]
-        VisualGround["Hybrid Grounder (A11y Fast-Path ➔ Template ➔ VLM)"]
-        MultiSeat["MultiSeatDesktopManager<br>(Stealth Background Desktops)"]
-        LoopbackAudio["NativeAudioLoopbackBridge<br>(WASAPI / CoreAudio / Pulse ➔ Whisper)"]
-        Controllers["Native Controllers (Win / Mac / Linux / VirtualOS / CDP Browser)"]
-    end
-
-    CoreLoop --> OSPerception
+npm install            # dev tools only; MCCA has no runtime dependencies
+node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
+node --experimental-strip-types bin/mcca.ts doctor    # check desktop access and tools
+node --experimental-strip-types bin/mcca.ts run "Open the calculator and compute 9*8"
 ```
 
----
+Or use the one-line installer, which clones to `~/.mcca/repo` and creates a global `mcca` command:
 
-## 🌍 Internationalization (i18n) — English & German
-
-MCCA natively supports internationalization with full support for **English (EN)** and **German (DE)** across all CLI outputs, interactive shell prompts, HUD telemetry notifications, voice prompts, and safety alerts.
-
-### Setting Your Language
-
-1. **Environment Variable:**
-   ```bash
-   export MCCA_LOCALE=de   # German
-   # or
-   export MCCA_LOCALE=en   # English (default)
-   ```
-   *Note: MCCA automatically respects `LANG` or `LC_ALL` (e.g. `de_DE.UTF-8`).*
-
-2. **Programmatic Usage:**
-   ```typescript
-   import { I18nEngine, t } from './src/index.ts';
-
-   const i18n = I18nEngine.getInstance();
-   i18n.setLocale('de');
-
-   console.log(t('cli.welcome', { version: '1.2.0' }));
-   // Output: "Mercury Computer Control Agent (MCCA) Enterprise Shell v1.2.0"
-
-   console.log(t('safety.riskBlocked', { command: 'rm -rf /' }));
-   // Output: "Aktionsrisiko: KRITISCH (Blockiert: Zerstörerischer Befehl \"rm -rf /\" durch Sicherheitsrichtlinie untersagt)"
-   ```
-
----
-
-## 🔌 Universal LLM & VLM Connectivity
-
-MCCA is completely decoupled from any single AI vendor. You can connect it to any cloud or local multimodal provider using `UniversalLLMProvider` or `VLMProviderFactory`.
-
-```mermaid
-flowchart LR
-    MCCA["MCCA Agent Engine"] --> Factory["VLMProviderFactory"]
-    Factory --> OpenRouter["OpenRouter (200+ models)"]
-    Factory --> Abacus["Abacus.AI ChatLLM"]
-    Factory --> OpenAI["OpenAI (GPT-4o / GPT-4.5)"]
-    Factory --> Anthropic["Anthropic (Claude 3.5 Sonnet)"]
-    Factory --> Meta["Meta Llama 3.2 Vision"]
-    Factory --> Google["Google Gemini Pro / Flash"]
-    Factory --> Grok["xAI Grok Vision"]
-    Factory --> Local["Sovereign Local Engines<br>(LMStudio / Ollama / mlx / vLLM)"]
-```
-
-### Supported Providers & Setup
-
-| Provider | `MCCA_LLM_PROVIDER` | Default Endpoint / URL | Recommended Vision Model |
-| :--- | :--- | :--- | :--- |
-| **OpenRouter** | `openrouter` | `https://openrouter.ai/api/v1/chat/completions` | `anthropic/claude-3.5-sonnet` |
-| **Abacus.AI** | `abacus` | `https://chatllm.abacus.ai/api/v1/chat/completions` | `gpt-4o` or `claude-3-5-sonnet` |
-| **OpenAI** | `openai` | `https://api.openai.com/v1/chat/completions` | `gpt-4o` |
-| **Anthropic** | `anthropic` | `https://api.anthropic.com/v1/messages` | `claude-3-5-sonnet-20241022` |
-| **Meta Llama** | `meta` | Local or Remote Gateway | `llama3.2-vision:11b` |
-| **Google** | `google` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | `gemini-2.0-flash` |
-| **xAI Grok** | `grok` | `https://api.x.ai/v1/chat/completions` | `grok-2-vision-1212` |
-| **LMStudio** | `lmstudio` | `http://localhost:1234/v1/chat/completions` | Loaded local vision model |
-| **Ollama** | `ollama` | `http://localhost:11434/v1/chat/completions` | `llama3.2-vision` |
-| **Apple Silicon mlx** | `mlx` | `http://localhost:8080/v1/chat/completions` | `mlx-community/Qwen2-VL-7B-Instruct-4bit` |
-| **vLLM** | `vllm` | `http://localhost:8000/v1/chat/completions` | `Qwen/Qwen2-VL-7B-Instruct` |
-| **Custom / Self-Hosted** | `custom` | Any OpenAI-compatible `/v1/chat/completions` | Custom model identifier |
-
-### Quick Configuration via `.env`
 ```bash
-# Example 1: Use OpenRouter
-MCCA_LLM_PROVIDER=openrouter
-OPENROUTER_API_KEY=sk-or-v1-xxxxxxxxxxxxxxxxxxxx
-MCCA_LLM_MODEL=anthropic/claude-3.5-sonnet
-
-# Example 2: Use Abacus.AI ChatLLM
-MCCA_LLM_PROVIDER=abacus
-MCCA_LLM_API_KEY=abacus-api-key-xxxxxxxxxxxx
-MCCA_LLM_MODEL=gpt-4o
-
-# Example 3: Use Air-Gapped Local LMStudio or Ollama (No Internet required)
-MCCA_LLM_PROVIDER=lmstudio
-MCCA_LLM_BASE_URL=http://localhost:1234/v1/chat/completions
-
-# Example 4: Apple Silicon Local Acceleration via MLX
-MCCA_LLM_PROVIDER=mlx
-MCCA_LLM_BASE_URL=http://localhost:8080/v1/chat/completions
-```
-
----
-
-## 📦 Prerequisites & Installation
-
-### 1. Requirements
-* **Runtime:** Node.js **22.6 or higher** (MCCA utilizes `--experimental-strip-types` for pure TypeScript execution with zero build-step overhead and built-in SQLite `node:sqlite`).
-* **Hardware:**
-  * Minimum: 2 CPU cores, 4 GB RAM.
-  * Recommended: 4+ CPU cores, 8 GB RAM (or GPU acceleration if running local Ollama/LMStudio/mlx models).
-* **Operating systems:** Linux (X11 / Wayland), macOS 12+, Windows 10 / 11.
-* **Tools:** [Git](https://git-scm.com/downloads) and npm (ships with Node.js).
-
-> MCCA runs TypeScript directly with `--experimental-strip-types` and uses the built-in `node:sqlite` module, so it needs **Node.js 22.6 or newer** (Node 22 LTS or 24 LTS recommended). There is no build step.
-
-### 2. Install Node.js 22+
-
-| OS | Command |
-| :--- | :--- |
-| **macOS** (Homebrew) | `brew install node@22 git` |
-| **Ubuntu / Debian** | `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash - && sudo apt-get install -y nodejs git` |
-| **Windows** (winget) | `winget install OpenJS.NodeJS.LTS Git.Git` |
-| **Any OS** (nvm) | `nvm install 22 && nvm use 22` |
-
-Check the version:
-```bash
-node --version   # must print v22.6.0 or higher
-```
-
-### 3. Get the Code from GitHub
-
-**Option 0 — one-line installer (easiest):** clones the latest `main` into `~/.mcca/repo` and creates a global `mcca` command.
-```bash
-# macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main/install.sh | bash     # macOS / Linux
 ```
 ```powershell
-# Windows PowerShell
-irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main/install.ps1 | iex          # Windows PowerShell
 ```
-Open a new terminal afterwards (so the updated `PATH` is active), then run `mcca setup` (step 5) and `mcca shell`. Running the installer again updates the installation.
 
+---
 
-**Option A — latest release (recommended):**
+## Contents
+1. [Project status](#project-status)
+2. [How it works](#how-it-works)
+3. [Requirements per operating system](#requirements-per-operating-system)
+4. [Model providers](#model-providers)
+5. [Commands](#commands)
+6. [Web console](#web-console)
+7. [Safety: guardrails, approvals, emergency stop, audit log](#safety-guardrails-approvals-emergency-stop-audit-log)
+8. [Learning from demonstrations (`mcca observe`)](#learning-from-demonstrations-mcca-observe)
+9. [MCP server](#mcp-server)
+10. [Data and configuration](#data-and-configuration)
+11. [Docker sandbox](#docker-sandbox)
+12. [Development and tests](#development-and-tests)
+13. [Known limitations](#known-limitations)
+14. [License](#license)
+
+---
+
+## Project status
+
+**Working (covered by tests and checked on a real Linux X11 desktop):**
+- Linux X11 controller (xdotool + ImageMagick): screenshots, mouse, keyboard, window list and focus. A live end-to-end test drives a real `xcalc` to compute 9*8 = 72 and reads the result back from the application (`tests/live_x11_e2e.test.ts`, CI job `linux-e2e`).
+- Model-driven task loop through any OpenAI-compatible chat endpoint. Checked live through OpenRouter, including a task started from the web console: xcalc, 9*8, result 72.
+- Goal safety gate, action guardrails with operator approval (terminal or browser, timeout = deny), emergency stop (Ctrl+C / SIGINT / SIGTERM, `~/.mcca/STOP` file, web and MCP stop).
+- Persistent, hash-chained, Ed25519-signed audit log and `mcca audit` verification.
+- Web console on 127.0.0.1 with a per-start token, Host check and CSP.
+- Encrypted credential vault (AES-256-GCM), persistent SQLite memory, `mcca doctor`, `mcca setup`, MCP server over stdio.
+- Observation recording and replay on Linux X11 (`xinput`, `xmodmap`); replays go through the guardrails.
+- Tesseract OCR, system clipboard (xclip/xsel, wl-copy, pbcopy, PowerShell).
+
+**Experimental (implemented, limited testing):**
+- Voice commands (`mcca listen`): microphone capture, voice-activity detection and Whisper-compatible transcription.
+- Text-to-speech (native or OpenAI-compatible), system-audio loopback capture.
+- Chrome DevTools Protocol bridge and accessibility spy, template matching, semantic document search (embeddings, TF-IDF fallback is labelled as such), web search through SearXNG (`MCCA_SEARXNG_URL`), Brave Search (`BRAVE_API_KEY`) or, without either, DuckDuckGo's HTML page.
+- Extra virtual seats with Xvfb (`MultiSeatDesktopManager`), HTTP swarm links between MCCA instances, Ed25519 compliance attestations.
+- Self-healing, reinforcement-learning and skill-learning modules: heuristics, documented as such in the code.
+
+**Not verified live (implemented, but nobody has run them end to end on real systems yet):**
+- Windows controller (PowerShell) and macOS controller (Accessibility / Screen Recording) on a real desktop. Their unit tests use recorded command executors.
+- Anthropic and OpenAI computer-use planners and the default model ids on the direct vendor APIs (live tests used OpenRouter).
+- Real microphone and loopback devices, native text-to-speech output.
+- The Docker image.
+- DuckDuckGo web search.
+
+## How it works
+
+```
+goal ─► goal safety gate ─► loop: screenshot ─► model (planner) ─► proposed actions
+                                    ▲                                     │
+                                    │        guardrails / approval ◄──────┘
+                                    │                 │
+                                    └── wait until screen settles ◄── OS controller executes
+every step: kill-switch check, signed audit entry
+```
+
+- **OS controllers** (`src/os`): `LinuxController` (X11), `WindowsController`, `MacOSController`. A simulated desktop (`VirtualOSController`) exists for tests and is only used with `--simulate` or the API option `simulate: true`; results are then marked `simulated`.
+- **Planners** (`src/planner`): a JSON planner for any vision chat model, plus native computer-use planners for Anthropic and OpenAI (`MCCA_AGENT_MODE=auto|computer-use|json`).
+- **Safety** (`src/safety`): goal gate, risk classifier, injection detector, PII scanner, approval flow, kill switch, audit logger, vault.
+- **Learning** (`src/learning`): observation recorder, learned procedures, memory store, knowledge graph.
+
+## Requirements per operating system
+
+Node.js **22.6 or newer** on all systems (MCCA runs TypeScript directly with `--experimental-strip-types` and uses `node:sqlite`).
+
+| OS | Required | Optional |
+|---|---|---|
+| **Linux (X11)** | an X11 session (`DISPLAY` set), `xdotool`, ImageMagick (`import`; `scrot` or `gnome-screenshot` also work) | `xinput` + `xmodmap` (observe/record), `tesseract-ocr` (OCR), `xclip` or `xsel` (clipboard), `Xvfb` (headless / extra seats), `arecord`/`sox`/`ffmpeg` (voice) |
+| **Linux (Wayland)** | run under XWayland with `DISPLAY` set; native Wayland input is not supported | `wl-copy`/`wl-paste` for the clipboard |
+| **Windows 10/11** | Windows PowerShell (built in) | Tesseract, `ffmpeg` (voice) |
+| **macOS** | grant the terminal (or Node) **Accessibility** and **Screen Recording** permission in System Settings → Privacy & Security | Tesseract (`brew install tesseract`), `sox`/`ffmpeg` (voice) |
+
+Debian/Ubuntu: `sudo apt install xdotool imagemagick xinput x11-xserver-utils tesseract-ocr xclip xvfb`
+
+Run `mcca doctor` after installing; it checks the desktop, a real screenshot, the tools, the model configuration and the audit log (`--online` also sends one short request to the model).
+
+## Model providers
+
+`mcca setup` writes `~/.mcca/config.json` and `~/.mcca/.env` (mode 0600). Environment variables override both.
+
+| Provider (`MCCA_LLM_PROVIDER`) | Key variable | Default model |
+|---|---|---|
+| `openrouter` | `OPENROUTER_API_KEY` | `anthropic/claude-sonnet-5.6` |
+| `abacus` | `ABACUS_API_KEY` | `gpt-6-sol` |
+| `openai` | `OPENAI_API_KEY` | `gpt-6-sol` |
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-5-6` |
+| `google` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `gemini-3.8-flash` |
+| `grok` | `XAI_API_KEY` | `grok-4.7` |
+| `ollama`, `meta` | none (local) | `llama3.2-vision`, `llama3.2-vision:11b` |
+| `lmstudio`, `mlx`, `vllm`, `custom` | none (local) | set `MCCA_LLM_MODEL` |
+
+`MCCA_LLM_API_KEY`, `MCCA_LLM_MODEL` and `MCCA_LLM_BASE_URL` override the preset. A key is only ever sent to the provider it belongs to. The model must accept images. Templates: [env.example](env.example), [env.openrouter.example](env.openrouter.example), [env.ollama.example](env.ollama.example).
+
+## Commands
+
+With the installer the command is `mcca`; from a clone use `node --experimental-strip-types bin/mcca.ts` (or the `npm run` scripts).
+
+| Command | Purpose |
+|---|---|
+| `mcca setup [--provider P --key K --model M --base-url U --lang en\|de]` | Provider wizard (interactive without flags) |
+| `mcca doctor [--online]` | Check desktop access, tools, configuration, audit log |
+| `mcca run "<goal>" [--steps N] [--target <path>]` (or `mcca "<goal>"`) | Let the model operate the real desktop |
+| `mcca demo [--steps N]` | Real demo: the model opens a calculator and computes 6*7 |
+| `mcca demo --simulate [word\|powerpoint]` | Scripted offline demo on the simulated desktop (no model, no real OS) |
+| `mcca web [--port 3000]` | Web console, see below |
+| `mcca observe record ["name"]` | Record your own mouse/keyboard demonstration (Linux X11, asks for consent) |
+| `mcca observe list \| show <id> \| replay <id>` | Learned procedures; replay runs through the guardrails |
+| `mcca listen [--no-wake-word]` | Voice commands (experimental) |
+| `mcca mcp [install]` | MCP server on stdio, or register it with Claude Desktop |
+| `mcca shell` | Interactive shell: `run`, `status`, `screenshot`, `vault`, `rag`, `memory`, `audit`, `observe` |
+| `mcca config` | Show the active configuration (key masked) |
+| `mcca audit` | Verify the persistent audit log |
+| `mcca version`, `mcca help` | |
+
+## Web console
+
 ```bash
-git clone --branch v0.1.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
-cd Mercury-Computer-Control-Agent
+mcca web --port 3000
+# MCCA Web Console (local only): http://127.0.0.1:3000/#token=...
 ```
-Alternatively, download the source archive from the [Releases page](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases) and unpack it.
 
-**Option B — current development version (`main`):**
+Open the printed URL on the same machine. The console shows the live desktop, a task composer, the step timeline, in-browser approve/deny for risky actions (with a countdown; no answer = deny), task history, the audit log, learned procedures and system information, plus an emergency **Stop** button. Keyboard: `/` focus goal, `Ctrl+Enter` run, `Esc` stop, `A`/`D` approve/deny, `R` refresh screen, `1`–`4` tabs. Prometheus metrics derived from the audit log are at `/metrics`.
+
+Security: the server binds 127.0.0.1 only, every API call needs the per-start token, the Host header must be a loopback name, and responses carry a strict Content-Security-Policy.
+
+![MCCA web console after a real task (xcalc, 9*8 = 72) through OpenRouter](assets/web-console.png)
+
+## Safety: guardrails, approvals, emergency stop, audit log
+
+- **Goal gate**: clearly destructive or exfiltrating goals are refused before any action.
+- **Action guardrails**: each proposed action is classified; risky actions (e.g. typing into a terminal, deleting) need operator approval in the terminal, the web console or through your own handler. No answer within the timeout counts as deny.
+- **Emergency stop**: Ctrl+C (SIGINT/SIGTERM), `touch ~/.mcca/STOP` (checked before every action), the web console Stop button, or the MCP tool `mcca_stop`.
+- **Audit log**: every task, action and decision is appended to `~/.mcca/audit/audit.jsonl`, hash-chained and signed with Ed25519. `mcca audit` verifies chain and signatures.
+- **Vault**: secrets are encrypted with AES-256-GCM in `~/.mcca/vault.json`; the key comes from `MCCA_VAULT_KEY` or a random key in `~/.mcca/vault.key` (0600).
+
+## Learning from demonstrations (`mcca observe`)
+
+`mcca observe record "rename file"` asks for consent, then records your clicks and key presses on Linux X11 (via `xinput test-xi2` and `xmodmap`), together with the active window and a perceptual hash of the screen for each click. The result is stored as a learned procedure in `~/.mcca/learned`. `mcca observe list`, `show <id>` and `replay <id>` manage and replay it; replays pass through the same guardrails and approval flow as model actions.
+
+## MCP server
+
+`mcca mcp` speaks the Model Context Protocol over stdio; `mcca mcp install` registers it with Claude Desktop. Tools: `mcca_execute_goal`, `mcca_inspect_screen`, `mcca_system_status`, `mcca_remember_knowledge`, `mcca_stop`. See [MERCURY_INTEGRATION.md](MERCURY_INTEGRATION.md).
+
+## Data and configuration
+
+Everything lives under `~/.mcca` (override with `MCCA_HOME`): `config.json`, `.env`, `audit/`, `memory/` (SQLite memory and world model), `learned/`, `vault.json`, `vault.key`, the `STOP` file and the web console history. MCCA reads only `~/.mcca/.env`, never a `.env` in the current directory. All variables are listed in [env.example](env.example).
+
+## Docker sandbox
+
+The image provides an Xvfb desktop with Fluxbox, VNC and noVNC in which MCCA operates. **Not verified live yet.**
+
 ```bash
-git clone https://github.com/ms1963/Mercury-Computer-Control-Agent.git
-cd Mercury-Computer-Control-Agent
+OPENROUTER_API_KEY=... docker compose up -d --build
+# watch: http://localhost:6080/vnc.html  (ports are bound to the host's loopback; VNC has no password)
+docker exec -it mcca-sandbox node --experimental-strip-types bin/mcca.ts run "Open xcalc and compute 9*8"
 ```
 
-### 4. Install Dependencies & Verify
+Data is kept in `./data` (`MCCA_HOME=/data/mcca`). The web console listens on 127.0.0.1 inside the container only, so it is not published.
+
+## Development and tests
+
 ```bash
 npm install
-npm test          # expected: "# pass 134" and "# fail 0"
+npm run typecheck && npm run lint
+npm test                      # without DISPLAY the live X11 tests are skipped with a reason
+DISPLAY=:99 npm test          # with an X server (Xvfb) they run against real tools
 ```
 
-### 5. Configure Your LLM / VLM Provider
+CI runs typecheck, lint and the suite on Ubuntu, macOS and Windows, plus the `linux-e2e` job on Xvfb with a real xcalc. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/simulation_boundary.test.ts` enforces this.
 
-**Setup wizard (recommended):**
-```bash
-node --experimental-strip-types ./bin/mcca.ts setup     # or just: mcca setup
-node --experimental-strip-types ./bin/mcca.ts config    # show the active configuration
-```
-The wizard asks for language, provider, API key and model and saves them to `~/.mcca/config.json` plus a matching `~/.mcca/.env` (both outside the repository, readable only by you). Use that file with `node --env-file=$HOME/.mcca/.env --experimental-strip-types ./bin/mcca.ts shell`. Non-interactive example:
-```bash
-mcca setup --provider openrouter --key <YOUR_API_KEY> --lang en
-```
-To register MCCA as an MCP server in Claude Desktop: `mcca mcp install`.
+## Known limitations
 
-**Manual configuration via `.env`:** the repository ships with example configuration files:
+- The planner has no "launch application" action: on a bare X server without a launcher, terminal or window manager the model cannot start programs. A normal desktop session works.
+- Windows, macOS, the direct Anthropic/OpenAI computer-use APIs, real audio devices and the Docker image are not verified live (see [Project status](#project-status)).
+- Native Wayland input is not supported; use XWayland.
+- Model quality decides task success; always keep approvals on for risky work.
 
-| File | Use case |
-| :--- | :--- |
-| `env.example` | General template (all settings) |
-| `env.openrouter.example` | Cloud models via OpenRouter |
-| `env.ollama.example` | Fully local models via Ollama |
+## License
 
-Copy one of them to `.env` and enter your own values (API key, model, provider — see [Universal LLM & VLM Connectivity](#-universal-llm--vlm-connectivity)):
-```bash
-cp env.openrouter.example .env     # Windows: copy env.openrouter.example .env
-```
-MCCA reads settings from environment variables. Load your `.env` with Node's `--env-file` flag:
-```bash
-node --env-file=.env --experimental-strip-types ./bin/mcca.ts shell
-```
-Or export the variables in your shell before using the `npm` scripts.
-
-> ⚠️ **Never commit real API keys.** The `.env*` files already in the repository contain only placeholder or development values.
-
-For fully local operation, install [Ollama](https://ollama.com) and pull a vision model first, e.g. `ollama pull qwen2.5vl:7b`.
-
-### 6. Run MCCA
-```bash
-node --experimental-strip-types ./bin/mcca.ts help      # list all commands
-npm start                                               # interactive shell (same as: mcca shell)
-npm run demo                                            # automated demo task
-npm run web                                             # web console at http://localhost:3000
-node --experimental-strip-types ./bin/mcca.ts web --port 8080   # web console on another port
-node --experimental-strip-types ./bin/mcca.ts observe status    # observational learning status
-node --experimental-strip-types ./bin/mcca.ts audit             # verify audit-log integrity
-node --experimental-strip-types ./bin/mcca.ts version           # show the installed version
-node --experimental-strip-types ./bin/mcca.ts "Open Calc"       # run a goal directly (short for: mcca run "...")
-```
-
-**Optional shortcut** (not needed if you used the one-line installer): define an alias so you can type `mcca …`:
-```bash
-# macOS / Linux (add to ~/.bashrc or ~/.zshrc)
-alias mcca='node --experimental-strip-types /path/to/Mercury-Computer-Control-Agent/bin/mcca.ts'
-```
-```powershell
-# Windows PowerShell (add to $PROFILE)
-function mcca { node --experimental-strip-types C:\path\to\Mercury-Computer-Control-Agent\bin\mcca.ts @args }
-```
-
-### 7. Optional Native Integrations
-Out of the box MCCA uses its built-in virtual OS controller, which is safe for testing. To control a real desktop, add the native bridges described in [INSTALL.md](INSTALL.md#3-optional-native-os-bindings): mouse and keyboard control (`@nut-tree/nut-js` or `robotjs`), Tesseract OCR, and Chrome DevTools Protocol.
-
-### 8. Alternative: Run in a Docker Sandbox
-The container includes a virtual X11 desktop that you can watch in your browser via noVNC:
-```bash
-docker compose up --build
-```
-* Web console: http://localhost:3000
-* Watch the agent's desktop: http://localhost:6080/vnc.html
-
-Pass API keys from your shell, e.g. `OPENAI_API_KEY=... docker compose up --build`.
-
-### 9. Update to a Newer Version
-```bash
-# One-line installer: simply run the installer command again.
-# Manual clone:
-cd Mercury-Computer-Control-Agent
-git pull                 # or: git fetch --tags && git checkout <new-tag>
-npm install
-npm test
-```
-
-### 10. Uninstall
-Delete the `Mercury-Computer-Control-Agent` folder (and remove the `mcca` alias if you created one). If you used the one-line installer, delete `~/.mcca` and the launcher `~/.local/bin/mcca` (Windows: `%USERPROFILE%\.mcca` and the `mcca.cmd` wrapper). With Docker, also run `docker compose down --rmi local`.
-
----
-
-## 🚀 Operating Modes & How to Use
-
-MCCA features 8 specialized operating modes tailored to enterprise automation and research:
-
-### Mode 1: Autonomous Goal Execution
-Dispatches high-level desktop goals through the autonomous OODA loop:
-
-```bash
-# Execute directly from CLI
-node --experimental-strip-types ./bin/mcca.ts task run "Open LibreOffice, write a business memo, and save to Documents"
-```
-
-```typescript
-import { MCCAAgent } from './src/index.ts';
-
-const agent = new MCCAAgent();
-await agent.initialize();
-
-const result = await agent.executeAutonomousTask(
-  'Open customer portal, query invoice INV-2026-991, and export CSV'
-);
-
-console.log(`Status: ${result.status} in ${result.actionsExecuted} actions.`);
-```
-
----
-
-### Mode 2: Interactive Video Demonstration & LfD
-Enables non-technical domain experts to train the agent by showing it how a task is performed:
-
-```typescript
-import { InteractiveUserDemoRecorder, VirtualOSController } from './src/index.ts';
-
-const os = new VirtualOSController();
-const recorder = new InteractiveUserDemoRecorder(os);
-
-// 1. Start recording expert demonstration
-recorder.startRecording('domain:finance', 'Process monthly vendor reconciliation');
-
-// ... expert demonstrates actions ...
-recorder.pauseRecording();  // Pause when entering private credentials
-recorder.resumeRecording(); // Resume demonstration
-
-const session = recorder.stopRecording();
-
-// 2. Post-Demonstration Clarification Dialog
-await recorder.specifyDemonstration(session.sessionId, {
-  clarificationAnswers: {
-    approvalLimit: '$50,000',
-    taxExemptHandling: 'Verify certificate attachment'
-  },
-  humanNotes: 'Always verify checksum before clicking Submit'
-});
-```
-
----
-
-### Mode 3: Conversational Duplex Voice Interface
-Enables continuous hands-free voice interaction with native loopback audio capture and mid-speech barge-in:
-
-```typescript
-import {
-  NativeAudioLoopbackBridge,
-  SpeechToTextEngine,
-  LoopbackWhisperBridge,
-  ConversationalVoiceBridge,
-  MCCAAgent
-} from './src/index.ts';
-
-const agent = new MCCAAgent();
-await agent.initialize();
-
-// Hardware loopback + Whisper pipeline
-const loopback = new NativeAudioLoopbackBridge({ sampleRate: 16000, channels: 1 });
-const stt = new SpeechToTextEngine({ sampleRate: 16000, wakeWords: ['mercury', 'mcca'] });
-const whisperBridge = new LoopbackWhisperBridge(loopback, stt);
-
-await whisperBridge.startPipeline();
-
-// Conversational bridge with sub-200ms turn-taking
-const voice = new ConversationalVoiceBridge(agent, {
-  wakeWord: 'mercury',
-  bargeInEnabled: true
-});
-
-await voice.startListening();
-console.log('💠 Voice loop active. Say "Mercury, open Word and inspect report"...');
-```
-
----
-
-### Mode 4: Multi-Seat Stealth Virtual Desktop & Web Canvas
-Operates background virtual desktops without stealing or moving the operator's primary mouse cursor:
-
-```typescript
-import { MultiSeatDesktopManager, MultiSeatWebBridge } from './src/index.ts';
-
-const manager = new MultiSeatDesktopManager();
-
-// Create an isolated background virtual seat (e.g. headless X11 :99 or WinStation0)
-const stealthSeat = manager.createStealthVirtualSeat('Enterprise ERP Worker');
-manager.assignAppToSeat(stealthSeat.seatId, 'SAP GUI');
-
-// Dispatch background mouse click without moving physical mouse
-manager.dispatchStealthAction({
-  actionId: 'act-01',
-  seatId: stealthSeat.seatId,
-  action: 'click',
-  coordinates: { x: 450, y: 320 }
-});
-
-// Launch HTML5 Web Canvas Visualizer
-const webBridge = new MultiSeatWebBridge(manager);
-const htmlDashboard = webBridge.renderStandaloneVisualizerHtml();
-```
-*Open `web/multiseat_visualizer.html` in any browser for live dual-plane desktop telemetry.*
-
----
-
-### Mode 5: Model Context Protocol (MCP) Server
-Integrates seamlessly with Claude Desktop, Cursor, or Mercury-Agent-featuring-Jev over MCP standard (2026-07-01):
-
-```bash
-node --experimental-strip-types ./bin/mcca.ts mcp
-```
-
-In your `claude_desktop_config.json`:
-```json
-{
-  "mcpServers": {
-    "mcca": {
-      "command": "node",
-      "args": [
-        "--experimental-strip-types",
-        "/path/to/mcca-core/bin/mcca.ts",
-        "mcp"
-      ]
-    }
-  }
-}
-```
-
----
-
-### Mode 6: Interactive Enterprise Shell & CLI
-Real-time administrative terminal for diagnostics, manual action dispatch, memory recall, and policy audits:
-
-```bash
-node --experimental-strip-types ./bin/mcca.ts shell
-```
-
-```text
-mcca [en]> status
-System Status: IDLE | OS: Linux/X11 | Screen: 1920x1080 | Active Displays: 2
-
-mcca [en]> memory recall "monthly tax report"
-Found 3 consolidated knowledge artifacts with transition confidence 0.98.
-
-mcca [en]> task run "Export active balance sheet"
-Executing autonomous goal... Step 1: click at (450, 320)... Success.
-```
-
----
-
-### Mode 7: Distributed Swarm Mesh
-Coordinates multiple desktop worker nodes using WebRTC P2P signaling and clipboard synchronization:
-
-```typescript
-import { MCCASwarmMesh, WebRTCSwarmSignaler } from './src/index.ts';
-
-const mesh = new MCCASwarmMesh();
-const signaler = new WebRTCSwarmSignaler('node-finance-01', mesh);
-
-mesh.registerNode({
-  nodeId: 'worker-node-02',
-  hostname: 'cad-render-station',
-  displayResolution: { width: 3840, height: 2160 },
-  specializedRoles: ['cad', 'office'],
-  currentLoadFactor: 0.25
-});
-
-// Sync encrypted clipboard across distributed nodes
-mesh.syncClipboard('Encrypted Enterprise Token', 'worker-node-02');
-```
-
----
-
-### Mode 8: zk-SNARK Cryptographic Compliance Prover
-Proves that an action adhered to safety boundaries (coordinate limits, zero PII leakage) without revealing confidential business data on screen:
-
-```typescript
-import { CircomCircuitCompiler } from './src/index.ts';
-
-const compiler = new CircomCircuitCompiler();
-
-const proof = compiler.evaluateCircuit({
-  expectedPolicyRoot: '0x1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
-  maxDisplayWidth: 1920,
-  maxDisplayHeight: 1080,
-  actionCoordX: 640,
-  actionCoordY: 480,
-  piiDetectedFlag: 0, // Must be 0 (Zero PII leakage)
-  statementSecret: 'secure-operator-entropy-seed'
-});
-
-console.log(`Proof Satisfied: ${proof.isSatisfied}, R1CS Constraints: ${proof.r1csConstraintCount}`);
-```
-*Circuit template available at `circuits/MCCAComplianceCircuit.circom`.*
-
----
-
-## 💡 Enterprise Best Practices
-
-1. **Leverage the Fast-Path Grounding Cascade:**
-   Never invoke raw VLM APIs for every action. MCCA uses a 3-tier cascade:
-   * *Tier 1:* In-Process Accessibility Tree / DOM resolution (<2ms).
-   * *Tier 2:* Local Icon Template Matching (<5ms).
-   * *Tier 3:* Multimodal VLM grounding with differential dirty cropping (fallback only).
-2. **Protect the Operator's Physical Pointer:**
-   In production environments where employees are working simultaneously, always instantiate `MultiSeatDesktopManager.createStealthVirtualSeat()`. This isolates background worker processes and prevents focus-stealing popups (`FocusGuard`).
-3. **Always Run With Zero-PII Shielding Active:**
-   Keep `PIIScanner` enabled. It scrubs credit cards, IBANs, SSNs, and private keys from OCR buffers before frames are transmitted to any external API.
-4. **Use High-Speed Macro Chunking:**
-   Enable `SpeculativeActionPipeline` for repetitive form fills. It executes pre-validated bursts of actions (e.g. `Tab` $\rightarrow$ `Type` $\rightarrow$ `Tab` $\rightarrow$ `Type`) with zero inter-step VLM latency, providing a 4–8x speedup.
-
----
-
-## ⚙️ Configuration & Environment Settings Reference
-
-| Environment Variable | Default | Purpose / Allowed Values |
-| :--- | :--- | :--- |
-| `MCCA_LOCALE` | `en` | UI & Shell language (`en` for English, `de` for German). |
-| `MCCA_LLM_PROVIDER` | `openai` | Active VLM provider (`openrouter`, `abacus`, `openai`, `anthropic`, `meta`, `google`, `grok`, `lmstudio`, `ollama`, `mlx`, `vllm`, `custom`). |
-| `MCCA_LLM_BASE_URL` | *Provider default* | Custom endpoint URL for local or self-hosted LLM clusters. |
-| `MCCA_LLM_API_KEY` | *(None)* | Secret token / API key for the chosen LLM provider. |
-| `MCCA_LLM_MODEL` | *Provider default* | Model name (e.g. `claude-3-5-sonnet-20241022`, `gpt-4o`, `llama3.2-vision:11b`). |
-| `MCCA_AIR_GAPPED` | `false` | When `true`, completely blocks all outbound network calls and strictly enforces local Ollama/LMStudio execution. |
-| `MCCA_SAFETY_LEVEL` | `STRICT` | Safety guardrail mode (`RELAXED`, `STANDARD`, `STRICT`). |
-| `MCCA_KILL_SWITCH_KEY`| `Escape+F12` | Global emergency abort hotkey combination. |
-| `MCCA_MEMORY_DB_PATH` | `:memory:` | SQLite database file path for lifelong cognitive memory (`./mcca_memory.db`). |
-
----
-
-## ❓ Frequently Asked Questions (FAQs)
-
-#### Q1: Does MCCA steal my physical mouse cursor while it runs?
-**No.** Unlike OpenAI SkyDive or basic RPA bots, MCCA features a `MultiSeatDesktopManager`. It spawns background virtual desktops (virtual sessions / headless display servers) and dispatches clicks and keystrokes silently via OS background handles, allowing you to use your physical computer simultaneously.
-
-#### Q2: Can MCCA operate in an air-gapped enterprise environment without internet access?
-**Yes.** Set `MCCA_AIR_GAPPED=true` and pair MCCA with a local vision model running on **Ollama**, **LMStudio**, **Apple Silicon mlx**, or **vLLM**. All perceptual grounding, database transactions, and safety ledger operations run 100% locally.
-
-#### Q3: How does MCCA handle high-DPI (Retina / 4K) scaling?
-MCCA's `DisplayManager` performs UV-space coordinate normalization. It maps absolute physical device pixels to OS logical coordinate spaces across mixed-DPI multi-monitor arrangements, eliminating coordinate drift.
-
-#### Q4: What happens if an application fails to open or UI latency spikes?
-MCCA's `SelfHealingExecutionEngine` and `UISettleDetector` monitor perceptual hash (pHash) stability before and after every action. If a transient error occurs or a button fails to trigger a transition, MCCA performs an automatic 3-stage backoff, captures a fresh screen patch, and retries via alternative navigation affordances.
-
-#### Q5: How do zk-SNARK compliance proofs work in practice?
-Using `MCCAComplianceCircuit.circom` and `CircomCircuitCompiler`, MCCA synthesizes zero-knowledge proofs certifying that all actions taken fell strictly within approved viewport boundaries and that zero PII was processed (`piiDetectedFlag === 0`). The generated Groth16 proofs can be verified mathematically on-chain or by compliance auditors without revealing the underlying screen contents.
-
----
-
-## 🧪 Verification & Test Suite
-
-MCCA includes comprehensive automated test coverage across all subsystems:
-
-```bash
-# Run the complete test suite
-npm test
-```
-
-Expected output:
-```text
-# tests 134
-# suites 42
-# pass 134
-# fail 0
-# duration_ms ~2300ms
-```
-
----
-
-## 📄 License & Acknowledgments
-MCCA Open Source Project © 2026. Released under the [MIT License](LICENSE).  
-Developed for high-consequence enterprise automation, sovereign computer control, and lifelong agentic learning.
+MIT, see [LICENSE](LICENSE). © 2026 Michael Stal.

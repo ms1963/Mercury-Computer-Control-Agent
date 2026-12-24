@@ -22,11 +22,9 @@ export * from './safety/EmergencyKillSwitch.ts';
 export * from './safety/AuditLogger.ts';
 
 export * from './learning/WebSearchRetriever.ts';
-export * from './learning/SOPSynthesizer.ts';
 
 export * from './cli/TerminalController.ts';
 
-export * from './orchestrator/TaskPlanner.ts';
 export * from './orchestrator/ExecutionLoop.ts';
 
 export * from './integration/MercuryProtocol.ts';
@@ -65,6 +63,7 @@ export * from './os/browser/HybridEngineRouter.ts';
 export * from './learning/multimodal/VideoDemoLearner.ts';
 export * from './learning/multimodal/DemonstrationRecorder.ts';
 export * from './learning/multimodal/DocRAGRetriever.ts';
+export * from './learning/embeddings/EmbeddingProvider.ts';
 
 // Observational Learning & Unified Agent Facade
 export * from './learning/observation/ObservationalLearningEngine.ts';
@@ -125,28 +124,28 @@ export * from './safety/guardrails/InjectionDetector.ts';
 export * from './safety/guardrails/RiskClassifier.ts';
 export * from './safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
 
-// Cognitive Horizons 1 through 7: Duplex Streaming, Swarm Mesh, In-Process Spy, Video SOP Mining, Micro-Plugins, Audio Monitor, ZK Prover
+// Library / experimental modules (not wired into the default runtime): duplex streaming, swarm mesh over HTTP,
+// in-process accessibility spy, video SOP mining, micro-plugins (node:vm, not a security sandbox), audio monitor,
+// Ed25519 compliance attestation (not zero-knowledge)
 export * from './perception/streaming/DuplexVisualStreamingEngine.ts';
 export * from './agent/swarm/MCCASwarmMesh.ts';
 export * from './perception/accessibility/InProcessAccessibilitySpy.ts';
 export * from './learning/mining/EnterpriseSOPMiner.ts';
 export * from './agent/plugins/DynamicMicroPluginSynthesizer.ts';
 export * from './perception/audio/AcousticPerceptionMonitor.ts';
-export * from './safety/zk/ZkAuditProver.ts';
+export * from './safety/attestation/ComplianceAttestor.ts';
 
 // Advanced Frontiers: Loopback Audio, Privilege Daemon, Remote VDI Interceptor, WebRTC Mesh, Snark Circuit Exporter, Multi-Seat Desktop
 export * from './perception/audio/NativeAudioLoopbackBridge.ts';
 export * from './safety/privilege/PrivilegedSystemDaemon.ts';
 export * from './perception/remote/RemoteStreamInterceptor.ts';
 export * from './agent/swarm/WebRTCSwarmSignaler.ts';
-export * from './safety/zk/SnarkCircuitExporter.ts';
 export * from './os/virtual/MultiSeatDesktopManager.ts';
 
-// Four Major Enhancements: Loopback-Whisper Bridge, MultiSeat Web Bridge, Jev Reflex Triage, Circom zk-SNARK Compiler
+// Four Major Enhancements: Loopback-Whisper Bridge, MultiSeat Web Bridge, Jev Reflex Triage
 export * from './perception/audio/LoopbackWhisperBridge.ts';
 export * from './os/virtual/MultiSeatWebBridge.ts';
 export * from './agent/triage/JevReflexTriagePipeline.ts';
-export * from './safety/zk/CircomCircuitCompiler.ts';
 
 // Internationalization (i18n) Engine & Locales (EN, DE)
 export * from './i18n/I18nEngine.ts';
@@ -155,6 +154,13 @@ export * from './i18n/locales/de.ts';
 
 // Universal LLM/VLM Provider (OpenRouter, Abacus.AI, OpenAI, Anthropic, Meta, Google, Grok, LMStudio, Ollama, mlx, vLLM)
 export * from './perception/vlm/UniversalLLMProvider.ts';
+export * from './perception/vlm/VLMErrors.ts';
+export * from './config/ProviderPresets.ts';
 
 // Fast Setup Wizard & Global Configuration Manager
 export * from './cli/SetupWizard.ts';
+
+// Names declared in more than one module: export the canonical definitions explicitly.
+export type { IVLMProvider } from './perception/VisualGrounder.ts';
+export type { WindowInfo } from './types/perception.ts';
+export type { SOPStep } from './types/task.ts';

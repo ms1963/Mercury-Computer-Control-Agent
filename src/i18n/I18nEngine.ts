@@ -51,7 +51,6 @@ export class I18nEngine {
     switch (target) {
       case 'de':
         return 'Deutsch';
-      case 'en':
       default:
         return 'English';
     }

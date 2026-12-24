@@ -6,9 +6,10 @@ export interface PipelineAction {
 }
 
 export interface VerificationGuard {
-  expectedTarget?: string;
-  forbiddenErrorText?: string[];
+  /** Stop the chunk once it has run longer than this (ms). */
   maxExecutionTimeMs?: number;
+  /** Called after every action; returning false stops the chunk (e.g. the screen did not show the expected result). */
+  verifyAfterEach?: (action: PipelineAction) => Promise<boolean>;
 }
 
 export interface PipelineExecutionResult {
@@ -16,14 +17,13 @@ export interface PipelineExecutionResult {
   executedActions: number;
   success: boolean;
   durationMs: number;
-  speedupFactor: number;
   failureReason?: string;
 }
 
 /**
- * Speculative Action Pipelining Engine.
- * Eliminates repetitive 1-action-at-a-time VLM round-trip latency by batching
- * deterministic macro sequences with post-execution validation barriers.
+ * Library module: runs a batch of already-decided actions without asking the model between them,
+ * and stops at the first failed action, failed verification or exceeded time budget.
+ * It is not wired into the agent loop (each step there is decided by the model).
  */
 export class SpeculativeActionPipeline {
   private queue: PipelineAction[] = [];
@@ -41,55 +41,32 @@ export class SpeculativeActionPipeline {
     return this.queue.length;
   }
 
-  /**
-   * Executes batched macro chunk with safety validation barrier.
-   */
-  public async executeChunk(
-    executor: (action: PipelineAction) => Promise<boolean>,
-    guard?: VerificationGuard
-  ): Promise<PipelineExecutionResult> {
+  public async executeChunk(executor: (action: PipelineAction) => Promise<boolean>, guard: VerificationGuard = {}): Promise<PipelineExecutionResult> {
     const startTime = performance.now();
+    const elapsed = () => Math.round((performance.now() - startTime) * 100) / 100;
     let executedCount = 0;
-
-    for (const action of this.queue) {
-      try {
-        const ok = await executor(action);
-        if (!ok) {
-          const duration = Math.round((performance.now() - startTime) * 100) / 100;
-          return {
-            totalActions: this.queue.length,
-            executedActions: executedCount,
-            success: false,
-            durationMs: duration,
-            speedupFactor: 1.0,
-            failureReason: `Action failed at step ${executedCount + 1}: ${action.description}`,
-          };
-        }
-        executedCount++;
-      } catch (err: any) {
-        const duration = Math.round((performance.now() - startTime) * 100) / 100;
-        return {
-          totalActions: this.queue.length,
-          executedActions: executedCount,
-          success: false,
-          durationMs: duration,
-          speedupFactor: 1.0,
-          failureReason: err?.message || 'Execution error during pipeline chunk',
-        };
-      }
-    }
-
-    const duration = Math.round((performance.now() - startTime) * 100) / 100;
-    // Calculate theoretical speedup vs individual VLM roundtrips (~2000ms each)
-    const baselineVlmTime = executedCount * 2000;
-    const speedup = baselineVlmTime > 0 ? Math.round((baselineVlmTime / Math.max(duration, 50)) * 10) / 10 : 1.0;
-
-    return {
+    const fail = (failureReason: string): PipelineExecutionResult => ({
       totalActions: this.queue.length,
       executedActions: executedCount,
-      success: true,
-      durationMs: duration,
-      speedupFactor: speedup,
-    };
+      success: false,
+      durationMs: elapsed(),
+      failureReason,
+    });
+
+    for (const action of this.queue) {
+      if (guard.maxExecutionTimeMs !== undefined && elapsed() > guard.maxExecutionTimeMs) {
+        return fail(`Time budget of ${guard.maxExecutionTimeMs} ms exceeded before step ${executedCount + 1}`);
+      }
+      try {
+        if (!(await executor(action))) return fail(`Action failed at step ${executedCount + 1}: ${action.description}`);
+        executedCount++;
+        if (guard.verifyAfterEach && !(await guard.verifyAfterEach(action))) {
+          return fail(`Verification failed after step ${executedCount}: ${action.description}`);
+        }
+      } catch (err: any) {
+        return fail(err?.message || 'Execution error during pipeline chunk');
+      }
+    }
+    return { totalActions: this.queue.length, executedActions: executedCount, success: true, durationMs: elapsed() };
   }
 }

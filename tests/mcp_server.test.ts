@@ -1,10 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { MCPServer, MCP_PROTOCOL_VERSION } from '../src/mcp/MCPServer.ts';
+import { MCCAAgent } from '../src/agent/MCCAAgent.ts';
+
+// Protocol unit tests run headless: the agent uses the simulated desktop explicitly.
+const simServer = () => new MCPServer(new MCCAAgent({ simulate: true }));
 
 describe('MCPServer for Mercury Agent Integration Test Suite', () => {
   it('1. Handles initialize handshake compliant with MCP 2026-07-01', async () => {
-    const server = new MCPServer();
+    const server = simServer();
     const req = JSON.stringify({
       jsonrpc: '2.0',
       id: 1,
@@ -21,7 +25,7 @@ describe('MCPServer for Mercury Agent Integration Test Suite', () => {
   });
 
   it('2. Exposes desktop computer-use tools via tools/list', async () => {
-    const server = new MCPServer();
+    const server = simServer();
     const req = JSON.stringify({
       jsonrpc: '2.0',
       id: 2,
@@ -41,7 +45,7 @@ describe('MCPServer for Mercury Agent Integration Test Suite', () => {
   });
 
   it('3. Executes mcca_system_status via tools/call', async () => {
-    const server = new MCPServer();
+    const server = simServer();
     const req = JSON.stringify({
       jsonrpc: '2.0',
       id: 3,
@@ -63,7 +67,7 @@ describe('MCPServer for Mercury Agent Integration Test Suite', () => {
   });
 
   it('4. Executes autonomous desktop goal via tools/call', async () => {
-    const server = new MCPServer();
+    const server = simServer();
     const req = JSON.stringify({
       jsonrpc: '2.0',
       id: 4,

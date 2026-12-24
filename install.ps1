@@ -8,25 +8,26 @@ param()
 $ErrorActionPreference = 'Stop'
 
 Write-Host "=================================================================" -ForegroundColor Cyan
-Write-Host "  Mercury Computer Control Agent (MCCA) 💠" -ForegroundColor Cyan
+Write-Host "  Mercury Computer Control Agent (MCCA)" -ForegroundColor Cyan
 Write-Host "  Sovereign, Multi-Seat Autonomous Computer Use Agent" -ForegroundColor White
 Write-Host "  https://github.com/ms1963/Mercury-Computer-Control-Agent" -ForegroundColor Gray
 Write-Host "=================================================================" -ForegroundColor Cyan
 
-# 1. Check Node.js runtime >= 22.0.0
+# 1. Check Node.js runtime >= 22.6.0
 Write-Host "➜ Checking Node.js runtime..." -ForegroundColor Cyan
 try {
     $nodeVersionRaw = node -v
     $nodeVersion = $nodeVersionRaw.TrimStart('v')
     $majorVersion = [int]($nodeVersion.Split('.')[0])
-    if ($majorVersion -lt 22) {
-        Write-Warning "Detected Node.js v$nodeVersion. MCCA requires Node.js >= 22.0.0."
+    $minorVersion = [int]($nodeVersion.Split('.')[1])
+    if ($majorVersion -lt 22 -or ($majorVersion -eq 22 -and $minorVersion -lt 6)) {
+        Write-Warning "Detected Node.js v$nodeVersion. MCCA requires Node.js >= 22.6.0."
         Write-Host "Please download Node.js 22+ from https://nodejs.org/" -ForegroundColor Yellow
         exit 1
     }
     Write-Host "✔ Node.js $nodeVersionRaw detected and verified." -ForegroundColor Green
 } catch {
-    Write-Error "Node.js is not installed or not found in PATH. Please install Node.js >= 22.0.0 from https://nodejs.org/"
+    Write-Error "Node.js is not installed or not found in PATH. Please install Node.js >= 22.6.0 from https://nodejs.org/"
     exit 1
 }
 

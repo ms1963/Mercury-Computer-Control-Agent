@@ -1,5 +1,5 @@
-import type { AppSemanticMap, UIAffordance } from './ProactiveAppCartographer.ts';
-import { FastPersistentMemoryStore } from '../storage/FastPersistentMemoryStore.ts';
+import type { AppSemanticMap, } from './ProactiveAppCartographer.ts';
+import type { FastPersistentMemoryStore } from '../storage/FastPersistentMemoryStore.ts';
 
 export interface PlaybookStep {
   stepNumber: number;

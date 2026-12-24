@@ -42,8 +42,8 @@ export const en = {
     stealthDispatch: 'Dispatched background action {{action}} to seat {{seatId}} without moving primary cursor.',
     foregroundStolenWarning: 'Physical cursor protection active: Preventing background window from stealing focus.'
   },
-  zk: {
-    proofGenerated: 'zk-SNARK Groth16 compliance proof generated (R1CS constraints satisfied: {{constraints}}).',
+  attestation: {
+    created: 'Signed compliance attestation created (Ed25519; not a zero-knowledge proof).',
     piiConstraintVerified: 'Zero-PII constraint verified: piiDetectedFlag = 0.'
   }
 };

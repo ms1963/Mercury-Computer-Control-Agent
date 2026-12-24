@@ -1,9 +1,12 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as os from 'node:os';
 import * as http from 'node:http';
 import * as readline from 'node:readline/promises';
-import { I18nEngine, t } from '../i18n/I18nEngine.ts';
+import { I18nEngine } from '../i18n/I18nEngine.ts';
+import { mccaHome } from '../config/paths.ts';
+import { canonicalProvider, PROVIDER_PRESETS, providerPreset } from '../config/ProviderPresets.ts';
 
 export interface MCCAConfig {
   locale: 'en' | 'de';
@@ -11,10 +14,6 @@ export interface MCCAConfig {
   apiKey?: string;
   baseUrl?: string;
   model?: string;
-  airGapped?: boolean;
-  multiSeatEnabled?: boolean;
-  piiShielding?: boolean;
-  safetyLevel?: 'RELAXED' | 'STANDARD' | 'STRICT';
 }
 
 export class SetupWizard {
@@ -22,7 +21,7 @@ export class SetupWizard {
   private configPath: string;
 
   constructor(customConfigDir?: string) {
-    this.configDir = customConfigDir || path.join(os.homedir(), '.mcca');
+    this.configDir = customConfigDir || mccaHome();
     this.configPath = path.join(this.configDir, 'config.json');
   }
 
@@ -37,20 +36,12 @@ export class SetupWizard {
   public loadConfig(): MCCAConfig {
     if (fs.existsSync(this.configPath)) {
       try {
-        const raw = fs.readFileSync(this.configPath, 'utf8');
-        return JSON.parse(raw);
-      } catch {
-        // Fallback on corrupt file
+        return JSON.parse(fs.readFileSync(this.configPath, 'utf8'));
+      } catch (err: any) {
+        console.warn(`[MCCA Setup] ${this.configPath} is not valid JSON (${err.message}); using defaults. Run "mcca setup" to rewrite it.`);
       }
     }
-    return {
-      locale: 'en',
-      provider: 'openrouter',
-      model: 'anthropic/claude-3.5-sonnet',
-      multiSeatEnabled: true,
-      piiShielding: true,
-      safetyLevel: 'STRICT'
-    };
+    return { locale: 'en', provider: 'openrouter', model: PROVIDER_PRESETS.openrouter.model };
   }
 
   public saveConfig(cfg: MCCAConfig): void {
@@ -68,17 +59,15 @@ export class SetupWizard {
       `MCCA_LLM_PROVIDER=${cfg.provider}`,
       cfg.apiKey ? `MCCA_LLM_API_KEY=${cfg.apiKey}` : '',
       cfg.baseUrl ? `MCCA_LLM_BASE_URL=${cfg.baseUrl}` : '',
-      cfg.model ? `MCCA_LLM_MODEL=${cfg.model}` : '',
-      `MCCA_AIR_GAPPED=${cfg.airGapped ? 'true' : 'false'}`,
-      `MCCA_MULTI_SEAT=${cfg.multiSeatEnabled ? 'true' : 'false'}`,
-      `MCCA_PII_SHIELDING=${cfg.piiShielding ? 'true' : 'false'}`,
-      `MCCA_SAFETY_LEVEL=${cfg.safetyLevel || 'STRICT'}`
+      cfg.model ? `MCCA_LLM_MODEL=${cfg.model}` : ''
     ].filter(Boolean).join('\n');
 
     try {
-      fs.writeFileSync(this.getEnvPath(), envLines + '\n', { encoding: 'utf8', mode: 0o600 });
-    } catch {
-      // Non-fatal if the config directory is read-only
+      fs.writeFileSync(this.getEnvPath(), `${envLines}\n`, { encoding: 'utf8', mode: 0o600 });
+      // writeFileSync only applies `mode` to new files; tighten files created by earlier versions.
+      if (process.platform !== 'win32') for (const f of [this.configPath, this.getEnvPath()]) fs.chmodSync(f, 0o600);
+    } catch (err: any) {
+      console.warn(`[MCCA Setup] Could not write ${this.getEnvPath()}: ${err.message}`);
     }
   }
 
@@ -120,135 +109,77 @@ export class SetupWizard {
       output: process.stdout
     });
 
-    console.log('\n💠 ================================================================');
-    console.log('  Mercury Computer Control Agent (MCCA) — Fast Setup Wizard');
-    console.log('================================================================\n');
+    const line = '='.repeat(64);
+    console.log(`\n${line}\n  Mercury Computer Control Agent (MCCA) - Setup\n${line}\n`);
 
     try {
-      // 1. Language Selection
-      console.log('1. Preferred Language / Sprache:');
-      console.log('   [1] English (en) [Default]');
-      console.log('   [2] Deutsch (de)');
-      const langChoice = await rl.question('Select (1/2): ');
-      const locale = langChoice.trim() === '2' ? 'de' : 'en';
+      console.log('1. Language / Sprache');
+      console.log('   [1] English (default)');
+      console.log('   [2] Deutsch');
+      const locale = (await rl.question('Select [1-2]: ')).trim() === '2' ? 'de' : 'en';
       I18nEngine.getInstance().setLocale(locale);
-      console.log(`✔ Language set to: ${locale === 'de' ? 'Deutsch' : 'English'}\n`);
 
-      // 2. Scan Local Engines
-      console.log('➜ Scanning for local air-gapped perception engines...');
+      console.log('\n2. Model provider');
       const local = await this.scanLocalEngines();
-      if (local.ollama) console.log('  🟢 Detected Ollama running on port 11434');
-      if (local.lmstudio) console.log('  🟢 Detected LMStudio running on port 1234');
-      if (local.mlx) console.log('  🟢 Detected MLX / vLLM running on port 8080');
-      if (!local.ollama && !local.lmstudio && !local.mlx) {
-        console.log('  ⚪ No local engines currently running on standard ports (Ollama:11434, LMStudio:1234).');
+      const choices = ['openrouter', 'abacus', 'anthropic', 'openai', 'google', 'grok', 'lmstudio', 'ollama', 'custom'];
+      const running: Record<string, boolean> = { lmstudio: local.lmstudio, ollama: local.ollama };
+      choices.forEach((id, i) => {
+        const p = PROVIDER_PRESETS[id];
+        const note = id === 'custom' ? 'any OpenAI-compatible URL' : running[id] ? 'local, running now' : p.keyRequired ? 'API key needed' : 'local, not running';
+        console.log(`   [${i + 1}] ${p.name.padEnd(22)} ${note}`);
+      });
+      const fallback = local.lmstudio ? 'lmstudio' : local.ollama ? 'ollama' : 'openrouter';
+      let provider = '';
+      while (!provider) {
+        const answer = (await rl.question(`Select [1-${choices.length}] (default ${choices.indexOf(fallback) + 1}): `)).trim().toLowerCase();
+        provider = !answer ? fallback : (choices[Number(answer) - 1] ?? (PROVIDER_PRESETS[canonicalProvider(answer)] ? canonicalProvider(answer) : ''));
+        if (!provider) console.log(`   "${answer}" is not in the list.`);
       }
-      console.log('');
+      const preset = providerPreset(provider);
 
-      // 3. Provider Selection
-      console.log('2. Choose Multimodal VLM Provider:');
-      console.log('   [1] OpenRouter (Recommended: 200+ models via one key)');
-      console.log('   [2] Abacus.AI ChatLLM');
-      console.log('   [3] Anthropic Claude (Direct API)');
-      console.log('   [4] OpenAI GPT-4o (Direct API)');
-      console.log('   [5] LMStudio (Local Desktop Server)');
-      console.log('   [6] Ollama (Local Air-Gapped CLI)');
-      console.log('   [7] Custom OpenAI-compatible endpoint');
-
-      let defaultProviderChoice = '1';
-      if (local.lmstudio) defaultProviderChoice = '5';
-      else if (local.ollama) defaultProviderChoice = '6';
-
-      const provChoice = (await rl.question(`Select [1-7] (default: ${defaultProviderChoice}): `)).trim() || defaultProviderChoice;
-
-      let provider = 'openrouter';
-      let model = 'anthropic/claude-3.5-sonnet';
       let baseUrl: string | undefined;
-
-      switch (provChoice) {
-        case '2':
-          provider = 'abacus';
-          model = 'gpt-4o';
-          break;
-        case '3':
-          provider = 'anthropic';
-          model = 'claude-3-5-sonnet-20241022';
-          break;
-        case '4':
-          provider = 'openai';
-          model = 'gpt-4o';
-          break;
-        case '5':
-          provider = 'lmstudio';
-          baseUrl = 'http://localhost:1234/v1/chat/completions';
-          model = 'local-model';
-          break;
-        case '6':
-          provider = 'ollama';
-          baseUrl = 'http://localhost:11434/v1/chat/completions';
-          model = 'llama3.2-vision';
-          break;
-        case '7': {
-          provider = 'custom';
-          const customUrl = await rl.question('Enter Base URL (e.g. http://localhost:8000/v1/chat/completions): ');
-          baseUrl = customUrl.trim();
-          const customModel = await rl.question('Enter Model identifier: ');
-          model = customModel.trim() || 'default';
-          break;
-        }
-        default:
-          provider = 'openrouter';
-          model = 'anthropic/claude-3.5-sonnet';
-          break;
+      if (provider === 'custom') {
+        while (!baseUrl) baseUrl = (await rl.question('Base URL (e.g. http://localhost:8000/v1): ')).trim() || undefined;
+      } else if (!preset.keyRequired) {
+        baseUrl = preset.url;
       }
 
-      // 4. API Key (if cloud provider)
-      let apiKey: string | undefined;
-      if (provider !== 'lmstudio' && provider !== 'ollama') {
-        const keyInput = await rl.question(`Enter API Key for ${provider}: `);
-        apiKey = keyInput.trim() || undefined;
+      // Anthropic and OpenAI choose a computer-use model by default; leave it unset unless the user names one.
+      const autoModel = provider === 'anthropic' || provider === 'openai';
+      const shown = autoModel ? 'automatic, computer-use model' : preset.model;
+      const model = (await rl.question(`Vision model (default: ${shown}): `)).trim() || (autoModel ? undefined : preset.model);
+
+      const envKey = preset.keyEnv.find((k) => process.env[k]);
+      let key: string | undefined;
+      if (preset.keyRequired || provider === 'custom') {
+        const hint = envKey ? ` (leave empty to keep using ${envKey})` : provider === 'custom' ? ' (optional)' : '';
+        key = (await rl.question(`API key for ${preset.name}${hint}: `)).trim() || undefined;
+        if (!key && !envKey && preset.keyRequired) console.log(`   No key saved. Set ${preset.keyEnv[0]} before running MCCA.`);
       }
 
-      // 5. Multi-Seat Stealth Mode & PII Shielding
-      console.log('\n3. Enterprise Desktop Protections:');
-      const multiSeatAns = (await rl.question('Enable Multi-Seat background desktop (avoids mouse cursor stealing)? [Y/n]: ')).trim().toLowerCase();
-      const multiSeatEnabled = multiSeatAns !== 'n';
-
-      const piiAns = (await rl.question('Enable Zero-Leakage PII Masking (redact credit cards, SSN, tokens)? [Y/n]: ')).trim().toLowerCase();
-      const piiShielding = piiAns !== 'n';
-
-      const config: MCCAConfig = {
-        locale,
-        provider,
-        apiKey,
-        baseUrl,
-        model,
-        airGapped: provider === 'ollama' || provider === 'lmstudio',
-        multiSeatEnabled,
-        piiShielding,
-        safetyLevel: 'STRICT'
-      };
-
+      const config: MCCAConfig = { locale, provider, baseUrl, model };
+      if (key) config.apiKey = key;
       this.saveConfig(config);
 
-      console.log('\n================================================================');
-      console.log(`🎉 Configuration successfully saved to: ${this.configPath} (and ${this.getEnvPath()})`);
-      console.log('================================================================\n');
-      console.log('You are ready to use MCCA! Try running:');
-      console.log('  mcca shell        # Open interactive shell');
-      console.log('  mcca run "goal"   # Execute an autonomous desktop task\n');
-
+      console.log(`\n${line}\nSaved ${this.configPath} (readable only by you)\n${line}\n`);
+      console.log('Next steps:');
+      console.log('  mcca doctor --online  # check the desktop, the tools and the model');
+      console.log('  mcca web              # open the operator console');
+      console.log('  mcca run "<goal>"     # run a task on this desktop\n');
       return config;
     } finally {
       rl.close();
     }
   }
 
-  public installMcpServer(): { success: boolean; message: string; targetFile?: string } {
+  /** Registers the MCCA MCP server in Claude Desktop. `configFile` overrides the platform default. */
+  public installMcpServer(configFile?: string): { success: boolean; message: string; targetFile?: string } {
     let targetPath = '';
     const platform = os.platform();
 
-    if (platform === 'darwin') {
+    if (configFile) {
+      targetPath = configFile;
+    } else if (platform === 'darwin') {
       targetPath = path.join(os.homedir(), 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
     } else if (platform === 'win32') {
       const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
@@ -265,28 +196,31 @@ export class SetupWizard {
 
       let existingConfig: any = {};
       if (fs.existsSync(targetPath)) {
+        const raw = fs.readFileSync(targetPath, 'utf8');
         try {
-          existingConfig = JSON.parse(fs.readFileSync(targetPath, 'utf8'));
-        } catch {
-          existingConfig = {};
+          existingConfig = raw.trim() ? JSON.parse(raw) : {};
+        } catch (err: any) {
+          // Overwriting it would delete the user's other MCP servers.
+          return { success: false, message: `${targetPath} is not valid JSON (${err.message}). Fix it and run the command again.`, targetFile: targetPath };
         }
+        fs.copyFileSync(targetPath, `${targetPath}.bak`);
       }
 
       if (!existingConfig.mcpServers) {
         existingConfig.mcpServers = {};
       }
 
-      const scriptPath = path.resolve(path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'bin', 'mcca.ts'));
+      const scriptPath = fileURLToPath(new URL('../../bin/mcca.ts', import.meta.url));
 
-      existingConfig.mcpServers['mcca'] = {
-        command: 'node',
+      existingConfig.mcpServers.mcca = {
+        command: process.execPath,
         args: ['--experimental-strip-types', scriptPath, 'mcp']
       };
 
       fs.writeFileSync(targetPath, JSON.stringify(existingConfig, null, 2), 'utf8');
       return {
         success: true,
-        message: `Successfully installed MCCA MCP server into Claude Desktop configuration!`,
+        message: `MCCA MCP server added to the Claude Desktop configuration. Restart Claude Desktop to load it.`,
         targetFile: targetPath
       };
     } catch (err: any) {

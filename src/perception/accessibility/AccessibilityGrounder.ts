@@ -20,7 +20,7 @@ export interface A11yQueryResult {
 /**
  * Fast-path local UI element grounder utilizing OS Accessibility Trees
  * (Windows UI Automation / macOS NSAccessibility / Linux AT-SPI).
- * Operates in < 5ms without network calls or VLM token costs.
+ * Runs locally against the supplied tree, without network calls or VLM token costs.
  */
 export class AccessibilityGrounder {
   private activeTree: A11yNode[] = [];

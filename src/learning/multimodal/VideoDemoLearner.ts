@@ -33,7 +33,9 @@ export class VideoDemoLearner {
    */
   public async learnFromDemoVideo(
     keyframes: VideoKeyframe[],
-    transcripts: AudioTranscriptSegment[]
+    transcripts: AudioTranscriptSegment[],
+    /** Resolution of the recorded video; used to normalise cursor coordinates. */
+    frameSize: { width: number; height: number } = { width: 1920, height: 1080 }
   ): Promise<VideoTrajectoryStep[]> {
     const trajectory: VideoTrajectoryStep[] = [];
 
@@ -52,8 +54,8 @@ export class VideoDemoLearner {
 
         const targetAnchor = this.inferAnchorFromTranscript(spokenIntent);
 
-        const u = Math.max(0, Math.min(1, frame.detectedCursor.x / 1920));
-        const v = Math.max(0, Math.min(1, frame.detectedCursor.y / 1080));
+        const u = Math.max(0, Math.min(1, frame.detectedCursor.x / Math.max(1, frameSize.width)));
+        const v = Math.max(0, Math.min(1, frame.detectedCursor.y / Math.max(1, frameSize.height)));
 
         trajectory.push({
           stepIndex: stepIndex++,

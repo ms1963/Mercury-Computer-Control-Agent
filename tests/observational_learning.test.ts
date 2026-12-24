@@ -1,3 +1,4 @@
+import { DisplayManager } from '../src/os/display/DisplayManager.ts';
 import { test, describe } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { ObservationalLearningEngine } from '../src/learning/observation/ObservationalLearningEngine.ts';
@@ -68,7 +69,12 @@ describe('MCCA Multi-Screen Observational Learning & Mini Dialog Test Suite', ()
   });
 
   test('3. Multi-Screen Action Capture & Incremental Learning Synthesis', async () => {
-    const engine = new ObservationalLearningEngine();
+    const engine = new ObservationalLearningEngine(
+      new DisplayManager([
+        { id: 'display-1', name: 'Primary', bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 }, scaleFactor: 1, isPrimary: true, orientation: 'landscape' },
+        { id: 'display-2', name: 'Secondary', bounds: { x: 1920, y: 0, width: 2560, height: 1440 }, workArea: { x: 1920, y: 0, width: 2560, height: 1400 }, scaleFactor: 1, isPrimary: false, orientation: 'landscape' },
+      ])
+    );
     engine.grantApproval();
     engine.clickRun();
 

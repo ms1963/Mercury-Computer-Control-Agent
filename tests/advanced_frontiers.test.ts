@@ -1,12 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { encodePng, decodePng } from '../src/perception/image/PngCodec.ts';
 
 import {
   NativeAudioLoopbackBridge,
   PrivilegedSystemDaemon,
   RemoteStreamInterceptor,
   WebRTCSwarmSignaler,
-  SnarkCircuitExporter,
   MultiSeatDesktopManager
 } from '../src/index.ts';
 
@@ -17,7 +18,7 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
       const bridge = new NativeAudioLoopbackBridge({
         sampleRate: 48000,
         channels: 2,
-        backend: 'mock'
+        backend: 'feed'
       });
 
       const status = bridge.getStatus();
@@ -27,7 +28,7 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
       let packetReceived = false;
       bridge.on('audio_packet', (packet) => {
         assert.ok(packet.timestamp > 0);
-        assert.equal(packet.samples.length, 1024);
+        assert.equal(packet.samples.length, 2048);
         assert.ok(packet.peakRms >= 0);
         packetReceived = true;
       });
@@ -35,12 +36,16 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
       const started = await bridge.startCapture();
       assert.equal(started, true);
 
-      // Read a direct buffer
-      const buffer = bridge.readNativeHardwareBuffer();
-      assert.equal(buffer.samples.length, 1024);
+      // No device on the feed backend: nothing captured yet, so reading must fail loudly
+      assert.throws(() => bridge.readNativeHardwareBuffer());
 
-      // Wait briefly for interval packet
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      // Feed raw s16le PCM (2 channels x 1024 frames) as a recorder would
+      const pcm = Buffer.alloc(1024 * 2 * 2);
+      for (let i = 0; i < 2048; i++) pcm.writeInt16LE(Math.round(Math.sin(i / 10) * 8000), i * 2);
+      bridge.pushPcm16(pcm);
+      const buffer = bridge.readNativeHardwareBuffer();
+      assert.equal(buffer.samples.length, 2048);
+      assert.ok(buffer.peakRms > 0.1);
       bridge.stopCapture();
 
       assert.equal(bridge.getStatus().isCapturing, false);
@@ -49,7 +54,7 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
   });
 
   describe('Frontier 2: PrivilegedSystemDaemon', () => {
-    it('should detect Windows UAC secure desktop transitions and relay elevated actions', async () => {
+    it('should detect Windows UAC secure desktop transitions and refuse elevated actions (no privileged helper)', async () => {
       const daemon = new PrivilegedSystemDaemon();
       daemon.startDaemon();
 
@@ -64,8 +69,9 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
         parameters: { x: 500, y: 400 }
       });
 
-      assert.equal(actionResult.success, true);
-      assert.equal(actionResult.executedInSession, 'SECURE_DESKTOP');
+      assert.equal(actionResult.success, false);
+      assert.equal(actionResult.executedInSession, 'NONE');
+      assert.equal(uacState.sessionIsolationBypassAvailable, false);
       assert.equal(daemon.getExecutionLog().length, 1);
 
       daemon.stopDaemon();
@@ -107,83 +113,85 @@ describe('MCCA Advanced Frontiers Verification Suite', () => {
       assert.equal(Math.abs(localCoords.localY - 460) <= 2, true);
 
       // Frame enhancement
-      const enhanced = interceptor.enhanceLossyStreamFrame('base64CompressedJpegArtifactStreamDataHere');
-      assert.equal(enhanced.filterApplied, 'UNSHARP_MASK_ADAPTIVE_DEBLOCKING');
-      assert.ok(enhanced.enhancedPayload.includes('sharpened'));
+      assert.equal(session.hasVirtualChannelAccess, false);
+      // Frame enhancement on a real PNG: a soft edge (100 | 150 | 200) must get steeper.
+      const w = 3, h = 1;
+      const px = Buffer.from([100,100,100,255, 150,150,150,255, 200,200,200,255]);
+      const frame = encodePng({ width: w, height: h, data: px });
+      const enhanced = interceptor.enhanceLossyStreamFrame(frame, 1);
+      assert.equal(enhanced.filterApplied, 'UNSHARP_MASK_3x3');
+      const outImg = decodePng(Buffer.from(enhanced.enhancedPayload, 'base64'));
+      assert.ok(outImg.data[0] < 100 && outImg.data[8] > 200);
+      assert.equal(outImg.data[4], 150);
+      assert.throws(() => interceptor.enhanceLossyStreamFrame('notapng'));
     });
   });
 
   describe('Frontier 4: WebRTCSwarmSignaler', () => {
-    it('should negotiate SDP offers, answers, and route P2P data channels', () => {
-      const nodeA = new WebRTCSwarmSignaler('node-münchen-hq');
-      const nodeB = new WebRTCSwarmSignaler('node-erlangen-cad');
+    it('should exchange offers/answers and deliver data over real HTTP between two nodes', async () => {
+      const nodeA = new WebRTCSwarmSignaler('node-münchen-hq', { token: 't0k' });
+      const nodeB = new WebRTCSwarmSignaler('node-erlangen-cad', { token: 't0k' });
+      await nodeA.listen();
+      await nodeB.listen();
+      try {
+        const offer = nodeA.createOffer('node-erlangen-cad');
+        assert.equal(offer.type, 'offer');
+        assert.equal(offer.fromNodeId, 'node-münchen-hq');
+        assert.ok(offer.endpoint.startsWith('http://127.0.0.1:'));
 
-      const offer = nodeA.createOffer('node-erlangen-cad');
-      assert.equal(offer.type, 'offer');
-      assert.equal(offer.fromNodeId, 'node-münchen-hq');
-      assert.ok(offer.iceCandidates.length > 0);
+        const answer = await nodeB.acceptOffer(offer);
+        assert.equal(answer.type, 'answer');
+        await nodeA.handleAnswer(answer);
+        assert.equal(nodeA.getPeerLink('node-erlangen-cad')?.channelOpen, true);
+        assert.equal(nodeB.getPeerLink('node-münchen-hq')?.channelOpen, true);
 
-      const answer = nodeB.acceptOffer(offer);
-      assert.equal(answer.type, 'answer');
-      assert.equal(answer.fromNodeId, 'node-erlangen-cad');
-
-      nodeA.handleAnswer(answer);
-      assert.equal(nodeA.getPeerLink('node-erlangen-cad')?.channelOpen, true);
-      assert.equal(nodeB.getPeerLink('node-münchen-hq')?.channelOpen, true);
-
-      const sent = nodeA.sendData('node-erlangen-cad', 'SCREEN_DELTA_FRAME_PAYLOAD_CHUNK');
-      assert.equal(sent, true);
-      assert.equal(nodeA.getPeerLink('node-erlangen-cad')?.bytesSent! > 0, true);
-    });
-  });
-
-  describe('Frontier 5: SnarkCircuitExporter', () => {
-    it('should generate Groth16 BN128 proofs and export Solidity verification contract', () => {
-      const exporter = new SnarkCircuitExporter();
-      const artifact = exporter.generateGroth16Proof(
-        'statement-hash-compliance-action-01',
-        'policy-merkle-root-v1',
-        true,
-        true
-      );
-
-      assert.equal(artifact.circuitName, 'MCCAComplianceVerifier');
-      assert.equal(artifact.proof.protocol, 'groth16');
-      assert.equal(artifact.proof.curve, 'bn128');
-      assert.equal(artifact.publicSignals.length, 4);
-      assert.ok(artifact.solidityCalldata.includes('0x'));
-
-      const solidityCode = exporter.exportSolidityVerifierContract();
-      assert.ok(solidityCode.includes('contract MCCAComplianceVerifier'));
-      assert.ok(solidityCode.includes('ComplianceProofVerified'));
+        const received = new Promise<Buffer>(r => nodeB.once('data', (e: any) => r(e.data)));
+        const sent = await nodeA.sendData('node-erlangen-cad', 'SCREEN_DELTA_FRAME_PAYLOAD_CHUNK');
+        assert.equal(sent, true);
+        assert.equal((await received).toString(), 'SCREEN_DELTA_FRAME_PAYLOAD_CHUNK');
+        assert.equal(nodeA.getPeerLink('node-erlangen-cad')?.bytesSent, 32);
+        assert.equal(nodeB.getPeerLink('node-münchen-hq')?.bytesReceived, 32);
+      } finally {
+        await nodeA.close();
+        await nodeB.close();
+      }
     });
   });
 
   describe('Frontier 6: MultiSeatDesktopManager', () => {
-    it('should create stealth virtual seats and dispatch actions without stealing physical cursor', () => {
-      const manager = new MultiSeatDesktopManager();
+    it('should start a real Xvfb seat, act on it with xdotool and shut it down', { skip: !(process.platform === 'linux' && ['Xvfb', 'xdotool'].every(b => spawnSync('which', [b]).status === 0)) && 'Xvfb/xdotool not installed' }, async () => {
+      const manager = new MultiSeatDesktopManager({ firstDisplay: 150 });
       assert.equal(manager.listSeats().length, 1); // Physical seat registered
 
-      const stealthSeat = manager.createStealthVirtualSeat('SAP Background Automation Worker');
-      assert.equal(stealthSeat.isForegroundStolen, false);
-      assert.ok(stealthSeat.displayIdentifier.length > 0);
+      const stealthSeat = await manager.createStealthVirtualSeat('SAP Background Automation Worker', { width: 1024, height: 768 });
+      try {
+        assert.equal(stealthSeat.isForegroundStolen, false);
+        assert.match(stealthSeat.displayIdentifier, /^:\d+$/);
 
-      manager.assignAppToSeat(stealthSeat.seatId, 'SAP GUI 7.70');
-      assert.ok(stealthSeat.activeWindows.includes('SAP GUI 7.70'));
+        assert.throws(() => manager.launchAppOnSeat(stealthSeat.seatId, 'mcca-no-such-program-xyz'), /Could not start/);
+        // xterm or xcalc (x11-apps); both accept -title.
+        const app = ['xterm', 'xcalc'].find(b => spawnSync('which', [b]).status === 0);
+        if (app) {
+          const pid = manager.launchAppOnSeat(stealthSeat.seatId, app, ['-title', 'MCCA-Seat-Test']);
+          assert.ok(pid > 0);
+          let titles: string[] = [];
+          for (let i = 0; i < 40 && !titles.includes('MCCA-Seat-Test'); i++) {
+            await new Promise(r => setTimeout(r, 100));
+            titles = await manager.listWindowTitles(stealthSeat.seatId);
+          }
+          assert.ok(titles.includes('MCCA-Seat-Test'), `titles: ${titles}`);
+        }
 
-      const result = manager.dispatchStealthAction({
-        actionId: 'act-sap-bg-1',
-        seatId: stealthSeat.seatId,
-        action: 'click',
-        coordinates: { x: 340, y: 520 }
-      });
-
-      assert.equal(result.executedStealthily, true);
-      assert.equal(result.primaryCursorInterrupted, false);
-      assert.equal(stealthSeat.virtualCursorPosition.x, 340);
-      assert.equal(stealthSeat.virtualCursorPosition.y, 520);
-
-      assert.equal(manager.closeSeat(stealthSeat.seatId), true);
+        const result = await manager.dispatchStealthAction({ actionId: 'act-sap-bg-1', seatId: stealthSeat.seatId, action: 'click', coordinates: { x: 340, y: 520 } });
+        assert.equal(result.success, true, result.error);
+        assert.equal(result.executedStealthily, true);
+        assert.equal(result.primaryCursorInterrupted, false);
+        assert.equal(stealthSeat.virtualCursorPosition.x, 340);
+        assert.equal(stealthSeat.virtualCursorPosition.y, 520);
+      } finally {
+        // Always stop the Xvfb seat, or the test process never exits.
+        assert.equal(await manager.closeSeat(stealthSeat.seatId), true);
+      }
       assert.equal(manager.listSeats().length, 1);
     });
   });
