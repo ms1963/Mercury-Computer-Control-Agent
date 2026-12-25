@@ -6,7 +6,7 @@
   <img src="assets/screenshots/web-console.png" alt="MCCA web console after a task: step timeline with screenshot previews, token and cost totals" width="600">
   <img src="assets/screenshots/xcalc-run.gif" alt="MCCA operating a real xcalc on Xvfb: 9*8 = 72" width="190">
 </p>
-<p align="center"><sub>Real captures of MCCA v0.7.0 (v0.7.1 has the same runtime code) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
+<p align="center"><sub>Real captures of MCCA v0.7.0 (v0.7.1 and v0.7.2 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
 
 # Mercury Computer Control Agent (MCCA)
 
@@ -17,10 +17,10 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.7.1** (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
+Current release: **v0.7.2** (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
 
 ```bash
-git clone --branch v0.7.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.7.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
@@ -71,7 +71,7 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 - Model-driven task loop through any OpenAI-compatible chat endpoint. Checked live through OpenRouter in v0.5, v0.6 and v0.7.0 (`anthropic/claude-sonnet-5.6`), from `mcca run` and from the web console: xcalc, 9*8, result 72 read back from xcalc.
 - Token/cost tracking checked live with OpenRouter (v0.7.0): input/output tokens and the cost OpenRouter returns in `usage.cost` appear in the CLI result, the web console and the signed `MODEL_USAGE` audit entries (cost source `provider`); the per-call costs add up to the change in the key's usage reported by OpenRouter's `/api/v1/key`. With `MCCA_MAX_COST_USD=0.0001` a live task stopped after the first model reply, before any action ran.
 - Safety features checked live with a real model (OpenRouter, v0.7.1, Xvfb): the model started `xcalc` itself with the `launch` action on an empty display and computed 6*7 (42 read back from xcalc); with `MCCA_LAUNCH_ALLOW=none` the web console showed an approval card for `launch gedit`, gedit started only after approval and contained exactly the typed text, and after a denial gedit was not started and the task ended with the reason; Ctrl+Alt+Escape pressed during a running task stopped it 27 ms later after two of the planned clicks; the model sent `ctrl+alt+delete` (lower case) and the action was blocked, nothing reached the display.
-- Writing notes checked live with `qwen/qwen3.8-27b` (OpenRouter, after the v0.7.1 tag): the model started gedit and typed a three-line note in one action; wrote a two-line note and saved it through the save dialog under a given path; added a line below an existing line of a saved note and saved again. Each file and editor content was read back and matched (about $0.001-0.005 per task).
+- Writing notes checked live with `qwen/qwen3.8-27b` (OpenRouter, Xvfb, gedit; this found the X11 line-break bug fixed in v0.7.2): the model started gedit and typed a three-line note in one action; wrote a two-line note and saved it through the save dialog under a given path; added a line below an existing line of a saved note and saved again. Each file and editor content was read back and matched (about $0.001-0.005 per task).
 - Goal safety gate, action guardrails with operator approval (terminal or browser, timeout = deny), emergency stop (global hotkey Ctrl+Alt+Escape in every window, Ctrl+C / SIGINT / SIGTERM, `~/.mcca/STOP` file, web and MCP stop). The hotkey is checked live on X11: a test presses Ctrl+Alt+Escape with xdotool and the real kill switch trips (`tests/safety/stop_hotkey_and_doc_search.test.ts`, CI job `linux-e2e`); a real model-driven run on xcalc was aborted the same way.
 - Persistent, hash-chained, Ed25519-signed audit log and `mcca audit` verification.
 - Web console on 127.0.0.1 with a per-start token, Host check and CSP; step timeline with screenshot previews and token/cost totals.
@@ -244,7 +244,7 @@ npm test                      # without DISPLAY the live X11 tests are skipped w
 DISPLAY=:99 npm test          # with an X server (Xvfb) they run against real tools
 ```
 
-The suite has 201 tests, grouped by area under `tests/<area>/` (architecture, cli, learning, live, mcp, os, perception, planner, runtime, safety, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
+The suite has 203 tests, grouped by area under `tests/<area>/` (architecture, cli, learning, live, mcp, os, perception, planner, runtime, safety, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
 
 ## Experimental modules
 

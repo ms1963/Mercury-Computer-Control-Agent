@@ -8,7 +8,7 @@ import type { ActionPrimitive, BoundingBox, KeyModifier } from '../types/action.
 import type { ScreenCapture, WindowInfo } from '../types/perception.ts';
 import { type CommandExecutor, type CommandResult, ensureOk, execFileExecutor } from './native/CommandRunner.ts';
 import { isPng, pngSize } from '../perception/image/PngCodec.ts';
-import { canonicalKey, splitCombo, toXdotoolKey } from './native/KeyMap.ts';
+import { canonicalKey, splitCombo, toXdotoolKey, splitTypedText } from './native/KeyMap.ts';
 
 export type WaylandPointer = 'sway' | 'ydotool';
 export type WaylandKeyboard = 'wtype' | 'ydotool';
@@ -300,8 +300,11 @@ export class WaylandController extends BaseOSController {
         break;
       case 'key_type_text': {
         const delay = String(action.delayMs ?? 12);
-        if (this.backends.keyboard === 'wtype') ensureOk(await this.run('wtype', ['-s', WTYPE_KEYMAP_PAUSE_MS, '-d', delay, '--', action.text]), 'wtype type');
-        else ensureOk(await this.run('ydotool', ['type', '--key-delay', delay, '--', action.text]), 'ydotool type');
+        for (const seg of splitTypedText(action.text)) {
+          if ('key' in seg) await this.pressKey(seg.key, []);
+          else if (this.backends.keyboard === 'wtype') ensureOk(await this.run('wtype', ['-s', WTYPE_KEYMAP_PAUSE_MS, '-d', delay, '--', seg.text]), 'wtype type');
+          else ensureOk(await this.run('ydotool', ['type', '--key-delay', delay, '--', seg.text]), 'ydotool type');
+        }
         break;
       }
       case 'key_press': {

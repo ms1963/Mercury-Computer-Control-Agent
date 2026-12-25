@@ -1,3 +1,4 @@
+import { splitTypedText } from '../../src/os/native/KeyMap.ts';
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert';
 import * as fs from 'node:fs';
@@ -320,5 +321,22 @@ describe('Controller contract: exact native commands', () => {
     assert.deepStrictEqual(calls[1], { cmd: 'osascript', args: ['-l', 'JavaScript', '-e', `Application('System Events').keystroke("hi \\"x\\"");`] });
     assert.deepStrictEqual(calls[2], { cmd: 'open', args: ['-b', 'com.apple.Safari'] });
     assert.deepStrictEqual(calls[3], { cmd: 'open', args: ['-a', 'TextEdit', '--args', '/tmp/a.txt'] });
+  });
+
+  test('macOS: line breaks and tabs in typed text become Return/Tab key codes', async () => {
+    const calls: Call[] = [];
+    const mac = new MacOSController(recorder(calls, () => '{"w":1440,"h":900,"ax":true}'));
+    await mac.initialize();
+    calls.length = 0;
+    await mac.executeAction({ type: 'key_type_text', text: 'Notes\n\tA' });
+    const se = "Application('System Events')";
+    assert.deepStrictEqual(calls[0], { cmd: 'osascript', args: ['-l', 'JavaScript', '-e', `${se}.keystroke("Notes"); ${se}.keyCode(36); ${se}.keyCode(48); ${se}.keystroke("A");`] });
+  });
+
+  test('splitTypedText: segments, CRLF/CR/LF as Return, tabs, empty text', () => {
+    assert.deepStrictEqual(splitTypedText('a\r\nb\rc\nd\te'), [{ text: 'a' }, { key: 'Return' }, { text: 'b' }, { key: 'Return' }, { text: 'c' }, { key: 'Return' }, { text: 'd' }, { key: 'Tab' }, { text: 'e' }]);
+    assert.deepStrictEqual(splitTypedText('\n\n'), [{ key: 'Return' }, { key: 'Return' }]);
+    assert.deepStrictEqual(splitTypedText(''), []);
+    assert.deepStrictEqual(splitTypedText('plain'), [{ text: 'plain' }]);
   });
 });

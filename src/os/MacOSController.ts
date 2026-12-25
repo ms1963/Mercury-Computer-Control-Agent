@@ -7,7 +7,7 @@ import type { ActionPrimitive, BoundingBox } from '../types/action.ts';
 import type { ScreenCapture, WindowInfo } from '../types/perception.ts';
 import { type CommandExecutor, ensureOk, execFileExecutor } from './native/CommandRunner.ts';
 import { isPng, pngSize } from '../perception/image/PngCodec.ts';
-import { canonicalKey, splitCombo, toMacKeyCode, toMacModifier } from './native/KeyMap.ts';
+import { canonicalKey, splitCombo, splitTypedText, toMacKeyCode, toMacModifier } from './native/KeyMap.ts';
 
 export type { CommandExecutor } from './native/CommandRunner.ts';
 
@@ -175,7 +175,10 @@ export class MacOSController extends BaseOSController {
         return `${cg} ${move} const ev = $.CGEventCreateScrollWheelEvent(null, $.kCGScrollEventUnitLine, 2, ${-Math.round(a.deltaY || 0)}, ${-Math.round(a.deltaX || 0)}); $.CGEventPost($.kCGHIDEventTap, ev);`;
       }
       case 'key_type_text':
-        return `Application('System Events').keystroke(${JSON.stringify(action.text)});`;
+        // Line breaks and tabs go as key codes 36 (Return) and 48 (Tab), like the other controllers.
+        return splitTypedText(action.text)
+          .map((seg) => ('key' in seg ? `Application('System Events').keyCode(${seg.key === 'Tab' ? 48 : 36});` : `Application('System Events').keystroke(${JSON.stringify(seg.text)});`))
+          .join(' ');
       case 'key_press': {
         const { key, modifiers } = splitCombo(action.key, action.modifiers);
         const using = modifiers.length ? `, { using: ${JSON.stringify(modifiers.map(toMacModifier))} }` : '';

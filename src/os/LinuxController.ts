@@ -8,7 +8,7 @@ import type { ActionPrimitive, BoundingBox } from '../types/action.ts';
 import type { ScreenCapture, WindowInfo } from '../types/perception.ts';
 import { type CommandExecutor, type CommandResult, ensureOk, execFileExecutor } from './native/CommandRunner.ts';
 import { isPng, pngSize } from '../perception/image/PngCodec.ts';
-import { splitCombo, toXdotoolKey, toXdotoolModifier } from './native/KeyMap.ts';
+import { splitCombo, toXdotoolKey, toXdotoolModifier, splitTypedText } from './native/KeyMap.ts';
 
 export type { CommandExecutor } from './native/CommandRunner.ts';
 
@@ -215,13 +215,10 @@ export class LinuxController extends BaseOSController {
         break;
       }
       case 'key_type_text':
-        // `xdotool type` drops "\n" on some X servers (seen on Xvfb: "a\nb" arrived as "ab"), so line breaks
-        // and tabs are sent as real Return/Tab key presses between the text segments.
-        for (const part of action.text.split(/(\r?\n|\t)/)) {
-          if (part === '') continue;
-          if (part === '\t') await xdo(['key', '--clearmodifiers', 'Tab']);
-          else if (part === '\n' || part === '\r\n') await xdo(['key', '--clearmodifiers', 'Return']);
-          else await xdo(['type', '--delay', String(action.delayMs ?? 12), '--', part]);
+        // `xdotool type` drops "\n" on some X servers (seen on Xvfb: "a\nb" arrived as "ab").
+        for (const seg of splitTypedText(action.text)) {
+          if ('key' in seg) await xdo(['key', '--clearmodifiers', seg.key]);
+          else await xdo(['type', '--delay', String(action.delayMs ?? 12), '--', seg.text]);
         }
         break;
       case 'key_press': {

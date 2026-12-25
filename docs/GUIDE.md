@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.7.1)
+# MCCA User & Developer Guide (v0.7.2)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)
@@ -95,6 +95,7 @@ await agent.deleteMemory('vpn-steps');
 
 - **Emergency stop**: global hotkey Ctrl+Alt+Escape in every window (`MCCA_STOP_HOTKEY`, `off` disables; X11 via `xinput`/`xmodmap`, Windows via PowerShell, macOS via JXA; Windows/macOS not verified live), Ctrl+C / SIGINT / SIGTERM, `touch ~/.mcca/STOP` (checked before every action), web Stop button, MCP `mcca_stop`.
 - **Approvals**: terminal prompt in `mcca run`, browser card in `mcca web`, or your own `approvalHandler`.
+- **Typing text**: the `type` action types plain text; line breaks and tabs in it are sent as real Return and Tab key presses on every platform (X11, Wayland, macOS, Windows), so a model can type a multi-line note in one action. Since v0.7.2; before, `xdotool` on X11 could drop the line breaks.
 - **Starting programs**: the planner's `launch` action (`{"type":"launch","app":"xcalc"}`) starts a program by plain name through the controller (`spawn` without a shell on Linux, `open -a` on macOS, `Start-Process` on Windows). The computer-use planners call the same action through their `launch_app` tool (`{"app": "xcalc", "args": []}`, at most 8 arguments); blocked or failed starts are reported back to the model as tool errors. Shells, interpreters and system tools are blocked; allow-listed programs (default: calculators, simple editors, LibreOffice; `MCCA_LAUNCH_ALLOW`) start without asking; others and any launch with arguments need approval. `mcca doctor` checks the list.
 - **Cost limit**: `MCCA_MAX_COST_USD` stops a task once its model cost reaches the limit; it is checked after each model reply, before the reply's actions run. If the cost cannot be determined (the provider reports none and no prices are configured), the task fails at the start with a clear message instead of ignoring the limit. Invalid values (not a plain positive number, only one of the two prices) fail the task with the reason; `mcca doctor` checks them.
 - **Audit**: `~/.mcca/audit/audit.jsonl`, SHA-256 hash chain, Ed25519 signatures; `mcca audit` verifies it. Each model call adds a `MODEL_USAGE` entry (tokens, cost and its source).

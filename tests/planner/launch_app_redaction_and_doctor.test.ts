@@ -284,6 +284,7 @@ describe('Wayland controller', () => {
     await c.executeAction({ type: 'mouse_scroll', deltaY: 2 });
     await c.executeAction({ type: 'key_press', key: 'ctrl+s' } as any);
     await c.executeAction({ type: 'key_type_text', text: 'Grüße' });
+    await c.executeAction({ type: 'key_type_text', text: 'a\nb' });
     assert.deepStrictEqual(f.calls, [
       ['swaymsg', 'seat', '-', 'cursor', 'set', '1279', '10'],
       ['swaymsg', 'seat', '-', 'cursor', 'press', 'button3'],
@@ -292,6 +293,9 @@ describe('Wayland controller', () => {
       ['swaymsg', 'seat', '-', 'cursor', 'press', 'button5'],
       ['wtype', '-s', '40', '-M', 'ctrl', 's', '-m', 'ctrl'],
       ['wtype', '-s', '40', '-d', '12', '--', 'Grüße'],
+      ['wtype', '-s', '40', '-d', '12', '--', 'a'],
+      ['wtype', '-s', '40', '-k', 'Return'],
+      ['wtype', '-s', '40', '-d', '12', '--', 'b'],
     ]);
     const { capture, window } = await c.captureActiveWindow();
     assert.strictEqual(window.title, 'Editor');

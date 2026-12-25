@@ -5,8 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-25
+
 ### Fixed
-- Linux X11: typed text lost its line breaks. `xdotool type` dropped `\n` on Xvfb ("a\nb" arrived as "ab"), so a multi-line note became one line and the model had to retype it line by line. Line breaks and tabs are now sent as real Return/Tab key presses between the text segments (unit test with recorded xdotool calls; checked live in gedit). Windows already converted them; macOS and Wayland are unchanged and not checked for this.
+- Typed text lost its line breaks on Linux X11. `xdotool type` dropped `\n` on Xvfb ("a\nb" arrived as "ab"), so a multi-line note became one line and the model had to retype it line by line. A new shared helper (`splitTypedText` in `src/os/native/KeyMap.ts`) splits typed text into plain segments and Return/Tab keys, and the X11, Wayland (wtype and ydotool) and macOS controllers now send line breaks (`\n`, `\r\n`, `\r`) and tabs as real key presses (macOS key codes 36 and 48). Windows already converted them to `{ENTER}`/`{TAB}`. Unit tests check the exact commands for X11, wtype and macOS; X11 was checked live in gedit (three lines with CRLF, LF and a tab arrived intact). The Wayland and macOS change was not run on a real Wayland desktop or Mac; CI runs the sway and macOS smoke tests.
 
 ### Verified
 - Writing notes with `qwen/qwen3.8-27b` through OpenRouter on Linux/Xvfb with gedit: a three-line note (3 steps, $0.0014; 5 steps before the fix), writing and saving a note through the save dialog (10 steps, $0.0049; a stray extra Enter left one trailing empty line), adding a line to a saved note and saving (4 steps, $0.0021). All contents read back from gedit or the saved file.
@@ -203,7 +205,8 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
-[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.5.3...v0.6.0

@@ -96,3 +96,18 @@ export function toMacKeyCode(key: string): number | null {
 export function toMacModifier(m: KeyModifier): string {
   return { Ctrl: 'control down', Alt: 'option down', Shift: 'shift down', Meta: 'command down' }[m];
 }
+
+/**
+ * Splits text for typing into plain segments and the keys Return/Tab. Typing tools treat control characters
+ * inconsistently (xdotool on Xvfb dropped "\n"), so every controller sends line breaks and tabs as real key presses.
+ */
+export function splitTypedText(text: string): Array<{ text: string } | { key: 'Return' | 'Tab' }> {
+  const out: Array<{ text: string } | { key: 'Return' | 'Tab' }> = [];
+  for (const part of text.split(/(\r\n|\r|\n|\t)/)) {
+    if (part === '') continue;
+    if (part === '\t') out.push({ key: 'Tab' });
+    else if (part === '\n' || part === '\r\n' || part === '\r') out.push({ key: 'Return' });
+    else out.push({ text: part });
+  }
+  return out;
+}
