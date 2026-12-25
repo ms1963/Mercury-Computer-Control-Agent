@@ -7,8 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 - `env.macos-openrouter.example`: complete macOS sample for OpenRouter with `anthropic/claude-sonnet-5.6` (alternative `openai/gpt-6.2-sol`), cost limit, macOS launch allow-list (`Calculator,TextEdit,Preview,Notes`), screenshot redaction and setup steps (permissions, `mcca doctor --online`).
-- `env.macos-ollama.example`: complete macOS sample for local Ollama with `qwen3.8:27b` (32 GB+), `qwen4:35b-a3b` (64 GB+) or `qwen2.5vl:7b` (16 GB), zero prices so the cost shows $0, and the same safety settings.
-- Checked: both files load correctly; the OpenRouter sample drove xcalc to 9*8 = 72 on Linux/Xvfb ($0.0116); `openai/gpt-6.2-sol` ($0.0106) and `qwen/qwen3.8-27b` ($0.0017) passed the same check through OpenRouter; `qwen/qwen4-35b-a3b` computed 9*8 and 47*23 correctly (about $0.0003 per run) but in 1 of 3 runs did not report completion before the step limit, while `qwen/qwen3.8-27b` finished 47*23 in 3 steps. Not run on a real Mac; the local Ollama build was not run.
+- `env.macos-ollama.example`: complete macOS sample for local Ollama with `qwen3.8:27b` (32 GB+), `qwen4:35b-a3b` (64 GB+), `muse-glimmer-1.5:30b` (32 GB alternative) or `qwen2.5vl:7b` (16 GB), zero prices so the cost shows $0, and the same safety settings.
+- Checked: both files load correctly; the OpenRouter sample drove xcalc to 9*8 = 72 on Linux/Xvfb ($0.0116); `openai/gpt-6.2-sol` ($0.0106) and `qwen/qwen3.8-27b` ($0.0017) passed the same check through OpenRouter; `qwen/qwen4-35b-a3b` computed 9*8 and 47*23 correctly (about $0.0003 per run) but in 1 of 3 runs did not report completion before the step limit, while `qwen/qwen3.8-27b` finished 47*23 in 3 steps; `meta/muse-glimmer-1.5` solved 9*8 and 47*23 (about $0.002-0.007 per run) but one 47*23 run failed when a reply hit the planner's 1200-token output limit (documented in Known limitations). Not run on a real Mac; the local Ollama build was not run.
 - Release archives include both samples.
 
 ## [0.7.1] - 2026-12-24

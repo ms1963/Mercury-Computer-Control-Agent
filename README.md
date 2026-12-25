@@ -155,7 +155,7 @@ Run `mcca doctor` after installing; it checks the desktop, a real screenshot, th
 | `ollama`, `meta` | none (local) | `llama3.2-vision`, `llama3.2-vision:11b` |
 | `lmstudio`, `mlx`, `vllm`, `custom` | none (local) | set `MCCA_LLM_MODEL` |
 
-`MCCA_LLM_API_KEY`, `MCCA_LLM_MODEL` and `MCCA_LLM_BASE_URL` override the preset. A key is only ever sent to the provider it belongs to. The model must accept images. Templates: [env.example](env.example), [env.openrouter.example](env.openrouter.example), [env.ollama.example](env.ollama.example). Ready-made macOS samples: [env.macos-openrouter.example](env.macos-openrouter.example) (OpenRouter, `anthropic/claude-sonnet-5.6`, alternative `openai/gpt-6.2-sol`) and [env.macos-ollama.example](env.macos-ollama.example) (local Ollama, `qwen3.8:27b`, `qwen4:35b-a3b` on 64 GB Macs, or `qwen2.5vl:7b` on 16 GB Macs).
+`MCCA_LLM_API_KEY`, `MCCA_LLM_MODEL` and `MCCA_LLM_BASE_URL` override the preset. A key is only ever sent to the provider it belongs to. The model must accept images. Templates: [env.example](env.example), [env.openrouter.example](env.openrouter.example), [env.ollama.example](env.ollama.example). Ready-made macOS samples: [env.macos-openrouter.example](env.macos-openrouter.example) (OpenRouter, `anthropic/claude-sonnet-5.6`, alternative `openai/gpt-6.2-sol`) and [env.macos-ollama.example](env.macos-ollama.example) (local Ollama, `qwen3.8:27b`, `qwen4:35b-a3b` on 64 GB Macs, `muse-glimmer-1.5:30b` as a 32 GB alternative, or `qwen2.5vl:7b` on 16 GB Macs).
 
 ## Commands
 
@@ -255,6 +255,7 @@ The suite has 200 tests, grouped by area under `tests/<area>/` (architecture, cl
 - Cost is only as accurate as the provider's usage data or your configured prices; a call without usage data makes the cost unknown.
 - Wayland: only sway is live-tested. GNOME and KDE need `ydotool` (uinput, root-level access) and give no window list; `ydotool` absolute positioning is exact only with pointer acceleration off.
 - The goal gate is word-based: a goal that mentions "Delete" (for example "press Ctrl+Alt+Delete") is classified as deleting something and needs approval before the model is called.
+- The planner allows each model reply 1200 output tokens. Very talkative models (seen with `meta/muse-glimmer-1.5`) can exceed it; the step then fails with "Model reply contained an unterminated JSON object".
 - Model quality decides task success; always keep approvals on for risky work.
 
 ## Contributing and security
