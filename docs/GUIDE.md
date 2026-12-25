@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.8.2)
+# MCCA User & Developer Guide (v0.8.3)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)
@@ -60,7 +60,7 @@ mcca guide "Zeig mir, wie ich im Taschenrechner 7 mal 6 rechne" --steps 15 --tim
 - **Coordinates**: the model's box is mapped with the same scaling as agent clicks (HiDPI included), and the label is kept on the monitor that contains the target (`DisplayManager`).
 - **Safety**: the same goal gate (approval for risky goals), action guardrails (a step the agent mode would block is not shown; one that needs approval asks first), screenshot redaction, `MCCA_MAX_COST_USD`, step limit, audit log (`GUIDE_STARTED`, `GUIDE_STEP_SHOWN`, `GUIDE_STEP_BLOCKED`, `MODEL_USAGE`, `GUIDE_COMPLETED`/`GUIDE_FAILED`) and stop. Secrets in instruction text are redacted before display, and the model is told never to ask for or show them.
 - **Language**: the model is asked to write instructions in the language of the goal.
-- **Reply budget**: each guidance reply may use up to 1500 output tokens. If a reasoning model spends all of them without writing text, the step fails with a message that says so (since v0.8.1; before, the limit was 600 and the message was only "empty reply").
+- **Reply budget**: each guidance reply may use up to `MCCA_MAX_OUTPUT_TOKENS` output tokens (default 4096, see [section 7](#7-safety-vault-and-audit)). A reply cut off at the limit fails the step with a message that says so.
 - **Other entry points**: web console button **Guide me** (with Next step / Repeat / End guidance), `POST /api/task` with `"mode":"guide"` and `POST /api/guide/command` (`{"cmd":"next"|"repeat"|"quit"}`), MCP tool `mcca_guide_goal`, and `agent.guide(goal, {maxSteps, stepTimeoutMs, onEvent})` / `agent.guideCommand('next')` in TypeScript.
 
 ## 3. Web console
@@ -121,6 +121,7 @@ await agent.deleteMemory('vpn-steps');
 - **Approvals**: terminal prompt in `mcca run`, browser card in `mcca web`, or your own `approvalHandler`.
 - **Typing text**: the `type` action types plain text; line breaks and tabs in it are sent as real Return and Tab key presses on every platform (X11, Wayland, macOS, Windows), so a model can type a multi-line note in one action. Since v0.7.2; before, `xdotool` on X11 could drop the line breaks.
 - **Starting programs**: the planner's `launch` action (`{"type":"launch","app":"xcalc"}`) starts a program by plain name through the controller (`spawn` without a shell on Linux, `open -a` on macOS, `Start-Process` on Windows). The computer-use planners call the same action through their `launch_app` tool (`{"app": "xcalc", "args": []}`, at most 8 arguments); blocked or failed starts are reported back to the model as tool errors. Shells, interpreters and system tools are blocked; allow-listed programs (default: calculators, simple editors, LibreOffice; `MCCA_LAUNCH_ALLOW`) start without asking; others and any launch with arguments need approval. `mcca doctor` checks the list.
+- **Reply length**: `MCCA_MAX_OUTPUT_TOKENS` (default 4096, allowed 256-65536) is the `max_tokens` of each model reply in the JSON planner and in guidance. The default leaves room for talkative and reasoning models (`meta/muse-glimmer-1.5` needed up to 1851 tokens for one step, `qwen/qwen4-35b-a3b` up to 751); providers bill the tokens used, not the limit. The native computer-use planners keep their own default (Anthropic 2048) unless the variable is set. If a reply stops at the limit, the step fails with "The model reply was cut off ... Raise MCCA_MAX_OUTPUT_TOKENS" instead of a JSON parse error. Invalid values fail with the reason; `mcca doctor` shows the value (check "Reply length").
 - **Cost limit**: `MCCA_MAX_COST_USD` stops a task once its model cost reaches the limit; it is checked after each model reply, before the reply's actions run. If the cost cannot be determined (the provider reports none and no prices are configured), the task fails at the start with a clear message instead of ignoring the limit. Invalid values (not a plain positive number, only one of the two prices) fail the task with the reason; `mcca doctor` checks them.
 - **Audit**: `~/.mcca/audit/audit.jsonl`, SHA-256 hash chain, Ed25519 signatures; `mcca audit` verifies it. Each model call adds a `MODEL_USAGE` entry (tokens, cost and its source).
 - **Vault**: AES-256-GCM, `~/.mcca/vault.json`; key from `MCCA_VAULT_KEY` or `~/.mcca/vault.key` (random, 0600).

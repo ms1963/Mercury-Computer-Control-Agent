@@ -3,6 +3,7 @@ import { canonicalProvider, modelEndpoint, providerPreset } from '../config/Prov
 import { PlannerError } from '../planner/IActionPlanner.ts';
 import { extractJsonObject, postJson, type HttpOptions } from '../planner/ModelHttp.ts';
 import { reportsCost, UsageRecorder, type ModelUsage } from '../planner/UsageMeter.ts';
+import { cutOffMessage, DEFAULT_MAX_OUTPUT_TOKENS, maxOutputTokensFromEnv, wasCutOff } from '../planner/OutputTokens.ts';
 import type { WindowInfo } from '../types/perception.ts';
 import type { ModelTarget } from './GuidanceGeometry.ts';
 
@@ -67,15 +68,14 @@ Rules:
 - Do not guide destructive operations (deleting data, payments, sending messages) unless the goal explicitly asks for it.
 - If the needed app is not open, guide the user to open it (launcher, start menu, dock). Use "fail" if the goal is impossible or unsafe.`;
 
-/** Output budget per guidance reply. 600 was too small: a reasoning model (qwen/qwen3.8-27b) once used all of it and returned no text. */
-export const GUIDANCE_MAX_OUTPUT_TOKENS = 1500;
-
 export interface GuidancePlannerConfig extends HttpOptions {
   provider: string;
   apiKey?: string;
   baseUrl: string;
   model: string;
   extraHeaders?: Record<string, string>;
+  /** max_tokens per reply (MCCA_MAX_OUTPUT_TOKENS, default 4096). */
+  maxOutputTokens?: number;
 }
 
 const GESTURES: GuidanceGesture[] = ['click', 'double_click', 'right_click', 'type', 'key', 'scroll', 'look'];
@@ -117,11 +117,20 @@ export class GuidancePlanner implements IGuidancePlanner {
   public async decide(obs: GuidanceObservation): Promise<GuidanceDecision> {
     if (!obs.mimeType.startsWith('image/')) throw new PlannerError('Guidance needs a real screenshot.');
     const b64 = obs.screenshot.toString('base64');
-    const text = this.cfg.provider === 'anthropic' ? await this.callAnthropic(obs, b64) : await this.callChat(obs, b64);
-    return GuidancePlanner.parseReply(text, obs.width, obs.height);
+    const reply = this.cfg.provider === 'anthropic' ? await this.callAnthropic(obs, b64) : await this.callChat(obs, b64);
+    try {
+      return GuidancePlanner.parseReply(reply.text, obs.width, obs.height);
+    } catch (err) {
+      if (reply.cutOff) throw new PlannerError(cutOffMessage(this.maxOutputTokens, reply.data, true));
+      throw err;
+    }
   }
 
-  private async callChat(obs: GuidanceObservation, b64: string): Promise<string> {
+  public get maxOutputTokens(): number {
+    return this.cfg.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+  }
+
+  private async callChat(obs: GuidanceObservation, b64: string): Promise<{ text: string; cutOff: boolean; data: any }> {
     const headers: Record<string, string> = { ...(this.cfg.extraHeaders || {}) };
     if (this.cfg.apiKey) headers.Authorization = `Bearer ${this.cfg.apiKey}`;
     const data = await postJson(
@@ -130,7 +139,7 @@ export class GuidancePlanner implements IGuidancePlanner {
       {
         model: this.cfg.model,
         temperature: 0,
-        max_tokens: GUIDANCE_MAX_OUTPUT_TOKENS,
+        max_tokens: this.maxOutputTokens,
         ...(reportsCost(this.cfg.baseUrl) ? { usage: { include: true } } : {}),
         messages: [
           { role: 'system', content: GUIDANCE_SYSTEM_PROMPT },
@@ -148,17 +157,17 @@ export class GuidancePlanner implements IGuidancePlanner {
     this.usage.record(data);
     const content = data.choices?.[0]?.message?.content;
     const text = Array.isArray(content) ? content.map((c: any) => c.text || '').join('') : content;
-    if (!text) throw new PlannerError(GuidancePlanner.emptyReplyMessage(data.choices?.[0]?.finish_reason, data.usage?.completion_tokens));
-    return text;
+    if (!text) throw new PlannerError(wasCutOff(data) ? cutOffMessage(this.maxOutputTokens, data, false) : 'Model returned an empty reply.');
+    return { text, cutOff: wasCutOff(data), data };
   }
 
-  private async callAnthropic(obs: GuidanceObservation, b64: string): Promise<string> {
+  private async callAnthropic(obs: GuidanceObservation, b64: string): Promise<{ text: string; cutOff: boolean; data: any }> {
     const data = await postJson(
       this.cfg.baseUrl,
       { 'x-api-key': this.cfg.apiKey || '', 'anthropic-version': '2023-06-01', ...(this.cfg.extraHeaders || {}) },
       {
         model: this.cfg.model,
-        max_tokens: GUIDANCE_MAX_OUTPUT_TOKENS,
+        max_tokens: this.maxOutputTokens,
         system: GUIDANCE_SYSTEM_PROMPT,
         messages: [
           {
@@ -174,17 +183,8 @@ export class GuidancePlanner implements IGuidancePlanner {
     );
     this.usage.record(data);
     const text = (data.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
-    if (!text) throw new PlannerError(GuidancePlanner.emptyReplyMessage(data.stop_reason === 'max_tokens' ? 'length' : data.stop_reason, data.usage?.output_tokens));
-    return text;
-  }
-
-  /** Explains an empty reply; a reasoning model can spend the whole output budget before writing any text (exported for tests). */
-  public static emptyReplyMessage(finishReason: unknown, outputTokens: unknown): string {
-    if (finishReason === 'length') {
-      const used = typeof outputTokens === 'number' ? `${outputTokens} ` : '';
-      return `Model returned no text: it used all ${used}output tokens (limit ${GUIDANCE_MAX_OUTPUT_TOKENS}), probably on internal reasoning. Try again or choose a model that answers directly.`;
-    }
-    return 'Model returned an empty reply.';
+    if (!text) throw new PlannerError(wasCutOff(data) ? cutOffMessage(this.maxOutputTokens, data, false) : 'Model returned an empty reply.');
+    return { text, cutOff: wasCutOff(data), data };
   }
 
   /** Parses and validates the reply; the target must lie inside the screenshot (exported for tests). */
@@ -228,5 +228,6 @@ export function createGuidancePlannerFromConfig(cfg: ResolvedConfig = loadConfig
     baseUrl: modelEndpoint(cfg.baseUrl, preset.format, preset.url),
     model: cfg.model || preset.model,
     extraHeaders: preset.extraHeaders,
+    maxOutputTokens: maxOutputTokensFromEnv(),
   });
 }

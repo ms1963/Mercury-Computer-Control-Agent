@@ -4,6 +4,7 @@ import { type IActionPlanner, type PlannerDecision, type PlannerObservation, Pla
 import { extractJsonObject, postJson, type HttpOptions } from './ModelHttp.ts';
 import { reportsCost, UsageRecorder, type ModelUsage } from './UsageMeter.ts';
 import { splitCombo } from '../os/native/KeyMap.ts';
+import { cutOffMessage, DEFAULT_MAX_OUTPUT_TOKENS, wasCutOff } from './OutputTokens.ts';
 
 export interface VLMActionPlannerConfig extends HttpOptions {
   /** 'anthropic' uses the Messages API; every other provider uses an OpenAI-compatible /chat/completions endpoint. */
@@ -15,6 +16,8 @@ export interface VLMActionPlannerConfig extends HttpOptions {
   extraHeaders?: Record<string, string>;
   maxActionsPerStep?: number;
   temperature?: number;
+  /** max_tokens per reply (MCCA_MAX_OUTPUT_TOKENS, default 4096). */
+  maxOutputTokens?: number;
 }
 
 const SYSTEM_PROMPT = `You are MCCA, an agent that operates a real computer through mouse and keyboard to reach the user's goal.
@@ -90,11 +93,21 @@ export class VLMActionPlanner implements IActionPlanner {
       throw new PlannerError('The vision planner needs a real screenshot; simulated desktops only work with the scripted demo planner.');
     }
     const b64 = obs.screenshot.toString('base64');
-    const text = this.cfg.provider === 'anthropic' ? await this.callAnthropic(obs, b64) : await this.callChat(obs, b64);
-    return VLMActionPlanner.parseReply(text, this.cfg.maxActionsPerStep ?? 5);
+    const reply = this.cfg.provider === 'anthropic' ? await this.callAnthropic(obs, b64) : await this.callChat(obs, b64);
+    try {
+      return VLMActionPlanner.parseReply(reply.text, this.cfg.maxActionsPerStep ?? 5);
+    } catch (err) {
+      // A reply that stopped at the output limit is usually unparseable JSON: say why instead of "unterminated JSON".
+      if (reply.cutOff) throw new PlannerError(cutOffMessage(this.maxOutputTokens, reply.data, true));
+      throw err;
+    }
   }
 
-  private async callChat(obs: PlannerObservation, b64: string): Promise<string> {
+  public get maxOutputTokens(): number {
+    return this.cfg.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+  }
+
+  private async callChat(obs: PlannerObservation, b64: string): Promise<{ text: string; cutOff: boolean; data: any }> {
     const headers: Record<string, string> = { ...(this.cfg.extraHeaders || {}) };
     if (this.cfg.apiKey) headers.Authorization = `Bearer ${this.cfg.apiKey}`;
     const data = await postJson(
@@ -103,7 +116,7 @@ export class VLMActionPlanner implements IActionPlanner {
       {
         model: this.cfg.model,
         temperature: this.cfg.temperature ?? 0,
-        max_tokens: 1200,
+        max_tokens: this.maxOutputTokens,
         ...(reportsCost(this.cfg.baseUrl) ? { usage: { include: true } } : {}),
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
@@ -121,17 +134,17 @@ export class VLMActionPlanner implements IActionPlanner {
     this.usage.record(data);
     const content = data.choices?.[0]?.message?.content;
     const text = Array.isArray(content) ? content.map((c: any) => c.text || '').join('') : content;
-    if (!text) throw new PlannerError('Model returned an empty reply.');
-    return text;
+    if (!text) throw new PlannerError(wasCutOff(data) ? cutOffMessage(this.maxOutputTokens, data, false) : 'Model returned an empty reply.');
+    return { text, cutOff: wasCutOff(data), data };
   }
 
-  private async callAnthropic(obs: PlannerObservation, b64: string): Promise<string> {
+  private async callAnthropic(obs: PlannerObservation, b64: string): Promise<{ text: string; cutOff: boolean; data: any }> {
     const data = await postJson(
       this.cfg.baseUrl,
       { 'x-api-key': this.cfg.apiKey || '', 'anthropic-version': '2023-06-01', ...(this.cfg.extraHeaders || {}) },
       {
         model: this.cfg.model,
-        max_tokens: 1200,
+        max_tokens: this.maxOutputTokens,
         system: SYSTEM_PROMPT,
         messages: [
           {
@@ -147,8 +160,8 @@ export class VLMActionPlanner implements IActionPlanner {
     );
     this.usage.record(data);
     const text = (data.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
-    if (!text) throw new PlannerError('Model returned an empty reply.');
-    return text;
+    if (!text) throw new PlannerError(wasCutOff(data) ? cutOffMessage(this.maxOutputTokens, data, false) : 'Model returned an empty reply.');
+    return { text, cutOff: wasCutOff(data), data };
   }
 
   /** Parses and validates the model's JSON reply (exported for tests). */

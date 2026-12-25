@@ -238,7 +238,9 @@ describe('Guidance: CLI controls', () => {
 });
 
 describe('GuidancePlanner output budget', () => {
-  test('sends the larger budget and explains an empty reply cut off at the limit', async () => {
+  const png = () => encodePng({ width: 8, height: 8, data: Buffer.alloc(8 * 8 * 4, 200) } as any);
+  const obs = () => ({ goal: 'g', step: 1, maxSteps: 3, screenshot: png(), mimeType: 'image/png', width: 8, height: 8, window: { id: '1', title: 't', bounds: { x: 0, y: 0, width: 8, height: 8 } } as any, history: [] });
+  async function withServer(reply: any, fn: (url: string, sent: () => any) => Promise<void>) {
     const http = await import('node:http');
     let sent: any = null;
     const server = http.createServer((req, res) => {
@@ -247,25 +249,36 @@ describe('GuidancePlanner output budget', () => {
       req.on('end', () => {
         sent = JSON.parse(body);
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ choices: [{ message: { content: '' }, finish_reason: 'length' }], usage: { prompt_tokens: 1000, completion_tokens: 1500 } }));
+        res.end(JSON.stringify(reply));
       });
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
     try {
-      const port = (server.address() as any).port;
-      const planner = new GuidancePlanner({ provider: 'custom', baseUrl: `http://127.0.0.1:${port}/v1/chat/completions`, model: 'm' });
-      const png = encodePng({ width: 8, height: 8, data: Buffer.alloc(8 * 8 * 4, 200) } as any);
-      await assert.rejects(
-        planner.decide({ goal: 'g', step: 1, maxSteps: 3, screenshot: png, mimeType: 'image/png', width: 8, height: 8, window: { id: '1', title: 't', bounds: { x: 0, y: 0, width: 8, height: 8 } } as any, history: [] }),
-        /used all 1500 output tokens \(limit 1500\), probably on internal reasoning/
-      );
-      assert.strictEqual(sent.max_tokens, 1500);
+      await fn(`http://127.0.0.1:${(server.address() as any).port}/v1/chat/completions`, () => sent);
     } finally {
       server.close();
     }
+  }
+
+  test('sends the default budget (4096) and explains an empty reply cut off at the limit', async () => {
+    await withServer({ choices: [{ message: { content: '' }, finish_reason: 'length' }], usage: { prompt_tokens: 1000, completion_tokens: 4096 } }, async (url, sent) => {
+      const planner = new GuidancePlanner({ provider: 'custom', baseUrl: url, model: 'm' });
+      await assert.rejects(planner.decide(obs()), /no text: it used all 4096 output tokens \(limit 4096, probably on internal reasoning\)\. Raise MCCA_MAX_OUTPUT_TOKENS/);
+      assert.strictEqual(sent().max_tokens, 4096);
+    });
   });
 
-  test('an empty reply that was not cut off keeps the plain message', () => {
-    assert.strictEqual(GuidancePlanner.emptyReplyMessage('stop', 3), 'Model returned an empty reply.');
+  test('uses a configured budget and explains a truncated JSON reply', async () => {
+    await withServer({ choices: [{ message: { content: '{"status":"continue","instruction":"Click' }, finish_reason: 'length' }], usage: { completion_tokens: 300 } }, async (url, sent) => {
+      const planner = new GuidancePlanner({ provider: 'custom', baseUrl: url, model: 'm', maxOutputTokens: 300 });
+      await assert.rejects(planner.decide(obs()), /reply was cut off: it used all 300 output tokens \(limit 300\)/);
+      assert.strictEqual(sent().max_tokens, 300);
+    });
+  });
+
+  test('an empty reply that was not cut off keeps the plain message', async () => {
+    await withServer({ choices: [{ message: { content: '' }, finish_reason: 'stop' }] }, async (url) => {
+      await assert.rejects(new GuidancePlanner({ provider: 'custom', baseUrl: url, model: 'm' }).decide(obs()), /^PlannerError: Model returned an empty reply\.$|Model returned an empty reply\./);
+    });
   });
 });

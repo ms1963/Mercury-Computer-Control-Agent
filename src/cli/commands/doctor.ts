@@ -15,6 +15,7 @@ import { GlobalStopHotkey } from '../../safety/GlobalStopHotkey.ts';
 import { assessLaunch, launchAllowList } from '../../safety/guardrails/RiskClassifier.ts';
 import { ScreenshotRedactor } from '../../safety/vault/ScreenshotRedactor.ts';
 import { detectRecorder } from '../../voice/MicrophoneRecorder.ts';
+import { MAX_OUTPUT_TOKENS_ENV, maxOutputTokensFromEnv, maxOutputTokensSet } from '../../planner/OutputTokens.ts';
 import type { CliArgs } from './CliArgs.ts';
 
 export interface DoctorCheck {
@@ -159,6 +160,16 @@ export async function checkRedaction(env: NodeJS.ProcessEnv = process.env, redac
   }
 }
 
+/** MCCA_MAX_OUTPUT_TOKENS: valid value and the effective reply budget. */
+export function checkReplyLength(env: NodeJS.ProcessEnv = process.env): DoctorCheck {
+  try {
+    const n = maxOutputTokensFromEnv(env);
+    return { name: 'Reply length', status: 'ok', detail: `${n} output tokens per model reply${maxOutputTokensSet(env) ? ` (${MAX_OUTPUT_TOKENS_ENV})` : ' (default; set ' + MAX_OUTPUT_TOKENS_ENV + ' to change)'}` };
+  } catch (err) {
+    return { name: 'Reply length', status: 'fail', detail: (err as Error).message };
+  }
+}
+
 /** MCCA_PRICE_* and MCCA_MAX_COST_USD: valid values, and whether a set limit can actually be enforced. */
 export function checkCost(cfg: ResolvedConfig = loadConfig(), env: NodeJS.ProcessEnv = process.env): DoctorCheck {
   let s: ReturnType<typeof costSettingsFromEnv>;
@@ -218,6 +229,7 @@ export async function runDoctor(online: boolean): Promise<DoctorCheck[]> {
     await checkGuidanceOverlay(),
     await checkLaunchAllowList(),
     await checkRedaction(),
+    checkReplyLength(),
     checkCost(),
     checkAudit(),
   ];

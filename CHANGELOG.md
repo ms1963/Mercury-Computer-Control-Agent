@@ -5,6 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-26
+
+### Added
+- `MCCA_MAX_OUTPUT_TOKENS`: output tokens per model reply (`max_tokens`) for the JSON planner and guidance mode, default **4096**, allowed 256-65536. Before, the limit was fixed at 1200 (JSON planner) and 1500 (guidance, 600 before v0.8.1). The default was chosen so that `meta/muse-glimmer-1.5` (up to 1851 tokens for one step in the checks below) and `qwen/qwen4-35b-a3b` (up to 751) fit with room to spare; providers bill the tokens used, not the limit. The native Anthropic computer-use planner keeps its default (2048) unless the variable is set. Invalid values fail with the reason (no silent fallback); `mcca doctor` shows the value in the new check "Reply length".
+- A reply that stops at the limit (`finish_reason: length` / `stop_reason: max_tokens`) now fails the step with "The model reply was cut off ... Raise MCCA_MAX_OUTPUT_TOKENS" (or "returned no text" when nothing was written), instead of "unterminated JSON object" or "empty reply".
+- Tests: 10 new (261 in total) for parsing, the factory, the doctor check and both planners against injected or local HTTP endpoints.
+- Env templates and docs describe the variable.
+
+### Verified
+- Live through OpenRouter on Linux/Xvfb with xcalc, default limit 4096, goal "In the open xcalc, compute ... with the mouse":
+  - `openai/gpt-6.1-terra` (new): 9*8 in 2 steps, 5.3 s, $0.004666, 72 read back from xcalc; 47*23 in 3 steps, 7.0 s, $0.006957, 1081 read back; 47*23 in 3 steps, 7.5 s, $0.005285, 1081 reported by the model (xcalc was already gone when the script tried to read it back, so not confirmed independently). Guidance "Show me how to calculate 9 times 8" with a simulated user: 4 steps, 72, $0.0106.
+  - `meta/muse-glimmer-1.5`: 3 of 3 (9*8 = 72, 47*23 = 1081 twice), $0.0018-0.0083, largest reply 1851 output tokens, which would have failed under the old 1200 limit.
+  - `qwen/qwen4-35b-a3b`: 2 of 3 (9*8 = 72, 47*23 = 1081); one 47*23 run failed with 'Action field "x" must be a number' (malformed reply, not the limit; largest reply 751 tokens). $0.0002-0.0008 per run.
+  - `qwen/qwen3.8-27b` (default model), one 47*23 run for comparison: **failed** after 6 steps, "Model reply contained no JSON object" (the reply had no text worth parsing; 65 output tokens, not the limit). Earlier releases had passed this task; this is a single run.
+  - OpenRouter account usage for all runs: about $0.045.
+
 ## [0.8.2] - 2026-12-26
 
 ### Fixed
@@ -242,7 +258,8 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
-[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.2...v0.8.0
