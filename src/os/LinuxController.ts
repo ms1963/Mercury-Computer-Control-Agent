@@ -215,7 +215,14 @@ export class LinuxController extends BaseOSController {
         break;
       }
       case 'key_type_text':
-        await xdo(['type', '--delay', String(action.delayMs ?? 12), '--', action.text]);
+        // `xdotool type` drops "\n" on some X servers (seen on Xvfb: "a\nb" arrived as "ab"), so line breaks
+        // and tabs are sent as real Return/Tab key presses between the text segments.
+        for (const part of action.text.split(/(\r?\n|\t)/)) {
+          if (part === '') continue;
+          if (part === '\t') await xdo(['key', '--clearmodifiers', 'Tab']);
+          else if (part === '\n' || part === '\r\n') await xdo(['key', '--clearmodifiers', 'Return']);
+          else await xdo(['type', '--delay', String(action.delayMs ?? 12), '--', part]);
+        }
         break;
       case 'key_press': {
         const { key, modifiers } = splitCombo(action.key, action.modifiers);

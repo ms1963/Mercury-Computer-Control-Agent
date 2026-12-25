@@ -270,6 +270,23 @@ describe('Controller contract: exact native commands', () => {
     ]);
   });
 
+  test('Linux: line breaks and tabs in typed text become Return/Tab key presses', async () => {
+    const calls: Call[] = [];
+    const lin = new LinuxController(recorder(calls, (c) => (c.args[0] === 'getdisplaygeometry' ? '1600 900' : '/usr/bin/x')));
+    await lin.initialize();
+    calls.length = 0;
+    await lin.executeAction({ type: 'key_type_text', text: 'Shopping list\n- apples\r\n\tqty 2\n' });
+    assert.deepStrictEqual(calls.map((c) => [c.cmd, ...c.args].join(' ')), [
+      'xdotool type --delay 12 -- Shopping list',
+      'xdotool key --clearmodifiers Return',
+      'xdotool type --delay 12 -- - apples',
+      'xdotool key --clearmodifiers Return',
+      'xdotool key --clearmodifiers Tab',
+      'xdotool type --delay 12 -- qty 2',
+      'xdotool key --clearmodifiers Return',
+    ]);
+  });
+
   test('Windows: PowerShell is called with -EncodedCommand carrying the exact Win32 calls', async () => {
     const calls: Call[] = [];
     const win = new WindowsController(recorder(calls, () => '0 0 1920 1080'));

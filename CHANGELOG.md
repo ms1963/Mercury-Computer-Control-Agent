@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- Linux X11: typed text lost its line breaks. `xdotool type` dropped `\n` on Xvfb ("a\nb" arrived as "ab"), so a multi-line note became one line and the model had to retype it line by line. Line breaks and tabs are now sent as real Return/Tab key presses between the text segments (unit test with recorded xdotool calls; checked live in gedit). Windows already converted them; macOS and Wayland are unchanged and not checked for this.
+
+### Verified
+- Writing notes with `qwen/qwen3.8-27b` through OpenRouter on Linux/Xvfb with gedit: a three-line note (3 steps, $0.0014; 5 steps before the fix), writing and saving a note through the save dialog (10 steps, $0.0049; a stray extra Enter left one trailing empty line), adding a line to a saved note and saving (4 steps, $0.0021). All contents read back from gedit or the saved file.
+
 ### Added
 - `env.macos-openrouter.example`: complete macOS sample for OpenRouter with `anthropic/claude-sonnet-5.6` (alternative `openai/gpt-6.2-sol`), cost limit, macOS launch allow-list (`Calculator,TextEdit,Preview,Notes`), screenshot redaction and setup steps (permissions, `mcca doctor --online`).
 - `env.macos-ollama.example`: complete macOS sample for local Ollama with `qwen3.8:27b` (32 GB+), `qwen4:35b-a3b` (64 GB+), `muse-glimmer-1.5:30b` (32 GB alternative) or `qwen2.5vl:7b` (16 GB), zero prices so the cost shows $0, and the same safety settings.
