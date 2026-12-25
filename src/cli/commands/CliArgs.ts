@@ -1,7 +1,7 @@
 import { formatUsage } from '../../planner/UsageMeter.ts';
 import type { TaskResult } from '../../types/task.ts';
 
-const VALUE_FLAGS = new Set(['--target', '--steps', '--port', '--app', '--provider', '--key', '--lang', '--model', '--base-url']);
+const VALUE_FLAGS = new Set(['--target', '--steps', '--port', '--app', '--provider', '--key', '--lang', '--model', '--base-url', '--timeout']);
 
 /** Task events shown on the terminal while a goal runs. */
 export const PRINTED_EVENTS = new Set(['STARTED', 'HUMAN_APPROVAL_REQUIRED', 'ACTION_EXECUTED', 'MILESTONE', 'USAGE']);
@@ -48,7 +48,7 @@ export class CliArgs {
 
 export function printResult(res: TaskResult): void {
   const tag = res.simulated ? ' [SIMULATED]' : '';
-  const status = res.success ? 'COMPLETED' : res.blocked ? 'BLOCKED' : res.aborted ? 'ABORTED' : 'FAILED';
+  const status = res.success ? 'COMPLETED' : res.blocked ? 'BLOCKED' : res.aborted ? 'ABORTED' : res.userQuit ? 'ENDED' : res.timedOut ? 'TIMED OUT' : 'FAILED';
   console.log(`Result${tag}: ${status} after ${res.iterations} step(s). ${res.message || ''}`.trim());
   if (res.generatedArtifactPath) console.log(`Artifact${tag}: ${res.generatedArtifactPath}`);
   if (res.usage) console.log(`Model usage${tag}: ${formatUsage(res.usage)}`);

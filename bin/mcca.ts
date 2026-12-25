@@ -2,6 +2,7 @@
 import { MCCA_VERSION } from '../src/version.ts';
 import { CliArgs } from '../src/cli/commands/CliArgs.ts';
 import { cmdRun, cmdDemo, cmdShell } from '../src/cli/commands/run.ts';
+import { cmdGuide } from '../src/cli/commands/guide.ts';
 import { cmdSetup, cmdConfig } from '../src/cli/commands/setup.ts';
 import { cmdMcp } from '../src/cli/commands/mcp.ts';
 import { cmdListen } from '../src/cli/commands/listen.ts';
@@ -22,6 +23,9 @@ Usage:
   mcca doctor [--online]             # Check desktop access, tools and configuration (--online: test the model)
   mcca run "<goal>" [--steps N] [--target <path>]
                                      # Let the configured model operate the real desktop
+  mcca guide "<goal>" [--steps N] [--timeout S]
+                                     # On-screen guidance: MCCA highlights each step, YOU click and type
+                                     # (n + Enter = next, r = repeat, q = quit; --timeout: seconds per step)
   mcca shell                         # Interactive administrative terminal & REPL
   mcca demo [--steps N]              # REAL demo: the model opens a calculator and computes 6*7 on your desktop
   mcca demo --simulate [word|powerpoint]  # Scripted offline demo on the SIMULATED desktop (no AI, no real OS)
@@ -82,6 +86,8 @@ async function main(): Promise<void> {
       return cmdDoctor(cli);
     case 'run':
       return cmdRun(cli);
+    case 'guide':
+      return cmdGuide(cli);
     default: {
       // Only a quoted sentence is a goal; a single unknown word is a typo and must not start the agent.
       if (/\s/.test(cli.args[0])) return cmdRun(cli);

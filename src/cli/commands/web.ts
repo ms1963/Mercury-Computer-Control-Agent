@@ -50,6 +50,8 @@ export interface WebConsoleOptions {
 interface TaskState {
   taskId: string;
   goal: string;
+  /** 'agent': MCCA operates the desktop. 'guide': MCCA highlights the steps and the user performs them. */
+  mode: 'agent' | 'guide';
   startedAt: number;
   finishedAt?: number;
   running: boolean;
@@ -454,8 +456,10 @@ export class WebConsoleServer {
       if (!goal) return this.json(res, 400, { error: 'goal is required' });
       if (goal.length > 2000) return this.json(res, 400, { error: 'goal is too long (max 2000 characters)' });
       const steps = Math.max(1, Math.min(200, Number(body.steps) || 25));
+      if (body.mode !== undefined && body.mode !== 'agent' && body.mode !== 'guide') return this.json(res, 400, { error: "mode must be 'agent' or 'guide'" });
+      const mode: 'agent' | 'guide' = body.mode === 'guide' ? 'guide' : 'agent';
       // Claim the slot before awaiting runtime creation so a second POST gets 409 instead of racing.
-      const state: TaskState = { taskId: `web-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, goal, startedAt: Date.now(), running: true, events: [], previews: new Map() };
+      const state: TaskState = { taskId: `web-${mode === 'guide' ? 'guide-' : ''}${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, goal, mode, startedAt: Date.now(), running: true, events: [], previews: new Map() };
       const previous = this.task;
       this.task = state;
       let runtime: AgentRuntime;
@@ -466,8 +470,15 @@ export class WebConsoleServer {
         return this.json(res, 503, { error: err.message });
       }
       runtime.killSwitch.reset();
-      runtime.client
-        .submitTask({ taskId: state.taskId, goal, maxIterations: steps, environment: 'desktop' })
+      const ctx = { taskId: state.taskId, goal, maxIterations: steps, environment: 'desktop' as const };
+      const run =
+        mode === 'guide'
+          ? runtime.guide.guide(ctx, (e) => {
+              state.events.push({ ...e, screenshotBase64: undefined });
+              if (e.usage) state.usage = e.usage;
+            })
+          : runtime.client.submitTask(ctx);
+      run
         .then((r) => {
           state.result = r;
         })
@@ -481,6 +492,13 @@ export class WebConsoleServer {
           this.recordHistory(state);
         });
       return this.json(res, 202, this.taskSummary());
+    }
+    if (req.method === 'POST' && url.pathname === '/api/guide/command') {
+      const body = await this.readBody(req);
+      const cmd = String(body.cmd || '');
+      if (cmd !== 'next' && cmd !== 'repeat' && cmd !== 'quit') return this.json(res, 400, { error: "cmd must be 'next', 'repeat' or 'quit'" });
+      if (!this.runtime || !this.task?.running || this.task.mode !== 'guide') return this.json(res, 409, { error: 'No guidance session is running' });
+      return this.json(res, 200, { cmd, accepted: this.runtime.guide.command(cmd) });
     }
     if (req.method === 'POST' && url.pathname === '/api/stop') {
       if (!this.runtime || !this.task?.running) return this.json(res, 200, { stopped: false, message: 'No task running' });
@@ -497,6 +515,7 @@ export class WebConsoleServer {
     return {
       taskId: t.taskId,
       goal: t.goal,
+      mode: t.mode,
       startedAt: t.startedAt,
       finishedAt: t.finishedAt ?? null,
       running: t.running,

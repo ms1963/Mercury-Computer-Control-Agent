@@ -11,7 +11,8 @@ import { InteractiveUserDemoRecorder, type DemoRecordOptions, type UserDemonstra
 import type { EnterpriseSafetyGuardrailsEngine, UserApprovalHandler } from '../safety/guardrails/EnterpriseSafetyGuardrailsEngine.ts';
 import { createAgentRuntime, type AgentRuntime, type AgentRuntimeOptions } from '../runtime/AgentRuntime.ts';
 import { MCCA_VERSION } from '../version.ts';
-import type { TaskContext, TaskResult } from '../types/task.ts';
+import type { TaskContext, TaskEvent, TaskResult } from '../types/task.ts';
+import type { GuidanceCommand, GuidanceLoop } from '../guide/GuidanceLoop.ts';
 
 export interface MCCAAgentOptions extends Omit<AgentRuntimeOptions, 'audit'> {
   displays?: DisplayManager;
@@ -69,6 +70,8 @@ export class MCCAAgent {
         audit: this.audit,
         rlEngine: this.rlEngine, // shared with observational learning
         approvalHandler: this.approvalHandler,
+        // A display layout passed to the facade is also used to place guidance labels per monitor.
+        guidance: this.options.displays ? { displays: this.options.displays, ...this.options.guidance } : this.options.guidance,
       }).then((rt) => {
         this.runtime = rt;
         return rt;
@@ -95,6 +98,36 @@ export class MCCAAgent {
     const rt = await this.ensureRuntime();
     rt.killSwitch.reset(); // a stop ends one task, not the agent
     return rt.client.submitTask(context);
+  }
+
+  /* -------------------------------------------------------------------------- */
+  /*                            On-Screen Guidance                              */
+  /* -------------------------------------------------------------------------- */
+
+  /**
+   * Guides the USER through a goal: MCCA highlights the next control on the real screen and shows a short
+   * instruction; the user clicks and types. MCCA never sends input in this mode.
+   */
+  public async guide(
+    goal: string,
+    opts: { maxSteps?: number; stepTimeoutMs?: number; taskId?: string; onEvent?: (e: TaskEvent) => void } = {}
+  ): Promise<TaskResult> {
+    const rt = await this.ensureRuntime();
+    rt.killSwitch.reset();
+    return rt.guide.guide(
+      { taskId: opts.taskId ?? `guide-${Date.now()}`, goal, maxIterations: opts.maxSteps ?? 25, environment: 'desktop' },
+      opts.onEvent,
+      { stepTimeoutMs: opts.stepTimeoutMs }
+    );
+  }
+
+  /** Manual control for a running guidance session: 'next', 'repeat' or 'quit'. Returns false when none runs. */
+  public guideCommand(cmd: GuidanceCommand): boolean {
+    return this.runtime?.guide.command(cmd) ?? false;
+  }
+
+  public getGuidanceLoop(): GuidanceLoop {
+    return this.requireRuntime().guide;
   }
 
   /* -------------------------------------------------------------------------- */

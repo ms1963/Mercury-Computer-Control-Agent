@@ -61,6 +61,19 @@ export class MCPServer {
         }
       },
       {
+        name: "mcca_guide_goal",
+        description: "Guides the human user through a goal on the real desktop: highlights the next control with an on-screen overlay and a short instruction, waits until the user has done the step and shows the next one. MCCA itself never clicks or types in this mode. One goal at a time; mcca_stop ends it.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            goal: { type: "string", description: "What the user wants to learn or do, e.g. 'Show me how to multiply 9 by 8 in the calculator'" },
+            maxSteps: { type: "number", description: "Max guidance steps (1-100, default 25)" },
+            stepTimeoutSeconds: { type: "number", description: "How long to wait for the user per step (5-3600, default 300)" }
+          },
+          required: ["goal"]
+        }
+      },
+      {
         name: "mcca_inspect_screen",
         description: "Returns the active window title, the number of open windows and a screenshot of the desktop.",
         inputSchema: {
@@ -179,14 +192,14 @@ export class MCPServer {
       this.agent.getKillSwitch().triggerKill('Stopped by the MCP client');
       return { stopped: true, message: 'The running goal ends before its next action.' };
     }
-    if (name === 'mcca_execute_goal') {
+    if (name === 'mcca_execute_goal' || name === 'mcca_guide_goal') {
       if (typeof args.goal !== 'string' || !args.goal.trim()) throw new Error('"goal" must be a non-empty string.');
       if (this.goalRunning) throw new Error('Another goal is still running. Wait for it or call mcca_stop.');
     }
     if (name === 'mcca_remember_knowledge' && (typeof args.key !== 'string' || !args.key)) throw new Error('"key" must be a non-empty string.');
 
     // Set before the first await: two calls arriving together must not both start.
-    const isGoal = name === 'mcca_execute_goal';
+    const isGoal = name === 'mcca_execute_goal' || name === 'mcca_guide_goal';
     if (isGoal) this.goalRunning = true;
     try {
       await this.initialize();
@@ -216,6 +229,27 @@ export class MCPServer {
           blocked: !!taskRes.blocked,
           auditSignature: taskRes.auditSignature,
           ...(taskRes.usage ? { usage: taskRes.usage } : {})
+        };
+      }
+
+      case "mcca_guide_goal": {
+        const timeoutS = Math.trunc(Number(args.stepTimeoutSeconds)) || 300;
+        const res = await this.agent.guide(args.goal, {
+          taskId: `mcp-guide-${Date.now()}`,
+          maxSteps: Math.max(1, Math.min(100, Math.trunc(Number(args.maxSteps)) || 25)),
+          stepTimeoutMs: Math.max(5, Math.min(3600, timeoutS)) * 1000,
+        });
+        return {
+          success: res.success,
+          taskId: res.taskId,
+          message: res.message,
+          steps: res.guidanceSteps ?? 0,
+          blocked: !!res.blocked,
+          aborted: !!res.aborted,
+          userQuit: !!res.userQuit,
+          timedOut: !!res.timedOut,
+          auditSignature: res.auditSignature,
+          ...(res.usage ? { usage: res.usage } : {})
         };
       }
 

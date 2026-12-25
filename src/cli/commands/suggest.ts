@@ -1,4 +1,4 @@
-export const COMMANDS = ['setup', 'doctor', 'run', 'shell', 'demo', 'observe', 'listen', 'mcp', 'config', 'web', 'audit', 'version', 'help'];
+export const COMMANDS = ['setup', 'doctor', 'run', 'guide', 'shell', 'demo', 'observe', 'listen', 'mcp', 'config', 'web', 'audit', 'version', 'help'];
 
 function editDistance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);

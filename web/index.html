@@ -219,9 +219,17 @@
           <textarea id="goal" name="goal" placeholder="Describe what the agent should do on this computer, e.g. “Open the calculator and compute 9*8”" maxlength="2000" required aria-keyshortcuts="Control+Enter"></textarea>
           <div class="row">
             <button id="runBtn" class="btn primary" type="submit">▶ Run task <kbd class="hide-sm">Ctrl ↵</kbd></button>
+            <button id="guideBtn" class="btn" type="button" title="MCCA highlights each step on the screen and you do it yourself; MCCA never clicks or types">☝ Guide me</button>
             <label class="field">Max steps <input id="steps" type="number" min="1" max="200" value="25"></label>
             <div class="spacer"></div>
             <span class="muted hide-sm">Risky goals ask for your approval here.</span>
+          </div>
+          <div class="row" id="guideCtl" hidden aria-label="Guidance controls">
+            <span class="muted">Guidance running — do the highlighted step on your screen.</span>
+            <div class="spacer"></div>
+            <button class="btn sm" type="button" data-guide="next" title="I did this step, show the next one">Next step</button>
+            <button class="btn sm" type="button" data-guide="repeat" title="Show the current step again">Repeat</button>
+            <button class="btn sm ghost" type="button" data-guide="quit" title="End the guidance">End guidance</button>
           </div>
           <div class="chips" aria-label="Example goals">
             <button class="chip" type="button">Open the calculator and compute 9*8</button>
@@ -413,7 +421,7 @@
     const atBottom = ol.scrollTop + ol.clientHeight >= ol.scrollHeight - 30;
     for (const e of list) {
       events.push(e);
-      const label = { ACTION_EXECUTED: 'ACTION', SCREEN_CAPTURED: 'SCREEN', HUMAN_APPROVAL_REQUIRED: 'APPROVAL', MILESTONE: 'STEP', USAGE: 'TOKENS', STARTED: 'START', COMPLETED: 'DONE', FAILED: 'FAILED' }[e.eventType] || e.eventType;
+      const label = { ACTION_EXECUTED: 'ACTION', SCREEN_CAPTURED: 'SCREEN', HUMAN_APPROVAL_REQUIRED: 'APPROVAL', MILESTONE: 'STEP', USAGE: 'TOKENS', STARTED: 'START', COMPLETED: 'DONE', FAILED: 'FAILED', GUIDANCE_STEP: 'GUIDE' }[e.eventType] || e.eventType;
       ol.append(el('li', { 'data-type': e.eventType }, el('span', { class: 't', text: fmtTime(e.timestamp) }), el('span', { class: 'k', text: label }), el('span', { class: 'd', text: e.description || '' })));
     }
     if (list.length && atBottom) ol.scrollTop = ol.scrollHeight;
@@ -422,12 +430,18 @@
 
   function renderTask() {
     $('taskEmpty').hidden = !!task; $('taskBox').hidden = !task;
-    $('runBtn').disabled = !!task?.running; $('goal').disabled = !!task?.running;
+    $('runBtn').disabled = !!task?.running; $('guideBtn').disabled = !!task?.running; $('goal').disabled = !!task?.running;
+    $('guideCtl').hidden = !(task?.running && task.mode === 'guide');
     if (!task) { $('elapsed').textContent = ''; return; }
     $('taskGoal').textContent = task.goal;
     $('taskId').textContent = task.taskId;
-    const actions = events.filter((e) => e.eventType === 'ACTION_EXECUTED').length;
-    $('taskSteps').textContent = `${actions} action${actions === 1 ? '' : 's'}${task.result ? ` · ${task.result.iterations} iterations` : ''}`;
+    if (task.mode === 'guide') {
+      const shown = events.filter((e) => e.eventType === 'GUIDANCE_STEP').length;
+      $('taskSteps').textContent = `Guidance · ${shown} step${shown === 1 ? '' : 's'} shown`;
+    } else {
+      const actions = events.filter((e) => e.eventType === 'ACTION_EXECUTED').length;
+      $('taskSteps').textContent = `${actions} action${actions === 1 ? '' : 's'}${task.result ? ` · ${task.result.iterations} iterations` : ''}`;
+    }
     $('elapsed').textContent = fmtDur((task.finishedAt || Date.now()) - task.startedAt);
     renderUsage(task.usage);
     const box = $('taskResult');
@@ -437,6 +451,8 @@
     if (task.error) { box.className = 'result bad'; box.textContent = `Error: ${task.error}`; }
     else if (r?.success) { box.className = 'result ok'; box.textContent = `✓ Completed — ${r.message}`; }
     else if (r?.aborted) { box.className = 'result warn'; box.textContent = `■ Stopped — ${r.message}`; }
+    else if (r?.userQuit) { box.className = 'result warn'; box.textContent = `■ Guidance ended — ${r.message}`; }
+    else if (r?.timedOut) { box.className = 'result warn'; box.textContent = `⏱ Timed out — ${r.message}`; }
     else if (r?.blocked) { box.className = 'result warn'; box.textContent = `⛔ Blocked — ${r.message}`; }
     else if (r) { box.className = 'result bad'; box.textContent = `✕ Not completed — ${r.message}`; }
   }
@@ -486,6 +502,8 @@
     if (t.error) toast(`Task error: ${t.error}`, 'bad');
     else if (r?.success) toast('Task completed.', 'ok');
     else if (r?.aborted) toast('Task stopped.', 'warn');
+    else if (r?.userQuit) toast('Guidance ended.', 'warn');
+    else if (r?.timedOut) toast('Guidance timed out waiting for your step.', 'warn');
     else if (r?.blocked) toast('Task blocked by the safety policy or by you.', 'warn');
     else toast('Task did not complete.', 'bad');
     loadHistory(); loadAudit(); refreshShot();
@@ -533,17 +551,22 @@
   $('denyBtn').addEventListener('click', () => decide(false));
 
   // ---- actions ----
-  $('taskForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
+  async function startTask(mode) {
     const goal = $('goal').value.trim(); if (!goal) return $('goal').focus();
-    $('runBtn').disabled = true;
+    $('runBtn').disabled = true; $('guideBtn').disabled = true;
     try {
-      const t = await postJson('/api/task', { goal, steps: Number($('steps').value) || 25 });
+      const t = await postJson('/api/task', { goal, steps: Number($('steps').value) || 25, mode });
       task = { ...t, running: true }; events = []; $('timeline').replaceChildren(); resetFilm(); renderTask(); renderState();
-      toast('Task started.');
+      toast(mode === 'guide' ? 'Guidance started: follow the highlight on your screen.' : 'Task started.');
       try { if (Notification?.permission === 'default') Notification.requestPermission(); } catch {}
-    } catch (err) { toast(err.message, 'bad'); $('runBtn').disabled = false; }
-  });
+    } catch (err) { toast(err.message, 'bad'); $('runBtn').disabled = false; $('guideBtn').disabled = false; }
+  }
+  $('taskForm').addEventListener('submit', (e) => { e.preventDefault(); startTask('agent'); });
+  $('guideBtn').addEventListener('click', () => startTask('guide'));
+  document.querySelectorAll('[data-guide]').forEach((b) => b.addEventListener('click', async () => {
+    try { await postJson('/api/guide/command', { cmd: b.dataset.guide }); } catch (e) { toast(e.message, 'bad'); }
+    pollTask();
+  }));
   document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { $('goal').value = c.textContent; $('goal').focus(); }));
   $('stopBtn').addEventListener('click', async () => {
     try { const r = await postJson('/api/stop'); toast(r.stopped ? 'Emergency stop sent.' : (r.message || 'Nothing to stop.'), r.stopped ? 'warn' : ''); } catch (e) { toast(e.message, 'bad'); }

@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import { loadConfig, type ResolvedConfig } from '../../config/ConfigLoader.ts';
 import { canonicalProvider, modelEndpoint, providerPreset } from '../../config/ProviderPresets.ts';
+import { checkOverlayPrerequisites } from '../../guide/overlay/GuidanceOverlay.ts';
 import type { IOSController } from '../../os/IOSController.ts';
 import { commandExists } from '../../os/native/CommandRunner.ts';
 import { createOSController } from '../../os/OSControllerFactory.ts';
@@ -111,6 +112,12 @@ async function checkStopHotkey(): Promise<DoctorCheck> {
   return { name: 'Stop hotkey', status: 'warn', detail: `not available: ${st.reason}; Ctrl+C and ~/.mcca/STOP still work` };
 }
 
+/** The on-screen overlay used by "mcca guide". Optional: agent mode works without it, so a gap is a warning. */
+export async function checkGuidanceOverlay(platform: string = process.platform, env: NodeJS.ProcessEnv = process.env): Promise<DoctorCheck> {
+  const r = await checkOverlayPrerequisites(platform, env);
+  return { name: 'Guide overlay', status: r.ok ? 'ok' : 'warn', detail: r.ok ? r.detail : `"mcca guide" cannot run: ${r.detail}` };
+}
+
 /** Checks MCCA_LAUNCH_ALLOW: entries that can never start are errors; on Linux/Windows reports which are installed. */
 export async function checkLaunchAllowList(
   env: NodeJS.ProcessEnv = process.env,
@@ -208,6 +215,7 @@ export async function runDoctor(online: boolean): Promise<DoctorCheck[]> {
     ...(await checkModel(loadConfig(), online)),
     ...(await checkOptionalTools()),
     await checkStopHotkey(),
+    await checkGuidanceOverlay(),
     await checkLaunchAllowList(),
     await checkRedaction(),
     checkCost(),

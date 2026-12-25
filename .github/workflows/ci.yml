@@ -61,7 +61,7 @@ jobs:
       - name: Install X11 tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick x11-apps xinput x11-xserver-utils x11-utils tesseract-ocr xclip
+          sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick x11-apps xinput x11-xserver-utils x11-utils tesseract-ocr xclip python3-tk
           sudo apt-get install -y --no-install-recommends sway grim wtype foot
 
       - name: Start Xvfb on :99
@@ -78,6 +78,12 @@ jobs:
           node --test --experimental-strip-types tests/live/x11_xcalc_e2e.test.ts 2>&1 | tee e2e.log
           grep -q '^# pass 1' e2e.log
           grep -q '^# skipped 0' e2e.log
+
+      - name: Live on-screen guidance overlay on xcalc (must run, not skip)
+        run: |
+          node --test --experimental-strip-types --test-name-pattern='LIVE X11 GUIDE' tests/live/guidance_overlay_live.test.ts 2>&1 | tee guide.log
+          grep -q '^# pass 1' guide.log
+          grep -q '^# skipped 0' guide.log
 
       - name: Live global stop hotkey test (must run, not skip)
         run: |
@@ -139,3 +145,10 @@ jobs:
           node --test --experimental-strip-types tests/live/desktop_smoke.test.ts 2>&1 | tee live.log
           grep -q '^# pass 1' live.log
           grep -q '^# skipped 0' live.log
+
+      - name: Live guidance overlay helper (must run, not skip)
+        shell: bash
+        run: |
+          node --test --experimental-strip-types --test-name-pattern='LIVE DESKTOP GUIDE' tests/live/guidance_overlay_live.test.ts 2>&1 | tee guide.log
+          grep -q '^# pass 1' guide.log
+          grep -q '^# fail 0' guide.log

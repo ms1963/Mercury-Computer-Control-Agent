@@ -23,6 +23,14 @@ export * from './safety/AuditLogger.ts';
 
 export * from './orchestrator/ExecutionLoop.ts';
 
+// On-Screen Guidance: MCCA highlights each step, the user performs it (never sends input)
+export * from './guide/GuidanceLoop.ts';
+export * from './guide/GuidancePlanner.ts';
+export * from './guide/GuidanceGeometry.ts';
+export * from './guide/ScreenChangeDetector.ts';
+export * from './guide/ReadOnlyOSController.ts';
+export * from './guide/overlay/GuidanceOverlay.ts';
+
 export * from './integration/MercuryProtocol.ts';
 export * from './integration/MercuryAgentClient.ts';
 export * from './learning/AppProfiler.ts';
