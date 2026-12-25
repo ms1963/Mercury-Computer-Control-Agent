@@ -145,6 +145,8 @@ export class ProcessOverlay implements IGuidanceOverlay {
   private waiters = new Map<number | 'ready', { resolve: (v: any) => void; reject: (e: Error) => void }>();
   private stderr = '';
   private exited = false;
+  /** Set by kill(): the overlay counts as stopped at once, even before the OS reports the exit (Windows reports it late). */
+  private killed = false;
   public clickThrough = 'unknown';
 
   constructor(cmd: OverlayCommand, opts: ProcessOverlayOptions = {}) {
@@ -155,7 +157,7 @@ export class ProcessOverlay implements IGuidanceOverlay {
   }
 
   public get isRunning(): boolean {
-    return !!this.child && !this.exited;
+    return !!this.child && !this.exited && !this.killed;
   }
 
   public get kind(): string {
@@ -232,6 +234,7 @@ export class ProcessOverlay implements IGuidanceOverlay {
   public kill(): void {
     const child = this.child;
     if (!child) return;
+    this.killed = true;
     try { child.stdin?.destroy(); } catch { /* closed */ }
     if (!this.exited) {
       try { child.kill(); } catch { /* gone */ }

@@ -88,10 +88,24 @@ test('LIVE X11 GUIDE: overlay drawn on the xcalc "9" button, clicks pass through
   const button = (col: number, row: number): Rect => ({ x: wx + 4 + col * 44, y: wy + 78 + row * 30, w: 40, h: 26 });
   const centre = (r: Rect) => [String(r.x + r.w / 2), String(r.y + r.h / 2)];
   const nine = button(3, 7), times = button(4, 7), five = button(2, 8), equals = button(4, 10), clear = button(4, 0);
+  // Move, let xcalc see the pointer enter the button, then press (like a person; a slow runner needs the pause).
   const click = async (r: Rect) => {
-    sh('xdotool', ['mousemove', ...centre(r), 'click', '1']);
-    await sleep(250);
+    sh('xdotool', ['mousemove', ...centre(r)]);
+    await sleep(150);
+    sh('xdotool', ['click', '1']);
+    await sleep(300);
   };
+  const readXcalc = async () => {
+    sh('xdotool', ['mousemove', String(wx + 120), String(wy + 25)]);
+    await sleep(150);
+    sh('xdotool', ['click', '1']);
+    await sleep(400);
+    return sh('xclip', ['-o', '-selection', 'primary']);
+  };
+  await click(clear);
+  await click(button(3, 9)); // "3", without any overlay: proves the button grid matches this xcalc
+  const plain = await readXcalc();
+  assert.strictEqual(plain, '3', `xcalc button grid does not match (clicking "3" showed ${JSON.stringify(plain)}; window at ${wx},${wy})`);
   await click(clear);
 
   const controller = await createOSController({ simulate: false });
@@ -124,13 +138,14 @@ test('LIVE X11 GUIDE: overlay drawn on the xcalc "9" button, clicks pass through
   assert.strictEqual(shown.clickThrough, 'input-shape');
 
   // The "human" (a separate xdotool process) operates xcalc through the overlay.
-  await click(nine);
+  await click(nine); // inside the ring
+  const afterNine = await readXcalc();
+  assert.strictEqual(afterNine, '9', `the click inside the ring did not reach xcalc (${JSON.stringify(afterNine)})`);
   await click(times);
   await click(five); // under the label
   await click(equals);
-  sh('xdotool', ['mousemove', String(wx + 120), String(wy + 25), 'click', '1']);
-  await sleep(400);
-  assert.strictEqual(sh('xclip', ['-o', '-selection', 'primary']), '45', 'clicks did not reach xcalc through the overlay');
+  const result = await readXcalc();
+  assert.strictEqual(result, '45', 'the click under the label did not reach xcalc through the overlay');
 
   await overlay.close();
   await sleep(300);
