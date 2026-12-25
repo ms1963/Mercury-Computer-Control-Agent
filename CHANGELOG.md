@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-26
+
+### Fixed
+- Web console: the guidance controls ("Guidance running", **Next step**, **Repeat**, **End guidance**) were always visible, also when no guidance was running, because the `.row { display:flex }` rule overrode the `hidden` attribute. A global `[hidden] { display: none !important; }` rule fixes this for all hidden elements of the page. Found by clicking through the page in a real browser; one new test (251 in total).
+
+### Verified
+- Live in Chrome on this machine, web console on Linux/Xvfb with xcalc and `qwen/qwen3.8-27b` through OpenRouter, simulated user as for 0.8.0: goal typed into the page and **Guide me** clicked: 4 steps, the ring visible in the page's live desktop view, 72 in xcalc, 5 model calls, $0.002397; the controls were hidden before and after. A second run ended with **End guidance** after step 1 ("Guidance ended by the user.", $0.000384, no overlay left).
+- Not possible here: multiple monitors. Xvfb offers only one RandR output, and its Xinerama mode reports both heads at 0,0, so the multi-monitor geometry stays covered by unit tests only.
+
 ## [0.8.1] - 2026-12-25
 
 ### Fixed
@@ -233,7 +242,8 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
-[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.1...v0.7.2

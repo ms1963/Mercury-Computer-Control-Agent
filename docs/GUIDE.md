@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.8.1)
+# MCCA User & Developer Guide (v0.8.2)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)

@@ -103,3 +103,13 @@ describe('Guidance entry points', () => {
     assert.strictEqual((await server.callTool('mcca_stop', {})).stopped, false);
   });
 });
+
+describe('Web console page: guidance controls', () => {
+  test('the hidden attribute wins over class display rules, so the guidance controls stay hidden while idle', async () => {
+    const fs = await import('node:fs');
+    const html = fs.readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+    assert.match(html, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
+    assert.match(html, /<div class="row" id="guideCtl" hidden/);
+    assert.match(html, /\$\('guideCtl'\)\.hidden = !\(task\?\.running && task\.mode === 'guide'\)/);
+  });
+});
