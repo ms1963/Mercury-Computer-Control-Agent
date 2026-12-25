@@ -62,7 +62,7 @@ mcca setup --provider openrouter --key sk-or-...   # non-interactive
 mcca config                                  # show the result (key masked)
 ```
 
-This writes `~/.mcca/config.json` and `~/.mcca/.env` (both 0600). Local servers (Ollama, LM Studio, MLX, vLLM) need no key. Templates for `~/.mcca/.env`: `env.example`, `env.openrouter.example`, `env.ollama.example`, plus two complete macOS samples with setup steps in the file header: `env.macos-openrouter.example` (OpenRouter with `anthropic/claude-sonnet-5.6`; `openai/gpt-6.2-sol` as alternative) and `env.macos-ollama.example` (local Ollama with `qwen3.8:27b` for Macs with 32 GB or more, `qwen2.5vl:7b` for 16 GB). Neither was run on a real Mac by the project: both models passed the xcalc check through OpenRouter on Linux, and the local Ollama build of `qwen3.8:27b` was not run.
+This writes `~/.mcca/config.json` and `~/.mcca/.env` (both 0600). Local servers (Ollama, LM Studio, MLX, vLLM) need no key. Templates for `~/.mcca/.env`: `env.example`, `env.openrouter.example`, `env.ollama.example`, plus two complete macOS samples with setup steps in the file header: `env.macos-openrouter.example` (OpenRouter with `anthropic/claude-sonnet-5.6`; `openai/gpt-6.2-sol` as alternative) and `env.macos-ollama.example` (local Ollama with `qwen3.8:27b` for Macs with 32 GB or more, `qwen4:35b-a3b` for 64 GB or more, `qwen2.5vl:7b` for 16 GB). Neither was run on a real Mac by the project: both models passed the xcalc check through OpenRouter on Linux (`qwen4:35b-a3b` in 2 of 3 runs; the third showed the right result but did not finish), and the local Ollama build of `qwen3.8:27b` was not run.
 
 ## 4. Check the installation
 
