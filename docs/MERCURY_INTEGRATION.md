@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# Integrating MCCA with Mercury Agent (v0.7.2)
+# Integrating MCCA with Mercury Agent (v0.8.0)
 
 MCCA works standalone or as the desktop computer-use tool of [Mercury-Agent-featuring-Jev](https://github.com/ms1963/Mercury-Agent-featuring-Jev) and any other MCP client (for example Claude Desktop).
 
@@ -40,10 +40,11 @@ For a local model use `"MCCA_LLM_PROVIDER": "ollama"` and optionally `"MCCA_LLM_
 | Tool | Arguments | Purpose |
 |---|---|---|
 | `mcca_execute_goal` | `goal`, optional `maxIterations`, `parameters` | Run a goal on the real desktop through the guardrails; returns the task result |
+| `mcca_guide_goal` | `goal`, optional `maxSteps` (1-100, default 25), `stepTimeoutSeconds` (5-3600, default 300) | On-screen guidance for the human at the machine: MCCA highlights the next control with an overlay and a short instruction, waits until the user has done it and shows the next step. MCCA sends no input in this mode |
 | `mcca_inspect_screen` | none | Active window and screen size |
 | `mcca_system_status` | none | Platform, planner, simulated flag, memory and audit status |
 | `mcca_remember_knowledge` | `key` | Recall an entry from MCCA's persistent memory |
-| `mcca_stop` | none | Emergency stop of the running task |
+| `mcca_stop` | none | Emergency stop of the running task or guidance session (removes the overlay) |
 
 ## Approvals over MCP
 
@@ -52,3 +53,5 @@ An MCP server has no interactive terminal. Actions that need approval are theref
 ## What Mercury Agent receives
 
 `mcca_execute_goal` returns `success`, `taskId`, `message`, `iterations`, `simulated`, `blocked` (true when the goal gate refused the goal) `auditSignature` (the Ed25519 signature of the last audit entry of the task) and, when the model was called, `usage` (model calls, input and output tokens from the provider's usage fields, and `costUsd` with `costKnown`; cost is unknown unless the provider reports it or `MCCA_PRICE_INPUT_PER_MTOK` / `MCCA_PRICE_OUTPUT_PER_MTOK` are set). `MCCA_MAX_COST_USD` limits the cost per task here too. Every step is also in `~/.mcca/audit/audit.jsonl` and can be verified with `mcca audit`.
+
+`mcca_guide_goal` returns `success`, `taskId`, `message`, `steps` (guidance steps shown), `blocked`, `aborted` (stopped), `userQuit`, `timedOut` (nothing changed on screen within `stepTimeoutSeconds`), `auditSignature` and `usage`. The call returns when the goal is reached or guidance ends, so it can take minutes; the user follows the overlay on the machine where MCCA runs. Over MCP there is no step control for next/repeat (the screen change advances the steps) and goals or steps that need approval are denied, as above. The overlay needs python3-tk on X11 and does not work on Wayland; see [GUIDE.md section 2a](GUIDE.md#2a-on-screen-guidance-mcca-guide).

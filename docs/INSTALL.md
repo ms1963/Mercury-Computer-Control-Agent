@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA Installation Guide (v0.7.2)
+# MCCA Installation Guide (v0.8.0)
 
 ## 1. Requirements
 
@@ -12,8 +12,8 @@
 
 | OS | Required | Optional |
 |---|---|---|
-| Linux (X11) | X11 session with `DISPLAY`, `xdotool`, ImageMagick (`import`) or `scrot`/`gnome-screenshot` | `xinput` + `xmodmap` (global stop hotkey, `mcca observe`), `tesseract-ocr`, `xclip`/`xsel`, `Xvfb` (headless), `arecord`/`sox`/`ffmpeg` (voice) |
-| Linux (Wayland) | sway: `grim` + `wtype` (live-tested). GNOME/KDE: `ydotool` 1.x with `ydotoold` and `/dev/uinput` access, plus `grim`/`gnome-screenshot`/`spectacle` (not verified live). Selected automatically in a Wayland session; force with `MCCA_LINUX_BACKEND=wayland` or `x11` | `wl-copy`/`wl-paste` |
+| Linux (X11) | X11 session with `DISPLAY`, `xdotool`, ImageMagick (`import`) or `scrot`/`gnome-screenshot` | `xinput` + `xmodmap` (global stop hotkey, `mcca observe`), `python3` + tkinter (`python3-tk`) and `libxext6` (on-screen guidance overlay, `mcca guide`), `tesseract-ocr`, `xclip`/`xsel`, `Xvfb` (headless), `arecord`/`sox`/`ffmpeg` (voice) |
+| Linux (Wayland) | sway: `grim` + `wtype` (live-tested). GNOME/KDE: `ydotool` 1.x with `ydotoold` and `/dev/uinput` access, plus `grim`/`gnome-screenshot`/`spectacle` (not verified live). Selected automatically in a Wayland session; force with `MCCA_LINUX_BACKEND=wayland` or `x11` | `wl-copy`/`wl-paste`. `mcca guide` is not available on Wayland (use an X11 session) |
 | Windows 10/11 | Windows PowerShell | Tesseract, `ffmpeg` |
 | macOS | Accessibility + Screen Recording permission for your terminal (System Settings → Privacy & Security) | `brew install tesseract sox` |
 
@@ -21,10 +21,13 @@ Debian/Ubuntu in one line:
 
 ```bash
 sudo apt install xdotool imagemagick xinput x11-xserver-utils tesseract-ocr xclip xvfb   # X11
+sudo apt install python3-tk                                                               # X11: overlay for mcca guide
 sudo apt install grim wtype wl-clipboard tesseract-ocr                                    # sway (Wayland)
 ```
 
 Tesseract is also required if you turn on screenshot redaction (`MCCA_REDACT_SCREENSHOTS=1`).
+
+On-screen guidance (`mcca guide`) draws its highlight with a small helper: python3 + tkinter on X11 (Fedora `python3-tkinter`, Arch `tk`, openSUSE `python3-tk`), the built-in `osascript` on macOS and the built-in PowerShell on Windows. `mcca doctor` shows whether it can run ("Guide overlay").
 
 Windows and macOS controllers are **not verified on a personal desktop** yet; a smoke test (screenshot, start Notepad/TextEdit, type, read back) passes on the GitHub-hosted `windows-latest` and `macos-latest` runners (CI job `desktop-live`).
 
@@ -44,7 +47,7 @@ The installer checks Node.js, clones (or updates) the repository in `~/.mcca/rep
 ### Option B: clone a release
 
 ```bash
-git clone --branch v0.7.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.8.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install
 alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
@@ -52,7 +55,7 @@ alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
 
 ### Option C: release archive
 
-Download `mcca-v0.7.2-unix.tar.gz` (Linux/macOS) or `mcca-v0.7.2-windows.zip` (Windows) from the [v0.7.2 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.7.2) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.7.2.zip` contains the full repository including tests.
+Download `mcca-v0.8.0-unix.tar.gz` (Linux/macOS) or `mcca-v0.8.0-windows.zip` (Windows) from the [v0.8.0 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.8.0) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.8.0.zip` contains the full repository including tests.
 
 ## 3. Configure a model
 
@@ -67,9 +70,10 @@ This writes `~/.mcca/config.json` and `~/.mcca/.env` (both 0600). Local servers 
 ## 4. Check the installation
 
 ```bash
-mcca doctor            # desktop, real screenshot, tools, configuration, launch list, redaction, cost settings, audit log
+mcca doctor            # desktop, real screenshot, tools, configuration, guide overlay, launch list, redaction, cost settings, audit log
 mcca doctor --online   # additionally sends one short request to the model
 mcca demo              # the model opens a calculator and computes 6*7 on your desktop
+mcca guide "Show me how to calculate 9 times 8 in the calculator"   # MCCA highlights each step, you click
 ```
 
 Headless Linux: `Xvfb :99 -screen 0 1600x900x24 & export DISPLAY=:99` (plus a terminal or window manager, e.g. `xterm &`, so the model can start programs).
@@ -83,7 +87,7 @@ npm test                 # live X11 tests are skipped with a reason when DISPLAY
 DISPLAY=:99 npm test     # runs them against real xdotool/xcalc/Tesseract
 ```
 
-The live Wayland test runs when `sway`, `grim`, `wtype` and `foot` are installed (it starts its own headless sway). `MCCA_LIVE_DESKTOP=1` enables the Windows/macOS smoke test, which takes over keyboard and clipboard.
+The live Wayland test runs when `sway`, `grim`, `wtype` and `foot` are installed (it starts its own headless sway). The live guidance overlay test on X11 needs `xcalc`, `xclip`, `Xvfb` and python3-tk. `MCCA_LIVE_DESKTOP=1` enables the Windows/macOS smoke tests (desktop and guidance overlay), which takes over keyboard and clipboard.
 
 
 ## 6. Update and uninstall

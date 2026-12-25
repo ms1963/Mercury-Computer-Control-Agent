@@ -2,11 +2,12 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.7.2)
+# MCCA User & Developer Guide (v0.8.0)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)
 2. [Running tasks](#2-running-tasks)
+2a. [On-screen guidance (`mcca guide`)](#2a-on-screen-guidance-mcca-guide)
 3. [Web console](#3-web-console)
 4. [Interactive shell](#4-interactive-shell)
 5. [Observation and learned procedures](#5-observation-and-learned-procedures)
@@ -39,11 +40,33 @@ mcca run "Write a short letter" --target ~/Documents/letter.txt
 
 At the end of a task MCCA prints the model usage, e.g. `Model usage: 3 model calls, 6,589 input + 373 output tokens, cost $0.0169` (from a live xcalc run through OpenRouter). Tokens come from the provider's usage fields. The cost is the one the provider reports (OpenRouter `usage.cost`), or is computed from `MCCA_PRICE_INPUT_PER_MTOK` / `MCCA_PRICE_OUTPUT_PER_MTOK` (USD per million tokens); otherwise it says `cost unknown`. See the cost limit in section 7.
 
+## 2a. On-screen guidance (`mcca guide`)
+
+<p align="center"><img src="../assets/screenshots/guide_overlay_xcalc.png" alt="MCCA guidance overlay: a magenta ring around the 9 button of xcalc with the label '1 Click the 9 button.'" width="330"></p>
+<p align="center"><sub>Real capture of the Xvfb display during a live <code>mcca guide</code> run (OpenRouter, <code>qwen/qwen3.8-27b</code>): step 1 of 4. The ring is drawn outside the button, so the button stays clickable.</sub></p>
+
+Since v0.8.0. In guidance mode MCCA does not operate the computer. It looks at the screen, draws a highlight around the next control and shows one short instruction next to it; **you** click and type. When the screen changes, MCCA looks again and shows the next step, until the goal is reached.
+
+```bash
+mcca guide "Show me how to calculate 9 times 8 in the calculator"
+mcca guide "Zeig mir, wie ich im Taschenrechner 7 mal 6 rechne" --steps 15 --timeout 120
+```
+
+- **No input from MCCA**: the guidance loop only gets a read-only view of the controller (`ReadOnlyOSController`); mouse, keyboard, program starts and window focus throw. Tests check that not a single input call reaches the controller.
+- **Step advance**: after showing a step MCCA compares screenshots locally (every 0.7 s, the overlay's own area masked out); a real change outside the overlay counts as "step done" and triggers the next model call once the screen has settled. While you are idle no model is called. In the terminal: `n` + Enter = next step now, `r` = show the step again, `q` = end. `--timeout S` (default 300) ends guidance when nothing changes for S seconds. If you did something else, the model plans from the current screen (the prompt tells it which steps were shown and what happened).
+- **The overlay never reaches the model**: it is hidden before each screenshot that is sent to the model, and change detection ignores its area.
+- **Overlay windows**: always on top, never focused, click-through; the ring lies outside the control. Linux X11: python3 + tkinter, click-through through an empty XShape input region (libXext). macOS: `osascript` (JXA + AppKit, `ignoresMouseEvents`). Windows: PowerShell + WinForms (`WS_EX_TRANSPARENT`, `WS_EX_NOACTIVATE`). The helper is one fixed script; instruction text travels as JSON data over stdin, never into a command line or script, so it cannot inject into Python, AppleScript/JXA, PowerShell or a shell. It is closed on completion, error, quit, Ctrl+C, the stop hotkey and the `STOP` file, and it ends by itself when MCCA's process goes away.
+- **Missing prerequisites fail loudly**: no Wayland support (Wayland does not let normal clients place click-through windows at absolute positions; use an X11 session); on X11 without tkinter the message names the package (`sudo apt install python3-tk`, `dnf install python3-tkinter`, `pacman -S tk`). `mcca doctor` reports it as "Guide overlay". There is no silent fallback to guidance without an overlay.
+- **Coordinates**: the model's box is mapped with the same scaling as agent clicks (HiDPI included), and the label is kept on the monitor that contains the target (`DisplayManager`).
+- **Safety**: the same goal gate (approval for risky goals), action guardrails (a step the agent mode would block is not shown; one that needs approval asks first), screenshot redaction, `MCCA_MAX_COST_USD`, step limit, audit log (`GUIDE_STARTED`, `GUIDE_STEP_SHOWN`, `GUIDE_STEP_BLOCKED`, `MODEL_USAGE`, `GUIDE_COMPLETED`/`GUIDE_FAILED`) and stop. Secrets in instruction text are redacted before display, and the model is told never to ask for or show them.
+- **Language**: the model is asked to write instructions in the language of the goal.
+- **Other entry points**: web console button **Guide me** (with Next step / Repeat / End guidance), `POST /api/task` with `"mode":"guide"` and `POST /api/guide/command` (`{"cmd":"next"|"repeat"|"quit"}`), MCP tool `mcca_guide_goal`, and `agent.guide(goal, {maxSteps, stepTimeoutMs, onEvent})` / `agent.guideCommand('next')` in TypeScript.
+
 ## 3. Web console
 
 `mcca web [--port 3000]` prints `http://127.0.0.1:<port>/#token=...`. Open it on the same machine.
 
-- **New task**: goal, step limit, example goals; `Ctrl+Enter` runs.
+- **New task**: goal, step limit, example goals; `Ctrl+Enter` runs. **Guide me** starts on-screen guidance for the goal instead (section 2a); Next step / Repeat / End guidance appear while it runs.
 - **Live desktop**: real screenshots (`/api/screenshot`), click to enlarge; the simulated desktop is never shown as real.
 - **Current task and step timeline**: every screen, action, approval, token count and result, plus a strip of small previews of the screenshots the model received (after redaction, when it is on); click a preview to enlarge it. Redacted previews carry a REDACTED badge. Previews are kept in memory for the current task only (at most 60, 240 px wide).
 - **Usage**: model calls, input and output tokens and cost of the current task ("unknown" when neither the provider nor configured prices give one). History entries keep the totals.
@@ -51,7 +74,7 @@ At the end of a task MCCA prints the model usage, e.g. `Model usage: 3 model cal
 - **Tabs**: History (reuse a goal, kept in `~/.mcca/web/history.json`), Audit (verified log), Learned (procedures), System (version, desktop, model).
 - **Stop** (`Esc`) triggers the kill switch.
 
-API (all under `/api`, header `X-MCCA-Token` required): `GET status`, `POST task`, `GET task`, `POST stop`, `GET/POST approval`, `GET screenshot`, `GET preview?step=N` (PNG preview of a step, `no-store`), `GET history`, `GET audit`, `GET learned`; `GET /metrics` serves Prometheus text derived from the audit log.
+API (all under `/api`, header `X-MCCA-Token` required): `GET status`, `POST task`, `GET task`, `POST stop`, `GET/POST approval`, `POST guide/command`, `GET screenshot`, `GET preview?step=N` (PNG preview of a step, `no-store`), `GET history`, `GET audit`, `GET learned`; `GET /metrics` serves Prometheus text derived from the audit log.
 
 ## 4. Interactive shell
 
@@ -123,6 +146,14 @@ const result = await agent.submitTask({
   environment: 'desktop',
 });
 console.log(result.success, result.message, result.iterations);
+
+// On-screen guidance: the user performs the steps, MCCA only highlights them.
+const guided = await agent.guide('Show me how to calculate 9 times 8 in the calculator', {
+  maxSteps: 15,
+  stepTimeoutMs: 120000,
+  onEvent: (e) => e.eventType === 'GUIDANCE_STEP' && console.log(e.description),
+});
+console.log(guided.success, guided.guidanceSteps, guided.usage);
 ```
 
 Run with `node --experimental-strip-types your-script.ts`. Other entry points: `createAgentRuntime()` (`src/runtime/AgentRuntime.ts`, option `screenshotRedactor`), `createOSController()` (`src/os/OSControllerFactory.ts`), `MCPServer` (`src/mcp/MCPServer.ts`). Modules exported through `src/experimental.ts` are not used by the runtime and may change in any release.

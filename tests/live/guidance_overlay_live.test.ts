@@ -82,10 +82,31 @@ test('LIVE X11 GUIDE: overlay drawn on the xcalc "9" button, clicks pass through
     win = sh('xdotool', ['search', '--onlyvisible', '--class', 'xcalc']).split('\n')[0] || '';
   }
   assert.ok(win, 'xcalc window did not appear');
-  const geo = Object.fromEntries(sh('xdotool', ['getwindowgeometry', '--shell', win]).split('\n').map((l) => l.split('=') as [string, string]));
-  const wx = Number(geo.X), wy = Number(geo.Y);
-  // xcalc's 5-column button grid: 40x26 buttons, columns 44 px apart, rows 30 px apart, first row 78 px down.
-  const button = (col: number, row: number): Rect => ({ x: wx + 4 + col * 44, y: wy + 78 + row * 30, w: 40, h: 26 });
+  // Button sizes depend on the installed fonts, so read the real widget windows: xcalc's form has
+  // the display plus 55 buttons (11 rows x 5 columns) as children; xwininfo gives absolute positions.
+  let widgets: { depth: number; r: Rect }[] = [];
+  for (let i = 0; i < 20; i++) {
+    widgets = sh('xwininfo', ['-tree', '-id', win]).split('\n').flatMap((l) => {
+      const m = /^(\s*)0x[0-9a-f]+ .*?\s(\d+)x(\d+)[+-]-?\d+[+-]-?\d+\s+\+(-?\d+)\+(-?\d+)\s*$/.exec(l);
+      return m ? [{ depth: m[1].length, r: { x: Number(m[4]), y: Number(m[5]), w: Number(m[2]), h: Number(m[3]) } }] : [];
+    });
+    if (widgets.length > 55) break;
+    await sleep(200);
+  }
+  const depths = new Map<number, Rect[]>();
+  for (const wgt of widgets) depths.set(wgt.depth, [...(depths.get(wgt.depth) ?? []), wgt.r]);
+  const form = [...depths.values()].find((rs) => rs.length === 56);
+  assert.ok(form, `unexpected xcalc widget tree (${widgets.length} windows)`);
+  form.sort((a, b) => a.y - b.y || a.x - b.x);
+  const display = form[0];
+  const rows: Rect[][] = [];
+  for (const r of form.slice(1)) {
+    const row = rows.find((rw) => Math.abs(rw[0].y - r.y) < 4);
+    if (row) row.push(r);
+    else rows.push([r]);
+  }
+  assert.ok(rows.length === 11 && rows.every((rw) => rw.length === 5), `unexpected xcalc button grid: ${rows.map((rw) => rw.length).join(',')}`);
+  const button = (col: number, row: number): Rect => rows[row][col];
   const centre = (r: Rect) => [String(r.x + r.w / 2), String(r.y + r.h / 2)];
   const nine = button(3, 7), times = button(4, 7), five = button(2, 8), equals = button(4, 10), clear = button(4, 0);
   // Move, let xcalc see the pointer enter the button, then press (like a person; a slow runner needs the pause).
@@ -96,7 +117,7 @@ test('LIVE X11 GUIDE: overlay drawn on the xcalc "9" button, clicks pass through
     await sleep(300);
   };
   const readXcalc = async () => {
-    sh('xdotool', ['mousemove', String(wx + 120), String(wy + 25)]);
+    sh('xdotool', ['mousemove', String(display.x + Math.round(display.w / 2)), String(display.y + Math.round(display.h / 3))]);
     await sleep(150);
     sh('xdotool', ['click', '1']);
     await sleep(400);
@@ -105,7 +126,7 @@ test('LIVE X11 GUIDE: overlay drawn on the xcalc "9" button, clicks pass through
   await click(clear);
   await click(button(3, 9)); // "3", without any overlay: proves the button grid matches this xcalc
   const plain = await readXcalc();
-  assert.strictEqual(plain, '3', `xcalc button grid does not match (clicking "3" showed ${JSON.stringify(plain)}; window at ${wx},${wy})`);
+  assert.strictEqual(plain, '3', `xcalc button grid does not match (clicking "3" showed ${JSON.stringify(plain)}; "3" at ${JSON.stringify(button(3, 9))})`);
   await click(clear);
 
   const controller = await createOSController({ simulate: false });

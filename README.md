@@ -6,21 +6,21 @@
   <img src="assets/screenshots/web-console.png" alt="MCCA web console after a task: step timeline with screenshot previews, token and cost totals" width="600">
   <img src="assets/screenshots/xcalc-run.gif" alt="MCCA operating a real xcalc on Xvfb: 9*8 = 72" width="190">
 </p>
-<p align="center"><sub>Real captures of MCCA v0.7.0 (v0.7.1 and v0.7.2 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
+<p align="center"><sub>Real captures of MCCA v0.7.0 (later releases up to v0.8.0 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
 
 # Mercury Computer Control Agent (MCCA)
 
-> A local computer-use agent: a vision-language model looks at your real screen and MCCA moves the mouse and types on your behalf, behind safety guardrails, an approval step for risky actions, an emergency stop and a signed audit log.
+> A local computer-use agent: a vision-language model looks at your real screen and MCCA moves the mouse and types on your behalf, behind safety guardrails, an approval step for risky actions, an emergency stop and a signed audit log. In guidance mode (`mcca guide`) MCCA instead highlights the next control on your screen and tells you what to do, and you do it yourself.
 
 [![CI](https://github.com/ms1963/Mercury-Computer-Control-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/ms1963/Mercury-Computer-Control-Agent/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.7.2** (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
+Current release: **v0.8.0** (new: on-screen guidance, `mcca guide`) (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
 
 ```bash
-git clone --branch v0.7.2 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.8.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
@@ -45,24 +45,25 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 3. [Requirements per operating system](#requirements-per-operating-system)
 4. [Model providers](#model-providers)
 5. [Commands](#commands)
-6. [Web console](#web-console)
-7. [Token and cost tracking](#token-and-cost-tracking)
-8. [Safety: guardrails, approvals, emergency stop, audit log](#safety-guardrails-approvals-emergency-stop-audit-log)
-9. [Learning from demonstrations (`mcca observe`)](#learning-from-demonstrations-mcca-observe)
-10. [MCP server](#mcp-server)
-11. [Data and configuration](#data-and-configuration)
-12. [Docker sandbox](#docker-sandbox)
-13. [Development and tests](#development-and-tests)
-14. [Experimental modules](#experimental-modules)
-15. [Known limitations](#known-limitations)
-16. [Contributing and security](#contributing-and-security)
-17. [License](#license)
+6. [On-screen guidance (`mcca guide`)](#on-screen-guidance-mcca-guide)
+7. [Web console](#web-console)
+8. [Token and cost tracking](#token-and-cost-tracking)
+9. [Safety: guardrails, approvals, emergency stop, audit log](#safety-guardrails-approvals-emergency-stop-audit-log)
+10. [Learning from demonstrations (`mcca observe`)](#learning-from-demonstrations-mcca-observe)
+11. [MCP server](#mcp-server)
+12. [Data and configuration](#data-and-configuration)
+13. [Docker sandbox](#docker-sandbox)
+14. [Development and tests](#development-and-tests)
+15. [Experimental modules](#experimental-modules)
+16. [Known limitations](#known-limitations)
+17. [Contributing and security](#contributing-and-security)
+18. [License](#license)
 
 ---
 
 ## Project status
 
-**Limitations at a glance:** Linux X11 and sway (Wayland) are tested live. Windows and macOS pass a smoke test on GitHub-hosted CI runners only, not on a personal desktop. Checked live through OpenRouter (`anthropic/claude-sonnet-5.6`) after the v0.7.0 and v0.7.1 tags: model-driven tasks, token/cost tracking and the cost limit, the model starting programs (allow-listed, approved and denied in the web console), screenshot redaction, the stop hotkey and the Ctrl+Alt+Delete block. Not verified live: the direct Anthropic/OpenAI computer-use APIs, the Wayland `ydotool` backend, real audio devices, the Docker image and DuckDuckGo search. Details below and in [Known limitations](#known-limitations).
+**Limitations at a glance:** Linux X11 and sway (Wayland) are tested live. Windows and macOS pass a smoke test on GitHub-hosted CI runners only, not on a personal desktop. Checked live through OpenRouter (`anthropic/claude-sonnet-5.6`) after the v0.7.0 and v0.7.1 tags: model-driven tasks, token/cost tracking and the cost limit, the model starting programs (allow-listed, approved and denied in the web console), screenshot redaction, the stop hotkey and the Ctrl+Alt+Delete block. On-screen guidance (v0.8.0) is checked live on X11 only; its overlay is drawn and removed on the macOS and Windows CI runners, but click-through there is not verified, and Wayland is not supported. Not verified live: the direct Anthropic/OpenAI computer-use APIs, the Wayland `ydotool` backend, real audio devices, the Docker image and DuckDuckGo search. Details below and in [Known limitations](#known-limitations).
 
 <details>
 <summary><b>Working</b> (covered by tests and checked on a real Linux X11 desktop)</summary>
@@ -80,6 +81,7 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 - Observation recording and replay on Linux X11 (`xinput`, `xmodmap`); replays go through the guardrails.
 - Tesseract OCR, system clipboard (xclip/xsel, wl-copy, pbcopy, PowerShell).
 - Linux Wayland controller on wlroots compositors: sway IPC for the pointer and windows, `wtype` for the keyboard, `grim` for screenshots. A live test starts a headless sway, types into two `foot` terminals (including umlauts), focuses a window by id and reads the typed text back (CI job `linux-e2e`).
+- On-screen guidance (`mcca guide`, v0.8.0) on Linux X11, checked live with `qwen/qwen3.8-27b` through OpenRouter on Xvfb with a real xcalc. A separate process played the user: it found the ring in real screen captures and clicked its centre with xdotool. "Show me how to calculate 9 times 8 in the calculator" showed 4 steps (9, *, 8, =) and ended with 72 in xcalc (5 model calls, 6,539 input + 853 output tokens, $0.0022); the German goal "Zeig mir, wie ich im Taschenrechner 7 mal 6 rechne" got German instructions and ended with 42 ($0.0025); with the user idle, MCCA made one model call and stopped at the timeout. No overlay window or process was left afterwards. A non-paid live test (`tests/live/guidance_overlay_live.test.ts`, CI job `linux-e2e`) checks on a real X server that the ring is drawn around an xcalc button, clicks pass through it to xcalc, and the helper is gone after closing.
 - Optional screenshot redaction (`MCCA_REDACT_SCREENSHOTS=1`): Tesseract reads the screenshot and card numbers, IBANs, API keys, tokens, passwords, private keys and SSNs are blacked out before the image goes to the model. Live-tested with real Tesseract on a fixture image (CI job `linux-e2e`) and with a real model (v0.7.1): a made-up `sk-or-v1-...` key shown in gedit was blacked out (`SCREENSHOT_REDACTED`, 3 areas); the model read the other lines and reported only black bars for the key line, and no part of the key appeared in its answer.
 
 </details>
@@ -99,6 +101,7 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 <details>
 <summary><b>Not verified live</b> (implemented, but nobody has run them end to end on real systems yet)</summary>
 
+- The guidance overlay on macOS (JXA/AppKit) and Windows (WinForms): on the `macos-latest` and `windows-latest` CI runners the real helper draws the ring (found in a real screen capture) and closes again (CI job `desktop-live`); click-through, HiDPI and a full model-driven guidance run on a personal Mac or PC have not been checked.
 - Windows controller (PowerShell) and macOS controller (Accessibility / Screen Recording) on a personal desktop. A smoke test does pass on the GitHub-hosted `windows-latest` and `macos-latest` runners (CI job `desktop-live`: real screenshot, start Notepad / TextEdit, type, read the text back through the clipboard). Clicks, window focus and permission prompts on a normal user desktop have not been checked.
 - The global stop hotkey on Windows (PowerShell `GetAsyncKeyState`) and macOS (JXA `CGEventSourceKeyState`, may need Input Monitoring permission).
 - Anthropic and OpenAI computer-use planners and the default model ids on the direct vendor APIs (live tests used OpenRouter), including their `launch_app` tool, which is tested against recorded API replies only.
@@ -167,6 +170,7 @@ With the installer the command is `mcca`; from a clone use `node --experimental-
 | `mcca setup [--provider P --key K --model M --base-url U --lang en\|de]` | Provider wizard (interactive without flags) |
 | `mcca doctor [--online]` | Check desktop access, tools, configuration, audit log |
 | `mcca run "<goal>" [--steps N] [--target <path>]` (or `mcca "<goal>"`) | Let the model operate the real desktop |
+| `mcca guide "<goal>" [--steps N] [--timeout S]` | On-screen guidance: MCCA highlights each step, you perform it (no input from MCCA) |
 | `mcca demo [--steps N]` | Real demo: the model opens a calculator and computes 6*7 |
 | `mcca demo --simulate [word\|powerpoint]` | Scripted offline demo on the simulated desktop (no model, no real OS) |
 | `mcca web [--port 3000]` | Web console, see below |
@@ -179,6 +183,23 @@ With the installer the command is `mcca`; from a clone use `node --experimental-
 | `mcca audit` | Verify the persistent audit log |
 | `mcca version`, `mcca help` | |
 
+## On-screen guidance (`mcca guide`)
+
+<p align="center"><img src="assets/screenshots/guide_overlay_xcalc.png" alt="MCCA guidance overlay: a magenta ring around the 9 button of xcalc with the label '1 Click the 9 button.'" width="300"></p>
+<p align="center"><sub>Real capture of the Xvfb display during a live <code>mcca guide</code> run (OpenRouter, <code>qwen/qwen3.8-27b</code>), step 1 of 4.</sub></p>
+
+```bash
+mcca guide "Show me how to calculate 9 times 8 in the calculator"
+mcca guide "Zeig mir, wie ich im Taschenrechner 7 mal 6 rechne" --timeout 120
+```
+
+MCCA looks at the screen, draws a ring around the next control and shows a short instruction next to it; you click and type yourself. MCCA never sends mouse or keyboard input in this mode: the guidance loop only gets a read-only controller, and tests check that no input call reaches it. When the screen changes outside the overlay, MCCA plans the next step from the new screen (also when you did something else); while you are idle it makes no model calls, and `--timeout` (default 300 s) ends guidance. In the terminal `n` + Enter shows the next step now, `r` repeats, `q` ends.
+
+- The overlay is always on top, never takes focus and lets clicks through. It is hidden before every screenshot sent to the model and removed on completion, error, quit, Ctrl+C, the stop hotkey and the `STOP` file.
+- Linux X11 needs python3 with tkinter (`sudo apt install python3-tk`); macOS uses `osascript`, Windows PowerShell. Wayland is not supported (clear error). `mcca doctor` reports the overlay check. Instruction text reaches the helper as JSON data, never through a command line or script.
+- The same safety applies as in agent mode: goal gate, guardrails (blocked steps are not shown, risky ones need approval), screenshot redaction, cost limit, step limit, audit log, stop. Instructions are written in the language of the goal.
+- Also available from the web console (**Guide me**), the MCP tool `mcca_guide_goal` and `agent.guide()` in TypeScript. Details: [docs/GUIDE.md](docs/GUIDE.md#2a-on-screen-guidance-mcca-guide).
+
 ## Web console
 
 ```bash
@@ -186,7 +207,7 @@ mcca web --port 3000
 # MCCA Web Console (local only): http://127.0.0.1:3000/#token=...
 ```
 
-Open the printed URL on the same machine. The console (dark navy, silver and gold theme, usable down to phone width) shows the live desktop, a task composer, the step timeline with small previews of the screenshots the model received, model calls, tokens and cost of the current task, in-browser approve/deny for risky actions (with a countdown; no answer = deny), task history, the audit log, learned procedures and system information, plus an emergency **Stop** button. Keyboard: `/` focus goal, `Ctrl+Enter` run, `Esc` stop, `A`/`D` approve/deny, `R` refresh screen, `1`–`4` tabs. Prometheus metrics derived from the audit log are at `/metrics`.
+Open the printed URL on the same machine. The console (dark navy, silver and gold theme, usable down to phone width) shows the live desktop, a task composer (**Run** or **Guide me**), the step timeline with small previews of the screenshots the model received, model calls, tokens and cost of the current task, in-browser approve/deny for risky actions (with a countdown; no answer = deny), task history, the audit log, learned procedures and system information, plus an emergency **Stop** button. Keyboard: `/` focus goal, `Ctrl+Enter` run, `Esc` stop, `A`/`D` approve/deny, `R` refresh screen, `1`–`4` tabs. Prometheus metrics derived from the audit log are at `/metrics`.
 
 Security: the server binds 127.0.0.1 only, every API call needs the per-start token, the Host header must be a loopback name, and responses carry a strict Content-Security-Policy. Previews are the images the model was sent (after screenshot redaction, if enabled), scaled down, kept in memory only for the current task (at most 60) and served through the same token check (`GET /api/preview?step=N`, `Cache-Control: no-store`). Text from the model or the desktop is rendered with `textContent`, never as HTML.
 
@@ -217,7 +238,7 @@ Cost is never guessed:
 
 ## MCP server
 
-`mcca mcp` speaks the Model Context Protocol over stdio; `mcca mcp install` registers it with Claude Desktop. Tools: `mcca_execute_goal`, `mcca_inspect_screen`, `mcca_system_status`, `mcca_remember_knowledge`, `mcca_stop`. See [docs/MERCURY_INTEGRATION.md](docs/MERCURY_INTEGRATION.md).
+`mcca mcp` speaks the Model Context Protocol over stdio; `mcca mcp install` registers it with Claude Desktop. Tools: `mcca_execute_goal`, `mcca_guide_goal`, `mcca_inspect_screen`, `mcca_system_status`, `mcca_remember_knowledge`, `mcca_stop`. See [docs/MERCURY_INTEGRATION.md](docs/MERCURY_INTEGRATION.md).
 
 ## Data and configuration
 
@@ -244,7 +265,7 @@ npm test                      # without DISPLAY the live X11 tests are skipped w
 DISPLAY=:99 npm test          # with an X server (Xvfb) they run against real tools
 ```
 
-The suite has 203 tests, grouped by area under `tests/<area>/` (architecture, cli, learning, live, mcp, os, perception, planner, runtime, safety, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
+The suite has 248 tests, grouped by area under `tests/<area>/` (architecture, cli, guide, learning, live, mcp, os, perception, planner, runtime, safety, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the guidance overlay over xcalc (click-through checked), the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners, including the real guidance overlay helper. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
 
 ## Experimental modules
 
@@ -257,6 +278,7 @@ The suite has 203 tests, grouped by area under `tests/<area>/` (architecture, cl
 - Wayland: only sway is live-tested. GNOME and KDE need `ydotool` (uinput, root-level access) and give no window list; `ydotool` absolute positioning is exact only with pointer acceleration off.
 - The goal gate is word-based: a goal that mentions "Delete" (for example "press Ctrl+Alt+Delete") is classified as deleting something and needs approval before the model is called.
 - The planner allows each model reply 1200 output tokens. Very talkative models (seen with `meta/muse-glimmer-1.5`) can exceed it; the step then fails with "Model reply contained an unterminated JSON object".
+- On-screen guidance: Linux X11 only is live-tested; on macOS and Windows the overlay is only drawn and removed on CI runners; Wayland is not supported. HiDPI scaling and multiple monitors are covered by unit tests only. Step advance depends on a visible screen change, so a step that changes nothing visible needs `n` (next) or the web console's Next step.
 - Model quality decides task success; always keep approvals on for risky work.
 
 ## Contributing and security
