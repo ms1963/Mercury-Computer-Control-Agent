@@ -67,6 +67,9 @@ Rules:
 - Do not guide destructive operations (deleting data, payments, sending messages) unless the goal explicitly asks for it.
 - If the needed app is not open, guide the user to open it (launcher, start menu, dock). Use "fail" if the goal is impossible or unsafe.`;
 
+/** Output budget per guidance reply. 600 was too small: a reasoning model (qwen/qwen3.8-27b) once used all of it and returned no text. */
+export const GUIDANCE_MAX_OUTPUT_TOKENS = 1500;
+
 export interface GuidancePlannerConfig extends HttpOptions {
   provider: string;
   apiKey?: string;
@@ -127,7 +130,7 @@ export class GuidancePlanner implements IGuidancePlanner {
       {
         model: this.cfg.model,
         temperature: 0,
-        max_tokens: 600,
+        max_tokens: GUIDANCE_MAX_OUTPUT_TOKENS,
         ...(reportsCost(this.cfg.baseUrl) ? { usage: { include: true } } : {}),
         messages: [
           { role: 'system', content: GUIDANCE_SYSTEM_PROMPT },
@@ -145,7 +148,7 @@ export class GuidancePlanner implements IGuidancePlanner {
     this.usage.record(data);
     const content = data.choices?.[0]?.message?.content;
     const text = Array.isArray(content) ? content.map((c: any) => c.text || '').join('') : content;
-    if (!text) throw new PlannerError('Model returned an empty reply.');
+    if (!text) throw new PlannerError(GuidancePlanner.emptyReplyMessage(data.choices?.[0]?.finish_reason, data.usage?.completion_tokens));
     return text;
   }
 
@@ -155,7 +158,7 @@ export class GuidancePlanner implements IGuidancePlanner {
       { 'x-api-key': this.cfg.apiKey || '', 'anthropic-version': '2023-06-01', ...(this.cfg.extraHeaders || {}) },
       {
         model: this.cfg.model,
-        max_tokens: 600,
+        max_tokens: GUIDANCE_MAX_OUTPUT_TOKENS,
         system: GUIDANCE_SYSTEM_PROMPT,
         messages: [
           {
@@ -171,8 +174,17 @@ export class GuidancePlanner implements IGuidancePlanner {
     );
     this.usage.record(data);
     const text = (data.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
-    if (!text) throw new PlannerError('Model returned an empty reply.');
+    if (!text) throw new PlannerError(GuidancePlanner.emptyReplyMessage(data.stop_reason === 'max_tokens' ? 'length' : data.stop_reason, data.usage?.output_tokens));
     return text;
+  }
+
+  /** Explains an empty reply; a reasoning model can spend the whole output budget before writing any text (exported for tests). */
+  public static emptyReplyMessage(finishReason: unknown, outputTokens: unknown): string {
+    if (finishReason === 'length') {
+      const used = typeof outputTokens === 'number' ? `${outputTokens} ` : '';
+      return `Model returned no text: it used all ${used}output tokens (limit ${GUIDANCE_MAX_OUTPUT_TOKENS}), probably on internal reasoning. Try again or choose a model that answers directly.`;
+    }
+    return 'Model returned an empty reply.';
   }
 
   /** Parses and validates the reply; the target must lie inside the screenshot (exported for tests). */

@@ -6,7 +6,7 @@
   <img src="assets/screenshots/web-console.png" alt="MCCA web console after a task: step timeline with screenshot previews, token and cost totals" width="600">
   <img src="assets/screenshots/xcalc-run.gif" alt="MCCA operating a real xcalc on Xvfb: 9*8 = 72" width="190">
 </p>
-<p align="center"><sub>Real captures of MCCA v0.7.0 (later releases up to v0.8.0 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
+<p align="center"><sub>Real captures of MCCA v0.7.0 (later releases up to v0.8.1 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
 
 # Mercury Computer Control Agent (MCCA)
 
@@ -17,10 +17,10 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.8.0** (new: on-screen guidance, `mcca guide`) (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
+Current release: **v0.8.1** (on-screen guidance, `mcca guide`, since v0.8.0) (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
 
 ```bash
-git clone --branch v0.8.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.8.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
@@ -81,7 +81,7 @@ irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main
 - Observation recording and replay on Linux X11 (`xinput`, `xmodmap`); replays go through the guardrails.
 - Tesseract OCR, system clipboard (xclip/xsel, wl-copy, pbcopy, PowerShell).
 - Linux Wayland controller on wlroots compositors: sway IPC for the pointer and windows, `wtype` for the keyboard, `grim` for screenshots. A live test starts a headless sway, types into two `foot` terminals (including umlauts), focuses a window by id and reads the typed text back (CI job `linux-e2e`).
-- On-screen guidance (`mcca guide`, v0.8.0) on Linux X11, checked live with `qwen/qwen3.8-27b` through OpenRouter on Xvfb with a real xcalc. A separate process played the user: it found the ring in real screen captures and clicked its centre with xdotool. "Show me how to calculate 9 times 8 in the calculator" showed 4 steps (9, *, 8, =) and ended with 72 in xcalc (5 model calls, 6,539 input + 853 output tokens, $0.0022); the German goal "Zeig mir, wie ich im Taschenrechner 7 mal 6 rechne" got German instructions and ended with 42 ($0.0025); with the user idle, MCCA made one model call and stopped at the timeout. No overlay window or process was left afterwards. A non-paid live test (`tests/live/guidance_overlay_live.test.ts`, CI job `linux-e2e`) checks on a real X server that the ring is drawn around an xcalc button, clicks pass through it to xcalc, and the helper is gone after closing.
+- On-screen guidance (`mcca guide`, v0.8.0) on Linux X11, checked live with `qwen/qwen3.8-27b` through OpenRouter on Xvfb with a real xcalc. A separate process played the user: it found the ring in real screen captures and clicked its centre with xdotool. "Show me how to calculate 9 times 8 in the calculator" showed 4 steps (9, *, 8, =) and ended with 72 in xcalc (5 model calls, 6,539 input + 853 output tokens, $0.0022); the German goal "Zeig mir, wie ich im Taschenrechner 7 mal 6 rechne" got German instructions and ended with 42 ($0.0025); with the user idle, MCCA made one model call and stopped at the timeout. No overlay window or process was left afterwards. A non-paid live test (`tests/live/guidance_overlay_live.test.ts`, CI job `linux-e2e`) checks on a real X server that the ring is drawn around an xcalc button, clicks pass through it to xcalc, and the helper is gone after closing. Also checked live (v0.8.1, same setup): guidance started from the web console API that the **Guide me** button calls (4 steps, 72 in xcalc, $0.0028), the MCP tool `mcca_guide_goal` over stdio (4 steps, 72, $0.0037; its first live run found the empty-reply bug fixed in v0.8.1), and Ctrl+Alt+Escape pressed while step 1 was shown (guidance aborted, exit code 2, overlay gone, `GUIDE_FAILED` in the audit log, MCCA exited 1.6 s after the key press).
 - Optional screenshot redaction (`MCCA_REDACT_SCREENSHOTS=1`): Tesseract reads the screenshot and card numbers, IBANs, API keys, tokens, passwords, private keys and SSNs are blacked out before the image goes to the model. Live-tested with real Tesseract on a fixture image (CI job `linux-e2e`) and with a real model (v0.7.1): a made-up `sk-or-v1-...` key shown in gedit was blacked out (`SCREENSHOT_REDACTED`, 3 areas); the model read the other lines and reported only black bars for the key line, and no part of the key appeared in its answer.
 
 </details>
@@ -265,7 +265,7 @@ npm test                      # without DISPLAY the live X11 tests are skipped w
 DISPLAY=:99 npm test          # with an X server (Xvfb) they run against real tools
 ```
 
-The suite has 248 tests, grouped by area under `tests/<area>/` (architecture, cli, guide, learning, live, mcp, os, perception, planner, runtime, safety, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the guidance overlay over xcalc (click-through checked), the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners, including the real guidance overlay helper. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
+The suite has 250 tests, grouped by area under `tests/<area>/` (architecture, cli, guide, learning, live, mcp, os, perception, planner, runtime, safety, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the guidance overlay over xcalc (click-through checked), the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners, including the real guidance overlay helper. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
 
 ## Experimental modules
 

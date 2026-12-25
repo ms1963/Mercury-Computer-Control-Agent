@@ -236,3 +236,36 @@ describe('Guidance: CLI controls', () => {
     assert.strictEqual(parseGuideCommand('hello'), null);
   });
 });
+
+describe('GuidancePlanner output budget', () => {
+  test('sends the larger budget and explains an empty reply cut off at the limit', async () => {
+    const http = await import('node:http');
+    let sent: any = null;
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        sent = JSON.parse(body);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ choices: [{ message: { content: '' }, finish_reason: 'length' }], usage: { prompt_tokens: 1000, completion_tokens: 1500 } }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    try {
+      const port = (server.address() as any).port;
+      const planner = new GuidancePlanner({ provider: 'custom', baseUrl: `http://127.0.0.1:${port}/v1/chat/completions`, model: 'm' });
+      const png = encodePng({ width: 8, height: 8, data: Buffer.alloc(8 * 8 * 4, 200) } as any);
+      await assert.rejects(
+        planner.decide({ goal: 'g', step: 1, maxSteps: 3, screenshot: png, mimeType: 'image/png', width: 8, height: 8, window: { id: '1', title: 't', bounds: { x: 0, y: 0, width: 8, height: 8 } } as any, history: [] }),
+        /used all 1500 output tokens \(limit 1500\), probably on internal reasoning/
+      );
+      assert.strictEqual(sent.max_tokens, 1500);
+    } finally {
+      server.close();
+    }
+  });
+
+  test('an empty reply that was not cut off keeps the plain message', () => {
+    assert.strictEqual(GuidancePlanner.emptyReplyMessage('stop', 3), 'Model returned an empty reply.');
+  });
+});

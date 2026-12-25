@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-25
+
+### Fixed
+- Guidance: a reply budget of 600 output tokens was too small. In a live MCP run `qwen/qwen3.8-27b` spent all 600 tokens on internal reasoning, returned no text and the guidance ended with "Model returned an empty reply" before showing a step. Guidance replies may now use 1500 output tokens (`GUIDANCE_MAX_OUTPUT_TOKENS`), and when a reply is cut off at the limit without text the error says so (OpenAI-compatible `finish_reason: length`, Anthropic `stop_reason: max_tokens`). Two new tests (250 in total), one against a local HTTP endpoint that checks the sent budget and the message.
+
+### Verified
+- Live on Linux/Xvfb with xcalc and `qwen/qwen3.8-27b` through OpenRouter, with the same simulated user as for 0.8.0:
+  - Web console: guidance started through `POST /api/task` with `"mode":"guide"` (the request the **Guide me** button sends; the served page contains the button): 4 steps, 72 in xcalc, 5 model calls, $0.002810. The browser click itself was not automated.
+  - MCP: `mcca mcp` over stdio, `initialize`, `tools/list` (lists `mcca_guide_goal`), `tools/call mcca_guide_goal`: 4 steps, 72 in xcalc, 5 calls, $0.003743 (after the fix; the run before the fix failed as described above, $0.000935).
+  - Stop hotkey: Ctrl+Alt+Escape pressed with xdotool while step 1 was shown: guidance aborted ("Emergency stop hotkey Ctrl+Alt+Escape pressed"), exit code 2, MCCA exited 1.6 s after the key press, no ring pixels and no helper process left, audit log `STOP_HOTKEY` (active) and `GUIDE_FAILED`.
+
 ## [0.8.0] - 2026-12-25
 
 ### Added
@@ -20,7 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Verified
 - Live on Linux/Xvfb with xcalc and `qwen/qwen3.8-27b` through OpenRouter; a separate process played the user (found the ring in real screen captures and clicked its centre with xdotool): "Show me how to calculate 9 times 8 in the calculator" showed 4 steps and ended with 72 in xcalc (5 model calls, 6,539 input + 853 output tokens, $0.002229); the German goal "Zeig mir, wie ich im Taschenrechner 7 mal 6 rechne" got German instructions and ended with 42 (5 calls, $0.002527); with the simulated user crashed, MCCA made 1 model call ($0.000408) and stopped at the 60 s timeout. No overlay window or process remained after any run. Total change in the OpenRouter key usage for the three runs: $0.0055.
-- Not verified: click-through and HiDPI of the overlay on a real Mac or PC (only drawn and removed on CI runners), multiple monitors (unit tests), the stop hotkey during guidance (the kill-switch path is unit-tested), web console and MCP guidance with a real model (unit and entry-point tests only).
+- Not verified at release time: click-through and HiDPI of the overlay on a real Mac or PC (only drawn and removed on CI runners), multiple monitors (unit tests), the stop hotkey during guidance, web console and MCP guidance with a real model. The last three were checked live for v0.8.1.
 
 ## [0.7.2] - 2026-12-25
 
@@ -222,7 +233,8 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
-[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.7.0...v0.7.1

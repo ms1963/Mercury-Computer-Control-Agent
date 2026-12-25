@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.8.0)
+# MCCA User & Developer Guide (v0.8.1)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)
@@ -60,6 +60,7 @@ mcca guide "Zeig mir, wie ich im Taschenrechner 7 mal 6 rechne" --steps 15 --tim
 - **Coordinates**: the model's box is mapped with the same scaling as agent clicks (HiDPI included), and the label is kept on the monitor that contains the target (`DisplayManager`).
 - **Safety**: the same goal gate (approval for risky goals), action guardrails (a step the agent mode would block is not shown; one that needs approval asks first), screenshot redaction, `MCCA_MAX_COST_USD`, step limit, audit log (`GUIDE_STARTED`, `GUIDE_STEP_SHOWN`, `GUIDE_STEP_BLOCKED`, `MODEL_USAGE`, `GUIDE_COMPLETED`/`GUIDE_FAILED`) and stop. Secrets in instruction text are redacted before display, and the model is told never to ask for or show them.
 - **Language**: the model is asked to write instructions in the language of the goal.
+- **Reply budget**: each guidance reply may use up to 1500 output tokens. If a reasoning model spends all of them without writing text, the step fails with a message that says so (since v0.8.1; before, the limit was 600 and the message was only "empty reply").
 - **Other entry points**: web console button **Guide me** (with Next step / Repeat / End guidance), `POST /api/task` with `"mode":"guide"` and `POST /api/guide/command` (`{"cmd":"next"|"repeat"|"quit"}`), MCP tool `mcca_guide_goal`, and `agent.guide(goal, {maxSteps, stepTimeoutMs, onEvent})` / `agent.guideCommand('next')` in TypeScript.
 
 ## 3. Web console
