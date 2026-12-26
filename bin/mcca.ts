@@ -20,7 +20,7 @@ function printUsage(): void {
 Usage:
   mcca setup                         # Interactive provider setup wizard (writes ~/.mcca/config.json + .env)
   mcca setup --provider P [--key K] [--model M] [--base-url U] [--lang en|de]   # Non-interactive setup
-  mcca doctor [--online]             # Check desktop access, tools and configuration (--online: test the model)
+  mcca doctor [--online|--no-model]  # Check desktop access, tools and configuration (--online: test the model; --no-model: skip it, e.g. in CI)
   mcca run "<goal>" [--steps N] [--target <path>]
                                      # Let the configured model operate the real desktop
   mcca guide "<goal>" [--steps N] [--timeout S]

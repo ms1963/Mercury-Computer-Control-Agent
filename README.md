@@ -6,7 +6,7 @@
   <img src="assets/screenshots/web-console.png" alt="MCCA web console after a task: step timeline with screenshot previews, token and cost totals" width="600">
   <img src="assets/screenshots/xcalc-run.gif" alt="MCCA operating a real xcalc on Xvfb: 9*8 = 72" width="190">
 </p>
-<p align="center"><sub>Real captures of MCCA v0.7.0 (later releases up to v0.8.4 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
+<p align="center"><sub>Real captures of MCCA v0.7.0 (later releases up to v0.8.5 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
 
 # Mercury Computer Control Agent (MCCA)
 
@@ -17,10 +17,10 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.8.4** (one automatic retry after an unusable model reply; `MCCA_MAX_OUTPUT_TOKENS` since v0.8.3; on-screen guidance `mcca guide` since v0.8.0) (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
+Current release: **v0.8.5** (`mcca doctor --no-model`, CI actions on Node 24; one automatic retry after an unusable model reply since v0.8.4; on-screen guidance `mcca guide` since v0.8.0) (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
 
 ```bash
-git clone --branch v0.8.4 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.8.5 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts setup     # choose a model provider
@@ -144,7 +144,7 @@ Node.js **22.13 or newer** on all systems (MCCA runs TypeScript directly with `-
 
 Debian/Ubuntu: `sudo apt install xdotool imagemagick xinput x11-xserver-utils tesseract-ocr xclip xvfb` (X11) or `sudo apt install grim wtype wl-clipboard` (sway)
 
-Run `mcca doctor` after installing; it checks the desktop, a real screenshot, the tools, the model configuration, the launch allow-list, screenshot redaction, the cost settings and the audit log (`--online` also sends one short request to the model).
+Run `mcca doctor` after installing; it checks the desktop, a real screenshot, the tools, the model configuration, the launch allow-list, screenshot redaction, the cost settings and the audit log (`--online` also sends one short request to the model; `--no-model` skips the model checks and shows them as a warning, for machines without an API key such as CI).
 
 ## Model providers
 
@@ -170,7 +170,7 @@ With the installer the command is `mcca`; from a clone use `node --experimental-
 | Command | Purpose |
 |---|---|
 | `mcca setup [--provider P --key K --model M --base-url U --lang en\|de]` | Provider wizard (interactive without flags) |
-| `mcca doctor [--online]` | Check desktop access, tools, configuration, audit log |
+| `mcca doctor [--online\|--no-model]` | Check desktop access, tools, configuration, audit log |
 | `mcca run "<goal>" [--steps N] [--target <path>]` (or `mcca "<goal>"`) | Let the model operate the real desktop |
 | `mcca guide "<goal>" [--steps N] [--timeout S]` | On-screen guidance: MCCA highlights each step, you perform it (no input from MCCA) |
 | `mcca demo [--steps N]` | Real demo: the model opens a calculator and computes 6*7 |
@@ -267,7 +267,7 @@ npm test                      # without DISPLAY the live X11 tests are skipped w
 DISPLAY=:99 npm test          # with an X server (Xvfb) they run against real tools
 ```
 
-The suite has 272 tests, grouped by area under `tests/<area>/` (architecture, cli, guide, learning, live, mcp, os, perception, planner, runtime, safety, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the guidance overlay over xcalc (click-through checked), the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners, including the real guidance overlay helper. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
+The suite has 275 tests, grouped by area under `tests/<area>/` (architecture, cli, guide, learning, live, mcp, os, perception, planner, runtime, safety, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the guidance overlay over xcalc (click-through checked), the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners, including the real guidance overlay helper and `mcca doctor --no-model` (every check except the model must pass; CI has no API key). The workflows use `actions/checkout@v7`, `actions/setup-node@v7` and `softprops/action-gh-release@v3`, which run on GitHub's Node 24 action runtime. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
 
 ## Experimental modules
 

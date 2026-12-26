@@ -216,14 +216,17 @@ function checkAudit(): DoctorCheck {
   }
 }
 
-export async function runDoctor(online: boolean): Promise<DoctorCheck[]> {
+/** Shown instead of the model checks with --no-model: visible as a warning, never a silent pass. */
+export const MODEL_SKIPPED: DoctorCheck = { name: 'Model', status: 'warn', detail: 'not checked (--no-model); goals need a model provider, run "mcca setup"' };
+
+export async function runDoctor(online: boolean, skipModel = false): Promise<DoctorCheck[]> {
   const [major, minor] = process.versions.node.split('.').map(Number);
   // node:sqlite is available without a flag from 22.13 (and 23.4); TypeScript stripping from 22.6.
   const nodeOk = major >= 24 || (major === 22 && minor >= 13) || (major === 23 && minor >= 4);
   return [
     { name: 'Node.js', status: nodeOk ? 'ok' : 'fail', detail: `${process.versions.node}${nodeOk ? '' : ', 22.13 or newer is required (node:sqlite)'}` },
     ...(await checkDesktop()),
-    ...(await checkModel(loadConfig(), online)),
+    ...(skipModel ? [MODEL_SKIPPED] : await checkModel(loadConfig(), online)),
     ...(await checkOptionalTools()),
     await checkStopHotkey(),
     await checkGuidanceOverlay(),
@@ -235,9 +238,17 @@ export async function runDoctor(online: boolean): Promise<DoctorCheck[]> {
   ];
 }
 
-/** mcca doctor [--online] [--json]: checks everything a goal needs before the first run. */
+/**
+ * mcca doctor [--online] [--no-model] [--json]: checks everything a goal needs before the first run.
+ * --no-model skips the model checks (for CI machines and desktop checks without an API key); it cannot be combined with --online.
+ */
 export async function cmdDoctor(cli: CliArgs): Promise<void> {
-  const checks = await runDoctor(cli.has('--online'));
+  if (cli.has('--no-model') && cli.has('--online')) {
+    console.error('mcca doctor: --online tests the model and --no-model skips it; use one of them.');
+    process.exitCode = 2;
+    return;
+  }
+  const checks = await runDoctor(cli.has('--online'), cli.has('--no-model'));
   const failed = checks.filter((c) => c.status === 'fail').length;
   if (cli.has('--json')) console.log(JSON.stringify({ ok: failed === 0, checks }, null, 2));
   else {

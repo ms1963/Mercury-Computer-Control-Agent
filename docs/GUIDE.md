@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.8.4)
+# MCCA User & Developer Guide (v0.8.5)
 
 ## Contents
 1. [Execution loop](#1-execution-loop)
@@ -39,6 +39,8 @@ mcca run "Write a short letter" --target ~/Documents/letter.txt
 `MCCA_AGENT_MODE` selects the planner: `auto` (native computer-use API for Anthropic/OpenAI when available, otherwise JSON), `computer-use` or `json`. The planner can click, drag, scroll, type, press keys, wait and start programs by name (JSON planner: `launch` action; Anthropic/OpenAI computer-use planners: the extra `launch_app` tool, offered next to the vendor computer tool). Program starts go through the launch guardrails described in section 7.
 
 At the end of a task MCCA prints the model usage, e.g. `Model usage: 3 model calls, 6,589 input + 373 output tokens, cost $0.0169` (from a live xcalc run through OpenRouter). Tokens come from the provider's usage fields. The cost is the one the provider reports (OpenRouter `usage.cost`), or is computed from `MCCA_PRICE_INPUT_PER_MTOK` / `MCCA_PRICE_OUTPUT_PER_MTOK` (USD per million tokens); otherwise it says `cost unknown`. See the cost limit in section 7.
+
+Before the first task, `mcca doctor` checks the desktop, a real screenshot, the tools and the configuration; `--online` also sends one short request to the model, and `--no-model` skips the model checks (listed as a warning, never as a pass) for machines without an API key such as CI. Any failing check makes the command exit with 1; `--online` and `--no-model` together exit with 2.
 
 ## 2a. On-screen guidance (`mcca guide`)
 

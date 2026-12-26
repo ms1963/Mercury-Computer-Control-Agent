@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA Installation Guide (v0.8.4)
+# MCCA Installation Guide (v0.8.5)
 
 ## 1. Requirements
 
@@ -47,7 +47,7 @@ The installer checks Node.js, clones (or updates) the repository in `~/.mcca/rep
 ### Option B: clone a release
 
 ```bash
-git clone --branch v0.8.4 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.8.5 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install
 alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
@@ -55,7 +55,7 @@ alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
 
 ### Option C: release archive
 
-Download `mcca-v0.8.4-unix.tar.gz` (Linux/macOS) or `mcca-v0.8.4-windows.zip` (Windows) from the [v0.8.4 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.8.4) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.8.4.zip` contains the full repository including tests.
+Download `mcca-v0.8.5-unix.tar.gz` (Linux/macOS) or `mcca-v0.8.5-windows.zip` (Windows) from the [v0.8.5 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.8.5) and check it against `SHA256SUMS.txt`. The archives unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run it (`npm install` only adds the development tools for type checking and linting). `mcca-project-v0.8.5.zip` contains the full repository including tests.
 
 ## 3. Configure a model
 
@@ -72,6 +72,7 @@ This writes `~/.mcca/config.json` and `~/.mcca/.env` (both 0600). Local servers 
 ```bash
 mcca doctor            # desktop, real screenshot, tools, configuration, guide overlay, launch list, redaction, cost settings, audit log
 mcca doctor --online   # additionally sends one short request to the model
+mcca doctor --no-model # skips the model checks (shown as a warning), e.g. on a CI machine without an API key
 mcca demo              # the model opens a calculator and computes 6*7 on your desktop
 mcca guide "Show me how to calculate 9 times 8 in the calculator"   # MCCA highlights each step, you click
 ```

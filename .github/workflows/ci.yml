@@ -23,10 +23,10 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
 
@@ -51,10 +51,10 @@ jobs:
       MCCA_REQUIRE_LIVE_X11: '1'
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22.x
 
@@ -125,19 +125,19 @@ jobs:
       MCCA_LIVE_DESKTOP: '1'
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22.x
 
       - name: Install Dependencies
         run: npm install --no-audit
 
-      - name: mcca doctor (real controller)
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning bin/mcca.ts doctor
-        continue-on-error: true
+      # CI has no model provider (no API key), so the model check is skipped explicitly; every other check must pass.
+      - name: mcca doctor (real controller, no model)
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning bin/mcca.ts doctor --no-model
 
       - name: Live desktop test (must run, not skip)
         shell: bash

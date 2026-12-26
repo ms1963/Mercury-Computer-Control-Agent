@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-26
+
+### Added
+- `mcca doctor --no-model`: skips the model checks and lists "Model" as a warning ("not checked (--no-model)"), never as a pass. All other checks run as before and still fail the command. Combining it with `--online` is rejected with exit code 2. For machines without an API key, such as CI.
+
+### Changed
+- CI job `desktop-live` (macOS and Windows) runs `mcca doctor --no-model` without `continue-on-error`. Before, the step ran plain `mcca doctor`, always failed on the missing model provider (CI has no API key) and was ignored, which showed a red "Process completed with exit code 1" annotation on green runs and would also have hidden real desktop or screenshot failures. A failing doctor check now fails the job.
+- GitHub Actions moved from the deprecated Node 20 action runtime to Node 24: `actions/checkout@v4` -> `@v7`, `actions/setup-node@v4` -> `@v7` (CI and release), `softprops/action-gh-release@v2` -> `@v3` (release). This removes the "Node.js 20 is deprecated" warning from every job. Inputs used by the workflows are unchanged in the new major versions; `setup-node` caching stays off because `package.json` has no `packageManager` field.
+- Tests: 3 new (275 in total) in `tests/cli/doctor_no_model.test.ts`, running the real CLI.
+
 ## [0.8.4] - 2026-12-26
 
 ### Added
@@ -273,7 +283,8 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
-[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.4...HEAD
+[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.5...HEAD
+[0.8.5]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.1...v0.8.2
