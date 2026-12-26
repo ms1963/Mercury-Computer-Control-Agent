@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-26
+
+### Added
+- One automatic retry after an unusable model reply (JSON planner and guidance mode). A reply that arrived complete but cannot be used (empty or whitespace only, no JSON object, malformed or unterminated JSON, an invalid action such as 'Action field "x" must be a number', status "continue" without actions, a guidance step without instruction or target box) is sent again once in the same step, with a short note appended to the user message: "Your previous reply could not be used: <reason> ... Reply again with ONE valid JSON object". If the second reply is usable the task continues; otherwise the step fails with "... (also after one automatic retry; the first reply failed with: ...)".
+- Not retried: replies cut off at `MCCA_MAX_OUTPUT_TOKENS` (the same limit would cut them off again; the v0.8.3 message stays), HTTP and network errors, and the native Anthropic/OpenAI computer-use planners (structured tool calls).
+- Each retry is visible: a step event ("the model reply could not be used (...); asked the model once more") in the CLI, web console and MCP progress, and a signed `MODEL_REPLY_RETRY` audit entry with the reason. Both calls are booked as `MODEL_USAGE`; `MCCA_MAX_COST_USD` is checked after the step, so one step can cost up to two calls.
+- Code: `src/planner/ReplyRetry.ts` (`decideWithOneRetry`, `MalformedReplyError`), used by `VLMActionPlanner` and `GuidancePlanner`; optional `drainRetries()` on the planner interfaces, logged by `ExecutionLoop` and `GuidanceLoop`.
+- Tests: 11 new (272 in total) in `tests/planner/reply_retry.test.ts`: retry with note for empty, no-JSON, invalid-field and Anthropic replies; second failure names both attempts and makes no third call; no retry for good replies, cut-off replies, HTTP errors and non-planner errors; guidance retry; and an `ExecutionLoop` run that checks the audit entry, the event, two `MODEL_USAGE` entries and the intact signature chain.
+
+### Verified
+- Live through OpenRouter on Linux/Xvfb with xcalc, goal "In the open xcalc, compute ... with the mouse", every result read back from xcalc:
+  - `qwen/qwen3.8-27b` (default): 8 of 8. 47*23 = 1081 six times (3-7 steps, 4.8-9.8 s), 9*8 = 72 (5 steps), 123+456 = 579 (9 steps); $0.0011-0.0037 per run. One retry in one run (step 6, a reply without a JSON object); the retry's reply was usable and the task completed. The v0.8.3 failure was this kind of reply.
+  - `qwen/qwen4-35b-a3b`: 4 of 4 (47*23 = 1081, 4-13 steps, 6.5-29.9 s, $0.0007-0.0023). Three retries in two runs (the model wrote its reasoning as plain text without JSON); each retry's reply was usable.
+  - No retry fired in guidance mode during these checks; guidance retry is covered by tests only.
+
 ## [0.8.3] - 2026-12-26
 
 ### Added
@@ -258,7 +273,8 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
-[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.0...v0.8.1

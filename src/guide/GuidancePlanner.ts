@@ -3,7 +3,8 @@ import { canonicalProvider, modelEndpoint, providerPreset } from '../config/Prov
 import { PlannerError } from '../planner/IActionPlanner.ts';
 import { extractJsonObject, postJson, type HttpOptions } from '../planner/ModelHttp.ts';
 import { reportsCost, UsageRecorder, type ModelUsage } from '../planner/UsageMeter.ts';
-import { cutOffMessage, DEFAULT_MAX_OUTPUT_TOKENS, maxOutputTokensFromEnv, wasCutOff } from '../planner/OutputTokens.ts';
+import { DEFAULT_MAX_OUTPUT_TOKENS, maxOutputTokensFromEnv, wasCutOff } from '../planner/OutputTokens.ts';
+import { decideWithOneRetry, type RawReply } from '../planner/ReplyRetry.ts';
 import type { WindowInfo } from '../types/perception.ts';
 import type { ModelTarget } from './GuidanceGeometry.ts';
 
@@ -44,6 +45,8 @@ export interface IGuidancePlanner {
   reset?(goal: string): void;
   decide(obs: GuidanceObservation): Promise<GuidanceDecision>;
   drainUsage?(): Array<ModelUsage | null>;
+  /** Reasons of automatic retries after unusable replies since the last drain. */
+  drainRetries?(): string[];
 }
 
 export const GUIDANCE_SYSTEM_PROMPT = `You are MCCA in GUIDANCE mode. You do NOT operate the computer. A human performs every step;
@@ -85,6 +88,7 @@ export class GuidancePlanner implements IGuidancePlanner {
   public readonly name: string;
   private readonly cfg: GuidancePlannerConfig;
   private readonly usage = new UsageRecorder();
+  private retries: string[] = [];
 
   constructor(cfg: GuidancePlannerConfig) {
     this.cfg = cfg;
@@ -97,6 +101,12 @@ export class GuidancePlanner implements IGuidancePlanner {
 
   public drainUsage(): Array<ModelUsage | null> {
     return this.usage.drain();
+  }
+
+  public drainRetries(): string[] {
+    const r = this.retries;
+    this.retries = [];
+    return r;
   }
 
   public static userText(obs: GuidanceObservation): string {
@@ -117,20 +127,19 @@ export class GuidancePlanner implements IGuidancePlanner {
   public async decide(obs: GuidanceObservation): Promise<GuidanceDecision> {
     if (!obs.mimeType.startsWith('image/')) throw new PlannerError('Guidance needs a real screenshot.');
     const b64 = obs.screenshot.toString('base64');
-    const reply = this.cfg.provider === 'anthropic' ? await this.callAnthropic(obs, b64) : await this.callChat(obs, b64);
-    try {
-      return GuidancePlanner.parseReply(reply.text, obs.width, obs.height);
-    } catch (err) {
-      if (reply.cutOff) throw new PlannerError(cutOffMessage(this.maxOutputTokens, reply.data, true));
-      throw err;
-    }
+    return decideWithOneRetry(
+      (note) => (this.cfg.provider === 'anthropic' ? this.callAnthropic(obs, b64, note) : this.callChat(obs, b64, note)),
+      (text) => GuidancePlanner.parseReply(text, obs.width, obs.height),
+      this.maxOutputTokens,
+      (reason) => this.retries.push(reason)
+    );
   }
 
   public get maxOutputTokens(): number {
     return this.cfg.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
   }
 
-  private async callChat(obs: GuidanceObservation, b64: string): Promise<{ text: string; cutOff: boolean; data: any }> {
+  private async callChat(obs: GuidanceObservation, b64: string, note?: string): Promise<RawReply> {
     const headers: Record<string, string> = { ...(this.cfg.extraHeaders || {}) };
     if (this.cfg.apiKey) headers.Authorization = `Bearer ${this.cfg.apiKey}`;
     const data = await postJson(
@@ -146,7 +155,7 @@ export class GuidancePlanner implements IGuidancePlanner {
           {
             role: 'user',
             content: [
-              { type: 'text', text: GuidancePlanner.userText(obs) },
+              { type: 'text', text: note ? `${GuidancePlanner.userText(obs)}\n\n${note}` : GuidancePlanner.userText(obs) },
               { type: 'image_url', image_url: { url: `data:${obs.mimeType};base64,${b64}` } },
             ],
           },
@@ -157,11 +166,10 @@ export class GuidancePlanner implements IGuidancePlanner {
     this.usage.record(data);
     const content = data.choices?.[0]?.message?.content;
     const text = Array.isArray(content) ? content.map((c: any) => c.text || '').join('') : content;
-    if (!text) throw new PlannerError(wasCutOff(data) ? cutOffMessage(this.maxOutputTokens, data, false) : 'Model returned an empty reply.');
-    return { text, cutOff: wasCutOff(data), data };
+    return { text: text || '', cutOff: wasCutOff(data), data };
   }
 
-  private async callAnthropic(obs: GuidanceObservation, b64: string): Promise<{ text: string; cutOff: boolean; data: any }> {
+  private async callAnthropic(obs: GuidanceObservation, b64: string, note?: string): Promise<RawReply> {
     const data = await postJson(
       this.cfg.baseUrl,
       { 'x-api-key': this.cfg.apiKey || '', 'anthropic-version': '2023-06-01', ...(this.cfg.extraHeaders || {}) },
@@ -174,7 +182,7 @@ export class GuidancePlanner implements IGuidancePlanner {
             role: 'user',
             content: [
               { type: 'image', source: { type: 'base64', media_type: obs.mimeType, data: b64 } },
-              { type: 'text', text: GuidancePlanner.userText(obs) },
+              { type: 'text', text: note ? `${GuidancePlanner.userText(obs)}\n\n${note}` : GuidancePlanner.userText(obs) },
             ],
           },
         ],
@@ -183,8 +191,7 @@ export class GuidancePlanner implements IGuidancePlanner {
     );
     this.usage.record(data);
     const text = (data.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
-    if (!text) throw new PlannerError(wasCutOff(data) ? cutOffMessage(this.maxOutputTokens, data, false) : 'Model returned an empty reply.');
-    return { text, cutOff: wasCutOff(data), data };
+    return { text: text || '', cutOff: wasCutOff(data), data };
   }
 
   /** Parses and validates the reply; the target must lie inside the screenshot (exported for tests). */

@@ -4,7 +4,8 @@ import { type IActionPlanner, type PlannerDecision, type PlannerObservation, Pla
 import { extractJsonObject, postJson, type HttpOptions } from './ModelHttp.ts';
 import { reportsCost, UsageRecorder, type ModelUsage } from './UsageMeter.ts';
 import { splitCombo } from '../os/native/KeyMap.ts';
-import { cutOffMessage, DEFAULT_MAX_OUTPUT_TOKENS, wasCutOff } from './OutputTokens.ts';
+import { DEFAULT_MAX_OUTPUT_TOKENS, wasCutOff } from './OutputTokens.ts';
+import { decideWithOneRetry, type RawReply } from './ReplyRetry.ts';
 
 export interface VLMActionPlannerConfig extends HttpOptions {
   /** 'anthropic' uses the Messages API; every other provider uses an OpenAI-compatible /chat/completions endpoint. */
@@ -54,6 +55,7 @@ Rules:
  */
 export class VLMActionPlanner implements IActionPlanner {
   private readonly usage = new UsageRecorder();
+  private retries: string[] = [];
   public get reportsCost(): boolean {
     return reportsCost(this.cfg.baseUrl);
   }
@@ -88,26 +90,31 @@ export class VLMActionPlanner implements IActionPlanner {
     return this.usage.drain();
   }
 
+  /** Reasons of the automatic retries since the last drain (one per unusable reply). */
+  public drainRetries(): string[] {
+    const r = this.retries;
+    this.retries = [];
+    return r;
+  }
+
   public async decide(obs: PlannerObservation): Promise<PlannerDecision> {
     if (!obs.mimeType.startsWith('image/')) {
       throw new PlannerError('The vision planner needs a real screenshot; simulated desktops only work with the scripted demo planner.');
     }
     const b64 = obs.screenshot.toString('base64');
-    const reply = this.cfg.provider === 'anthropic' ? await this.callAnthropic(obs, b64) : await this.callChat(obs, b64);
-    try {
-      return VLMActionPlanner.parseReply(reply.text, this.cfg.maxActionsPerStep ?? 5);
-    } catch (err) {
-      // A reply that stopped at the output limit is usually unparseable JSON: say why instead of "unterminated JSON".
-      if (reply.cutOff) throw new PlannerError(cutOffMessage(this.maxOutputTokens, reply.data, true));
-      throw err;
-    }
+    return decideWithOneRetry(
+      (note) => (this.cfg.provider === 'anthropic' ? this.callAnthropic(obs, b64, note) : this.callChat(obs, b64, note)),
+      (text) => VLMActionPlanner.parseReply(text, this.cfg.maxActionsPerStep ?? 5),
+      this.maxOutputTokens,
+      (reason) => this.retries.push(reason)
+    );
   }
 
   public get maxOutputTokens(): number {
     return this.cfg.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
   }
 
-  private async callChat(obs: PlannerObservation, b64: string): Promise<{ text: string; cutOff: boolean; data: any }> {
+  private async callChat(obs: PlannerObservation, b64: string, note?: string): Promise<RawReply> {
     const headers: Record<string, string> = { ...(this.cfg.extraHeaders || {}) };
     if (this.cfg.apiKey) headers.Authorization = `Bearer ${this.cfg.apiKey}`;
     const data = await postJson(
@@ -123,7 +130,7 @@ export class VLMActionPlanner implements IActionPlanner {
           {
             role: 'user',
             content: [
-              { type: 'text', text: this.userText(obs) },
+              { type: 'text', text: note ? `${this.userText(obs)}\n\n${note}` : this.userText(obs) },
               { type: 'image_url', image_url: { url: `data:${obs.mimeType};base64,${b64}` } },
             ],
           },
@@ -134,11 +141,10 @@ export class VLMActionPlanner implements IActionPlanner {
     this.usage.record(data);
     const content = data.choices?.[0]?.message?.content;
     const text = Array.isArray(content) ? content.map((c: any) => c.text || '').join('') : content;
-    if (!text) throw new PlannerError(wasCutOff(data) ? cutOffMessage(this.maxOutputTokens, data, false) : 'Model returned an empty reply.');
-    return { text, cutOff: wasCutOff(data), data };
+    return { text: text || '', cutOff: wasCutOff(data), data };
   }
 
-  private async callAnthropic(obs: PlannerObservation, b64: string): Promise<{ text: string; cutOff: boolean; data: any }> {
+  private async callAnthropic(obs: PlannerObservation, b64: string, note?: string): Promise<RawReply> {
     const data = await postJson(
       this.cfg.baseUrl,
       { 'x-api-key': this.cfg.apiKey || '', 'anthropic-version': '2023-06-01', ...(this.cfg.extraHeaders || {}) },
@@ -151,7 +157,7 @@ export class VLMActionPlanner implements IActionPlanner {
             role: 'user',
             content: [
               { type: 'image', source: { type: 'base64', media_type: obs.mimeType, data: b64 } },
-              { type: 'text', text: this.userText(obs) },
+              { type: 'text', text: note ? `${this.userText(obs)}\n\n${note}` : this.userText(obs) },
             ],
           },
         ],
@@ -160,8 +166,7 @@ export class VLMActionPlanner implements IActionPlanner {
     );
     this.usage.record(data);
     const text = (data.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
-    if (!text) throw new PlannerError(wasCutOff(data) ? cutOffMessage(this.maxOutputTokens, data, false) : 'Model returned an empty reply.');
-    return { text, cutOff: wasCutOff(data), data };
+    return { text: text || '', cutOff: wasCutOff(data), data };
   }
 
   /** Parses and validates the model's JSON reply (exported for tests). */

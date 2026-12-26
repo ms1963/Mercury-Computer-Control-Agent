@@ -191,6 +191,10 @@ export class GuidanceLoop {
       return finish(false, `MCCA_MAX_COST_USD is set, but the cost of ${planner.name} calls cannot be determined. Set MCCA_PRICE_INPUT_PER_MTOK / MCCA_PRICE_OUTPUT_PER_MTOK or remove the limit.`, 0, { costLimited: true });
     }
     const account = (iteration: number): string | null => {
+      for (const reason of planner.drainRetries?.() ?? []) {
+        this.audit.log('MODEL_REPLY_RETRY', { taskId: context.taskId, iteration, reason: reason.slice(0, 300) });
+        emit({ eventType: 'MILESTONE', description: `Step ${iteration}: the model reply could not be used (${reason.slice(0, 160)}); asked the model once more.` });
+      }
       const records = planner.drainUsage?.() ?? [];
       if (records.length === 0) return null;
       for (const raw of records) {

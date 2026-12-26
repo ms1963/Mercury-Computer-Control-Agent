@@ -55,6 +55,8 @@ export interface IActionPlanner {
   decide(observation: PlannerObservation): Promise<PlannerDecision>;
   /** Usage of the model calls made since the last drain (null entries: the response had no usage fields). */
   drainUsage?(): Array<ModelUsage | null>;
+  /** Reasons of automatic retries after unusable model replies since the last drain (one retry per step at most). */
+  drainRetries?(): string[];
 }
 
 export class PlannerError extends Error {
