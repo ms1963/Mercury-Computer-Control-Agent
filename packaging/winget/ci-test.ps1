@@ -116,7 +116,8 @@ if ($LASTEXITCODE -eq 0) { throw 'an unknown command returned exit code 0 throug
 Write-Host "Exit codes pass through the launcher (unknown command -> $LASTEXITCODE)"
 
 Step 'winget uninstall'
-Invoke-Native 'winget uninstall' { winget uninstall --id ms1963.MCCA --disable-interactivity --accept-source-agreements }
+# A package installed from a local manifest is not linked to a winget source, so it is uninstalled through the same manifest.
+Invoke-Native 'winget uninstall' { winget uninstall --manifest $manifests[$NewVersion] --disable-interactivity --accept-source-agreements }
 Update-SessionPath
 if (Test-Path $PackageDir) { throw "package folder still there: $PackageDir" }
 if (Get-Command mcca -ErrorAction SilentlyContinue) { throw 'mcca is still on PATH' }
