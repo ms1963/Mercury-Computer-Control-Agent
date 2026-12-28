@@ -56,7 +56,7 @@ jobs:
 
           # 4. Installable package for install.sh / install.ps1 (the same tarball that is published to npm)
           (cd dist/npm && npm pack --pack-destination ../release >/dev/null)
-          mv "dist/release/mcca-${VERSION}.tgz" "dist/release/mcca-${GITHUB_REF_NAME}-package.tgz"
+          mv "dist/release/ms1963-mcca-${VERSION}.tgz" "dist/release/mcca-${GITHUB_REF_NAME}-package.tgz"
           tar -tzf "dist/release/mcca-${GITHUB_REF_NAME}-package.tgz" | grep -qx 'package/bin/mcca.js'
 
           # 5. SHA-256 checksums
@@ -119,17 +119,17 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           TGZ="mcca-${GITHUB_REF_NAME}-package.tgz"
-          if npm view "mcca@${VERSION}" version >/dev/null 2>&1; then
-            echo "mcca@${VERSION} is already on npm; nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
+          if npm view "@ms1963/mcca@${VERSION}" version >/dev/null 2>&1; then
+            echo "@ms1963/mcca@${VERSION} is already on npm; nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           npm publish "./${TGZ}" --access public
-          echo "Published mcca@${VERSION}: https://www.npmjs.com/package/mcca/v/${VERSION}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Published @ms1963/mcca@${VERSION}: https://www.npmjs.com/package/@ms1963/mcca/v/${VERSION}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Report a failed npm publish
         if: steps.publish.outcome == 'failure'
         run: |
-          MSG="npm publish of mcca@${GITHUB_REF_NAME#v} failed. The GitHub release is complete. Most likely the npm trusted publisher is not set up yet: on npmjs.com open package mcca -> Settings -> Trusted publisher -> GitHub Actions and enter owner ms1963, repository Mercury-Computer-Control-Agent, workflow release.yml (no environment), then re-run this job or publish manually."
+          MSG="npm publish of @ms1963/mcca@${GITHUB_REF_NAME#v} failed. The GitHub release is complete. Most likely the npm trusted publisher is not set up yet: on npmjs.com open package @ms1963/mcca -> Settings -> Trusted publisher -> GitHub Actions and enter owner ms1963, repository Mercury-Computer-Control-Agent, workflow release.yml (no environment), then re-run this job or publish manually."
           echo "::warning title=npm publish skipped::${MSG}"
           echo "### npm publish failed" >> "$GITHUB_STEP_SUMMARY"
           echo "${MSG}" >> "$GITHUB_STEP_SUMMARY"

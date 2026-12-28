@@ -223,7 +223,7 @@ jobs:
           V="$(node -p "require('./package.json').version")"
           mkdir -p "$RUNNER_TEMP/rel"
           (cd dist/npm && npm pack --pack-destination "$RUNNER_TEMP/rel")
-          mv "$RUNNER_TEMP/rel/mcca-$V.tgz" "$RUNNER_TEMP/rel/mcca-v$V-package.tgz"
+          mv "$RUNNER_TEMP/rel/ms1963-mcca-$V.tgz" "$RUNNER_TEMP/rel/mcca-v$V-package.tgz"
           cd "$RUNNER_TEMP/rel"
           if command -v sha256sum >/dev/null; then sha256sum ./*.tgz | sed 's# \./# #' > SHA256SUMS.txt; else shasum -a 256 ./*.tgz | sed 's# \./# #' > SHA256SUMS.txt; fi
           cat SHA256SUMS.txt
@@ -289,7 +289,7 @@ jobs:
           REL="$RUNNER_TEMP/rel"
           mkdir -p "$REL"
           (cd dist/npm && npm pack --pack-destination "$REL")
-          mv "$REL/mcca-$V.tgz" "$REL/mcca-v$V-package.tgz"
+          mv "$REL/ms1963-mcca-$V.tgz" "$REL/mcca-v$V-package.tgz"
           cd "$REL" && sha256sum ./*.tgz | sed 's# \./# #; s# \*\./# #' > SHA256SUMS.txt
           cat SHA256SUMS.txt
 

@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-28
+
+### Changed
+- The npm package is now called **`@ms1963/mcca`**: npm refused the unscoped name `mcca` as too similar to existing packages (`mcp1`, `mocha`), so v0.9.0 was never published to npm. Install with `npm install -g @ms1963/mcca` or run `npx @ms1963/mcca start`; the command is still `mcca`. `mcca mcp install` after npx now writes `npx -y @ms1963/mcca@<version> mcp`. The release workflow publishes and checks `@ms1963/mcca`; `npm run pack:npm` still writes `dist/mcca-<version>.tgz`, and the release asset is still `mcca-vX-package.tgz`. The one-line installers are unchanged (they use the release asset, not npm).
+- README, docs/INSTALL.md, docs/GUIDE.md and docs/MERCURY_INTEGRATION.md use the new package name.
+
 ## [0.9.0] - 2026-12-28
 
 Easy installation: MCCA can now be installed with one command on a machine without Node.js, from npm, and set up in the browser.
@@ -306,7 +312,8 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
-[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.5...v0.9.0
 [0.8.5]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.3...v0.8.4

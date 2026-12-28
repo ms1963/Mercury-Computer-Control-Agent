@@ -6,7 +6,7 @@
   <img src="assets/screenshots/web-console.png" alt="MCCA web console after a task: step timeline with screenshot previews, token and cost totals" width="600">
   <img src="assets/screenshots/xcalc-run.gif" alt="MCCA operating a real xcalc on Xvfb: 9*8 = 72" width="190">
 </p>
-<p align="center"><sub>Real captures of MCCA v0.7.0 (later releases up to v0.9.0 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
+<p align="center"><sub>Real captures of MCCA v0.7.0 (later releases up to v0.9.1 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
 
 # Mercury Computer Control Agent (MCCA)
 
@@ -17,7 +17,7 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.9.0** (easy installation: npm package `mcca`, one-line installers that need nothing preinstalled, guided browser first run `mcca start`; `mcca doctor --no-model` since v0.8.5; on-screen guidance `mcca guide` since v0.8.0) (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
+Current release: **v0.9.1** (npm package renamed to `@ms1963/mcca`, the command stays `mcca`; since v0.9.0 easy installation: one-line installers that need nothing preinstalled, guided browser first run `mcca start`; `mcca doctor --no-model` since v0.8.5; on-screen guidance `mcca guide` since v0.8.0) (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
 
 ### Quick start
 
@@ -38,13 +38,13 @@ Then run `mcca start`. It opens a local page in your browser that walks you thro
 With Node.js 22.13 or newer already installed, npm works too:
 
 ```bash
-npm install -g mcca && mcca start      # or without installing: npx mcca start
+npm install -g @ms1963/mcca && mcca start      # or without installing: npx @ms1963/mcca start
 ```
 
 From a clone (developers):
 
 ```bash
-git clone --branch v0.9.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.9.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts start     # or: setup, doctor, run "Open the calculator and compute 9*8"
@@ -76,7 +76,7 @@ node --experimental-strip-types bin/mcca.ts start     # or: setup, doctor, run "
 
 ## Project status
 
-**Limitations at a glance:** Linux X11 and sway (Wayland) are tested live. The v0.9.0 installers and the npm package are run on Linux, macOS and Windows CI runners (including a machine without Node and an upgrade from an old git install), and `install.sh` and `mcca start` were also run live on Linux; neither installer has been run on a personal Mac or Windows PC. Windows and macOS pass a smoke test on GitHub-hosted CI runners only, not on a personal desktop. Checked live through OpenRouter (`anthropic/claude-sonnet-5.6`) after the v0.7.0 and v0.7.1 tags: model-driven tasks, token/cost tracking and the cost limit, the model starting programs (allow-listed, approved and denied in the web console), screenshot redaction, the stop hotkey and the Ctrl+Alt+Delete block. On-screen guidance (v0.8.0) is checked live on X11 only; its overlay is drawn and removed on the macOS and Windows CI runners, but click-through there is not verified, and Wayland is not supported. Not verified live: the direct Anthropic/OpenAI computer-use APIs, the Wayland `ydotool` backend, real audio devices, the Docker image and DuckDuckGo search. Details below and in [Known limitations](#known-limitations).
+**Limitations at a glance:** Linux X11 and sway (Wayland) are tested live. The one-line installers and the npm package (since v0.9.0) are run on Linux, macOS and Windows CI runners (including a machine without Node and an upgrade from an old git install), and `install.sh` and `mcca start` were also run live on Linux; neither installer has been run on a personal Mac or Windows PC. Windows and macOS pass a smoke test on GitHub-hosted CI runners only, not on a personal desktop. Checked live through OpenRouter (`anthropic/claude-sonnet-5.6`) after the v0.7.0 and v0.7.1 tags: model-driven tasks, token/cost tracking and the cost limit, the model starting programs (allow-listed, approved and denied in the web console), screenshot redaction, the stop hotkey and the Ctrl+Alt+Delete block. On-screen guidance (v0.8.0) is checked live on X11 only; its overlay is drawn and removed on the macOS and Windows CI runners, but click-through there is not verified, and Wayland is not supported. Not verified live: the direct Anthropic/OpenAI computer-use APIs, the Wayland `ydotool` backend, real audio devices, the Docker image and DuckDuckGo search. Details below and in [Known limitations](#known-limitations).
 
 <details>
 <summary><b>Working</b> (covered by tests and checked on a real Linux X11 desktop)</summary>
@@ -146,7 +146,7 @@ every step: kill-switch check, signed audit entry
 
 ## Requirements per operating system
 
-Node.js **22.13 or newer** on all systems (`node:sqlite` needs no flag from 22.13 on; on Node 23 use 23.4 or newer). The one-line installers download a private Node into `~/.mcca/node` when no suitable one is found, so nothing has to be installed first. The npm package `mcca` contains compiled JavaScript; a clone runs the TypeScript sources directly with `--experimental-strip-types`.
+Node.js **22.13 or newer** on all systems (`node:sqlite` needs no flag from 22.13 on; on Node 23 use 23.4 or newer). The one-line installers download a private Node into `~/.mcca/node` when no suitable one is found, so nothing has to be installed first. The npm package `@ms1963/mcca` contains compiled JavaScript; a clone runs the TypeScript sources directly with `--experimental-strip-types`.
 
 | OS | Required | Optional |
 |---|---|---|
@@ -256,7 +256,7 @@ Cost is never guessed:
 
 ## MCP server
 
-`mcca mcp` speaks the Model Context Protocol over stdio; `mcca mcp install` registers it with Claude Desktop, with the right command for the way MCCA was installed (installer or global npm package: `node …/bin/mcca.js mcp`; `npx`: `npx -y mcca@0.9.0 mcp`; clone: `node --experimental-strip-types …/bin/mcca.ts mcp`). Tools: `mcca_execute_goal`, `mcca_guide_goal`, `mcca_inspect_screen`, `mcca_system_status`, `mcca_remember_knowledge`, `mcca_stop`. See [docs/MERCURY_INTEGRATION.md](docs/MERCURY_INTEGRATION.md).
+`mcca mcp` speaks the Model Context Protocol over stdio; `mcca mcp install` registers it with Claude Desktop, with the right command for the way MCCA was installed (installer or global npm package: `node …/bin/mcca.js mcp`; `npx`: `npx -y @ms1963/mcca@0.9.1 mcp`; clone: `node --experimental-strip-types …/bin/mcca.ts mcp`). Tools: `mcca_execute_goal`, `mcca_guide_goal`, `mcca_inspect_screen`, `mcca_system_status`, `mcca_remember_knowledge`, `mcca_stop`. See [docs/MERCURY_INTEGRATION.md](docs/MERCURY_INTEGRATION.md).
 
 ## Data and configuration
 

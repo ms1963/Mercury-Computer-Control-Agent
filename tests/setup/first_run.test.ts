@@ -100,11 +100,11 @@ describe('Install layout (source checkout, compiled package, npx cache)', () => 
     assert.strictEqual(src.note, undefined);
 
     const npx = mcpLaunchCommand(fakeLayout({ ephemeral: true }), '0.9.0', 'linux', '/n');
-    assert.deepStrictEqual({ c: npx.command, a: npx.args }, { c: 'npx', a: ['-y', 'mcca@0.9.0', 'mcp'] });
-    assert.match(npx.note ?? '', /npm install -g mcca/);
+    assert.deepStrictEqual({ c: npx.command, a: npx.args }, { c: 'npx', a: ['-y', '@ms1963/mcca@0.9.0', 'mcp'] });
+    assert.match(npx.note ?? '', /npm install -g @ms1963\/mcca/);
 
     const win = mcpLaunchCommand(fakeLayout({ ephemeral: true }), '0.9.0', 'win32', 'C:\\node.exe');
-    assert.deepStrictEqual({ c: win.command, a: win.args }, { c: 'cmd', a: ['/c', 'npx', '-y', 'mcca@0.9.0', 'mcp'] });
+    assert.deepStrictEqual({ c: win.command, a: win.args }, { c: 'cmd', a: ['/c', 'npx', '-y', '@ms1963/mcca@0.9.0', 'mcp'] });
   });
 
   test('SetupWizard writes the right MCP command for each layout and never a temporary path', async () => {
@@ -122,7 +122,7 @@ describe('Install layout (source checkout, compiled package, npx cache)', () => 
     const cache = '/home/a/.npm/_npx/abc/node_modules/mcca';
     const viaNpx = await new SetupWizard(dir, fakeLayout({ root: cache, entry: `${cache}/bin/mcca.js`, ephemeral: true })).installMcpServer(target);
     assert.ok(viaNpx.success);
-    assert.match(viaNpx.message, /npx -y mcca@/);
+    assert.match(viaNpx.message, /npx -y @ms1963\/mcca@/);
     cfg = JSON.parse(fs.readFileSync(target, 'utf8'));
     assert.ok(!JSON.stringify(cfg.mcpServers.mcca).includes('_npx'), 'the npx cache path must not be written');
     assert.ok(cfg.mcpServers.mcca.args.includes('mcp'));

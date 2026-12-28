@@ -5,6 +5,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { NPM_PACKAGE } from '../../src/runtime/InstallLayout.ts';
 import { MCCA_VERSION } from '../../src/version.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
@@ -34,7 +35,9 @@ describe('npm package build (compiled JavaScript)', () => {
 
   test('the manifest is publishable: name mcca, bin, engines, repository, MIT, no dependencies', () => {
     const m = JSON.parse(fs.readFileSync(path.join(out, 'package.json'), 'utf8'));
-    assert.strictEqual(m.name, 'mcca');
+    assert.strictEqual(m.name, '@ms1963/mcca');
+    assert.strictEqual(m.name, NPM_PACKAGE);
+    assert.deepStrictEqual(m.bin, { mcca: 'bin/mcca.js' });
     assert.strictEqual(m.version, MCCA_VERSION);
     assert.deepStrictEqual(m.bin, { mcca: 'bin/mcca.js' });
     assert.strictEqual(m.engines.node, '>=22.13.0');

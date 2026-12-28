@@ -15,7 +15,7 @@
 # Uninstall: rm -rf ~/.mcca/app ~/.mcca/node ~/.local/bin/mcca   (add ~/.mcca to also delete settings and data)
 #
 # Options (environment variables):
-#   MCCA_VERSION=0.9.0        install this version instead of the latest release
+#   MCCA_VERSION=0.9.1        install this version instead of the latest release
 #   MCCA_RELEASE_URL=<url>    folder with mcca-v<version>-package.tgz and SHA256SUMS.txt (mirrors, tests)
 #   MCCA_NODE_DIST_URL=<url>  Node.js download mirror (default https://nodejs.org/dist)
 #   MCCA_NODE_MAJOR=22        Node.js major version to download when needed
@@ -98,11 +98,11 @@ esac
 case "${ARCH}" in
   x86_64|amd64) NODE_ARCH="x64" ;;
   arm64|aarch64) NODE_ARCH="arm64" ;;
-  *) die "Unsupported processor ${ARCH}. MCCA supports x64 and arm64. You can still install Node.js >= 22.13 yourself and run: npm install -g mcca" ;;
+  *) die "Unsupported processor ${ARCH}. MCCA supports x64 and arm64. You can still install Node.js >= 22.13 yourself and run: npm install -g @ms1963/mcca" ;;
 esac
 if [ "${NODE_OS}" = "linux" ]; then
   if ls /lib/ld-musl-* >/dev/null 2>&1 || (ldd --version 2>&1 | grep -qi musl); then
-    die "This Linux uses musl libc (for example Alpine). nodejs.org has no official build for it. Install Node.js >= 22.13 with your package manager (apk add nodejs npm), then run: npm install -g mcca"
+    die "This Linux uses musl libc (for example Alpine). nodejs.org has no official build for it. Install Node.js >= 22.13 with your package manager (apk add nodejs npm), then run: npm install -g @ms1963/mcca"
   fi
 fi
 ok "Platform: ${OS} ${ARCH}"

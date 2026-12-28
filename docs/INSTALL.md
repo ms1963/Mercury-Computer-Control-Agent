@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA Installation Guide (v0.9.0)
+# MCCA Installation Guide (v0.9.1)
 
 ## Quick start for beginners
 
@@ -37,8 +37,8 @@ The installer asks before it installs anything with administrator rights, and it
 
 ## 1. Requirements
 
-- **Nothing for the one-line installer.** It uses your Node.js if it is new enough (22.13 or newer; on Node 23 use 23.4+) and otherwise downloads the official Node.js 22 build from nodejs.org into `~/.mcca/node`, checks its SHA-256 against nodejs.org's `SHASUMS256.txt` and uses it only for MCCA (your system Node.js is never changed). Supported: Linux x64/arm64 (glibc), macOS x64/arm64 (Intel and Apple Silicon), Windows 10/11 x64/arm64. Not supported by the installer: Linux with musl libc (Alpine) and other processors; there install Node.js 22.13+ yourself and run `npm install -g mcca`.
-- **For `npm install -g mcca` or a source checkout:** Node.js 22.13 or newer (`node -v`). MCCA has no runtime dependencies.
+- **Nothing for the one-line installer.** It uses your Node.js if it is new enough (22.13 or newer; on Node 23 use 23.4+) and otherwise downloads the official Node.js 22 build from nodejs.org into `~/.mcca/node`, checks its SHA-256 against nodejs.org's `SHASUMS256.txt` and uses it only for MCCA (your system Node.js is never changed). Supported: Linux x64/arm64 (glibc), macOS x64/arm64 (Intel and Apple Silicon), Windows 10/11 x64/arm64. Not supported by the installer: Linux with musl libc (Alpine) and other processors; there install Node.js 22.13+ yourself and run `npm install -g @ms1963/mcca`.
+- **For `npm install -g @ms1963/mcca` or a source checkout:** Node.js 22.13 or newer (`node -v`). MCCA has no runtime dependencies.
 - **Desktop helper programs** per operating system (the installer and `mcca start` list what is missing and show the exact install command):
 
 | OS | Required | Optional |
@@ -82,23 +82,23 @@ What it does:
 5. Upgrades a git-based installation of MCCA 0.8.x in `~/.mcca/repo`: removed if it has no local changes, otherwise moved to `~/.mcca/repo-backup-<date>`. Your `config.json`, `.env`, vault, memory and audit log stay untouched.
 6. Offers to run `mcca start`.
 
-Options (environment variables): `MCCA_VERSION=0.9.0` (a specific release), `MCCA_RELEASE_URL` (a folder or mirror with the package and `SHA256SUMS.txt`), `MCCA_NODE_DIST_URL` (Node.js mirror), `MCCA_USE_PRIVATE_NODE=1`, `MCCA_NO_START=1`, `MCCA_ASSUME_NO=1` (answer no to every question), `MCCA_NO_PATH_EDIT=1`. Example: `curl -fsSL .../install.sh | MCCA_VERSION=0.9.0 bash`.
+Options (environment variables): `MCCA_VERSION=0.9.1` (a specific release), `MCCA_RELEASE_URL` (a folder or mirror with the package and `SHA256SUMS.txt`), `MCCA_NODE_DIST_URL` (Node.js mirror), `MCCA_USE_PRIVATE_NODE=1`, `MCCA_NO_START=1`, `MCCA_ASSUME_NO=1` (answer no to every question), `MCCA_NO_PATH_EDIT=1`. Example: `curl -fsSL .../install.sh | MCCA_VERSION=0.9.1 bash`.
 
 ### Option B: npm
 
 With Node.js 22.13 or newer:
 
 ```bash
-npm install -g mcca
+npm install -g @ms1963/mcca
 mcca start
 ```
 
-or without installing: `npx mcca start`. The npm package contains compiled JavaScript only (no TypeScript sources, no tests, no dependencies). `mcca mcp install` writes the right command for Claude Desktop in both cases; after `npx` it configures `npx -y mcca@<version> mcp`, because npx's cache folder is temporary.
+or without installing: `npx @ms1963/mcca start`. The package is published under the scope `@ms1963` (npm refused the plain name `mcca`); the command it installs is `mcca`. The npm package contains compiled JavaScript only (no TypeScript sources, no tests, no dependencies). `mcca mcp install` writes the right command for Claude Desktop in both cases; after `npx` it configures `npx -y @ms1963/mcca@<version> mcp`, because npx's cache folder is temporary.
 
 ### Option C: clone a release (developers)
 
 ```bash
-git clone --branch v0.9.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.9.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only (TypeScript, Biome)
 alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
@@ -108,11 +108,11 @@ alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
 
 ### Option D: release archive
 
-The [v0.9.0 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.9.0) contains, all listed in `SHA256SUMS.txt`:
+The [v0.9.1 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.9.1) contains, all listed in `SHA256SUMS.txt`:
 
-- `mcca-v0.9.0-package.tgz`: the compiled package the installers use (same content as on npm); `npm install -g ./mcca-v0.9.0-package.tgz` installs it.
-- `mcca-v0.9.0-unix.tar.gz` (Linux/macOS) and `mcca-v0.9.0-windows.zip` (Windows): the TypeScript sources with docs. They unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run them.
-- `mcca-project-v0.9.0.zip`: the full repository including tests.
+- `mcca-v0.9.1-package.tgz`: the compiled package the installers use (same content as on npm); `npm install -g ./mcca-v0.9.1-package.tgz` installs it.
+- `mcca-v0.9.1-unix.tar.gz` (Linux/macOS) and `mcca-v0.9.1-windows.zip` (Windows): the TypeScript sources with docs. They unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run them.
+- `mcca-project-v0.9.1.zip`: the full repository including tests.
 
 ## 3. Configure a model
 
@@ -151,10 +151,10 @@ The live Wayland test runs when `sway`, `grim`, `wtype` and `foot` are installed
 
 ## 6. Update and uninstall
 
-- **Update:** run the one-line installer again (it installs the latest release and keeps your settings), or `npm install -g mcca@latest`, or in a clone `git fetch --tags && git checkout v<new version>`.
+- **Update:** run the one-line installer again (it installs the latest release and keeps your settings), or `npm install -g @ms1963/mcca@latest`, or in a clone `git fetch --tags && git checkout v<new version>`.
 - **Uninstall (installer), macOS/Linux:** `rm -rf ~/.mcca/app ~/.mcca/node ~/.local/bin/mcca`, then delete the line marked "added by the MCCA installer" from `~/.profile` and `~/.bashrc` / `~/.zshrc` / `~/.bash_profile`.
 - **Uninstall (installer), Windows:** delete `%USERPROFILE%\.mcca\app`, `%USERPROFILE%\.mcca\node` and `%USERPROFILE%\.mcca\bin`, and remove `%USERPROFILE%\.mcca\bin` from your user `PATH` (Settings → System → About → Advanced system settings → Environment Variables).
-- **Uninstall (npm):** `npm uninstall -g mcca`.
+- **Uninstall (npm):** `npm uninstall -g @ms1963/mcca`.
 - **Remove all data too:** delete `~/.mcca` (`%USERPROFILE%\.mcca`). This deletes your configuration, keys, audit log, memory and vault.
 
 ## 7. Docker (not verified live)

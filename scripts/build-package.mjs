@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Builds the npm package `mcca` into dist/npm: compiled JavaScript (Node refuses TypeScript stripping
+// Builds the npm package `@ms1963/mcca` (command: mcca) into dist/npm: compiled JavaScript (Node refuses TypeScript stripping
 // for files under node_modules), the web console page, the logo, README and LICENSE. Nothing else:
 // no tests, no TypeScript sources, no env files, no runtime dependencies.
 //
 //   node scripts/build-package.mjs            -> dist/npm
-//   node scripts/build-package.mjs --pack     -> also runs `npm pack` and prints the tarball path
+//   node scripts/build-package.mjs --pack     -> also runs `npm pack` and prints the tarball path (dist/mcca-<version>.tgz)
 //   node scripts/build-package.mjs --out DIR  -> build into DIR instead (tests)
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -39,7 +39,7 @@ for (const [from, to] of copies) {
 }
 
 const manifest = {
-  name: 'mcca',
+  name: pkg.name,
   version: pkg.version,
   description: pkg.description,
   type: 'module',
@@ -79,5 +79,8 @@ if (process.argv.includes('--pack')) {
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   const out = execFileSync(npm, ['pack', '--json', '--pack-destination', dest], { cwd: OUT, encoding: 'utf8', shell: process.platform === 'win32' });
   const info = JSON.parse(out)[0];
-  console.log(path.join(dest, info.filename));
+  // npm names a scoped tarball ms1963-mcca-<version>.tgz; keep the short name the workflows and docs use.
+  const tgz = path.join(dest, `mcca-${manifest.version}.tgz`);
+  fs.renameSync(path.join(dest, info.filename), tgz);
+  console.log(tgz);
 }

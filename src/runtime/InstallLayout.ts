@@ -22,6 +22,9 @@ export interface InstallLayout {
   ephemeral: boolean;
 }
 
+/** Name of the npm package (npm refused the unscoped name `mcca`); the command it installs is still `mcca`. */
+export const NPM_PACKAGE = '@ms1963/mcca';
+
 export const STRIP_TYPES_FLAGS = ['--experimental-strip-types', '--disable-warning=ExperimentalWarning'];
 
 /** npx extracts packages into <npm cache>/_npx/<hash>/node_modules/...; npm may delete that folder at any time. */
@@ -66,10 +69,10 @@ export function mcpLaunchCommand(
   nodePath: string = process.execPath
 ): McpLaunch {
   if (layout.ephemeral) {
-    const npxArgs = ['-y', `mcca@${version}`, 'mcp'];
+    const npxArgs = ['-y', `${NPM_PACKAGE}@${version}`, 'mcp'];
     const note =
-      `You started MCCA with npx, whose files live in a temporary cache. Claude Desktop will therefore start MCCA with "npx -y mcca@${version} mcp" ` +
-      '(this needs Node.js and npm on the PATH, and internet access the first time). For a permanent setup run "npm install -g mcca" and then "mcca mcp install" again.';
+      `You started MCCA with npx, whose files live in a temporary cache. Claude Desktop will therefore start MCCA with "npx -y ${NPM_PACKAGE}@${version} mcp" ` +
+      `(this needs Node.js and npm on the PATH, and internet access the first time). For a permanent setup run "npm install -g ${NPM_PACKAGE}" and then "mcca mcp install" again.`;
     // Claude Desktop starts programs without a shell; on Windows npx is a .cmd script, which needs cmd.exe.
     return platform === 'win32' ? { command: 'cmd', args: ['/c', 'npx', ...npxArgs], note } : { command: 'npx', args: npxArgs, note };
   }
