@@ -3,8 +3,8 @@
 class Mcca < Formula
   desc "AI agent operating the desktop through screenshots, mouse and keyboard"
   homepage "https://github.com/ms1963/Mercury-Computer-Control-Agent"
-  url "https://registry.npmjs.org/@ms1963/mcca/-/mcca-0.9.1.tgz"
-  sha256 "40f8ca17205805c6b301a14523794dddc629d64a2177e9812d02039d6bf1cc71"
+  url "https://registry.npmjs.org/@ms1963/mcca/-/mcca-0.10.0.tgz"
+  sha256 "cd263ae55e1721609a9f30d51760d9a16e9608a8a999dea345b990b1acfebf2d"
   license "MIT"
 
   depends_on "node"
