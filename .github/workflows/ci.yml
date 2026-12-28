@@ -176,8 +176,7 @@ jobs:
       - name: Build and pack the npm package
         shell: bash
         run: |
-          npm run build
-          (cd dist/npm && npm pack --pack-destination ..)
+          npm run -s pack:npm
           tar -tzf dist/mcca-*.tgz | sort > files.txt
           cat files.txt
           ! grep -E '\.ts$|/tests?/|\.env' files.txt
