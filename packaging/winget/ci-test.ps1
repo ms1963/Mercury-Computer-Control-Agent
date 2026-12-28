@@ -28,14 +28,37 @@ $NewVersion = Get-ZipVersion $NewZip
 $OldVersion = Get-ZipVersion $OldZip
 
 Step "winget $(winget --version)"
-$wv = [version]((winget --version).Trim().TrimStart('v') -replace '-.*$', '')
+function Get-WingetVersion { [version]((winget --version).Trim().TrimStart('v') -replace '-.*$', '') }
+$wv = Get-WingetVersion
 if ($wv -lt [version]'1.28.0') {
   Step "winget $wv cannot read manifest schema 1.28.0: updating the winget client (Microsoft.WinGet.Client, Repair-WinGetPackageManager -Latest)"
-  Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null
-  Install-Module Microsoft.WinGet.Client -Force -Scope CurrentUser -AllowClobber
-  Import-Module Microsoft.WinGet.Client
-  Repair-WinGetPackageManager -Latest -Force
-  Write-Host "winget is now $(winget --version)"
+  try {
+    Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+    Install-Module Microsoft.WinGet.Client -Force -Scope CurrentUser -AllowClobber -Repository PSGallery
+    Import-Module Microsoft.WinGet.Client
+    Repair-WinGetPackageManager -Latest -Force
+  } catch { Write-Host "Repair-WinGetPackageManager failed: $($_.Exception.Message)" }
+  Update-SessionPath
+  $wv = Get-WingetVersion
+  if ($wv -lt [version]'1.28.0') {
+    Step "Still winget $wv: installing the latest winget-cli release from GitHub (msixbundle and its x64 dependencies)"
+    $rel = Invoke-RestMethod https://api.github.com/repos/microsoft/winget-cli/releases/latest -Headers @{ 'User-Agent' = 'mcca-ci' }
+    $dl = Join-Path $env:RUNNER_TEMP 'winget-cli'
+    New-Item -ItemType Directory -Force $dl | Out-Null
+    $bundle = Join-Path $dl 'winget.msixbundle'
+    $deps = Join-Path $dl 'deps.zip'
+    Invoke-WebRequest ($rel.assets | Where-Object name -eq 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle').browser_download_url -OutFile $bundle -UseBasicParsing
+    Invoke-WebRequest ($rel.assets | Where-Object name -eq 'DesktopAppInstaller_Dependencies.zip').browser_download_url -OutFile $deps -UseBasicParsing
+    Expand-Archive $deps (Join-Path $dl 'deps') -Force
+    $appx = @(Get-ChildItem (Join-Path $dl 'deps') -Recurse -Include *.appx, *.msix | Where-Object { $_.FullName -match 'x64' } | ForEach-Object FullName)
+    $list = ($appx | ForEach-Object { "'$_'" }) -join ','
+    powershell.exe -NoProfile -Command "Add-AppxPackage -Path '$bundle' -DependencyPath $list -ForceApplicationShutdown"
+    if ($LASTEXITCODE -ne 0) { throw "Add-AppxPackage failed ($LASTEXITCODE)" }
+    Update-SessionPath
+    $wv = Get-WingetVersion
+  }
+  Write-Host "winget is now $wv"
+  if ($wv -lt [version]'1.28.0') { throw "could not update winget to 1.28 or newer (still $wv)" }
 }
 
 Step 'Serve the zips on http://127.0.0.1:8765'
