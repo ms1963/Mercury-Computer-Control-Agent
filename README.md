@@ -6,7 +6,7 @@
   <img src="assets/screenshots/web-console.png" alt="MCCA web console after a task: step timeline with screenshot previews, token and cost totals" width="600">
   <img src="assets/screenshots/xcalc-run.gif" alt="MCCA operating a real xcalc on Xvfb: 9*8 = 72" width="190">
 </p>
-<p align="center"><sub>Real captures of MCCA v0.7.0 (later releases up to v0.9.1 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
+<p align="center"><sub>Real captures of MCCA v0.7.0 (later releases up to v0.10.0 change nothing shown here) driven by a real model through OpenRouter (<code>anthropic/claude-sonnet-5.6</code>, the default) on an Xvfb X server: the web console after a task started from it (3 model calls, 6,593 input + 378 output tokens, cost $0.0170 as reported by OpenRouter), and the <code>mcca run</code> task on xcalc (3 model calls, 6,589 + 373 tokens, $0.0169). In both runs the result 72 was read back from xcalc itself. The GIF is recorded at 5 frames per second, so single clicks between frames are not shown.</sub></p>
 
 # Mercury Computer Control Agent (MCCA)
 
@@ -17,7 +17,7 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/ms1963/Mercury-Computer-Control-Agent)](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases)
 
-Current release: **v0.9.1** (npm package renamed to `@ms1963/mcca`, the command stays `mcca`; since v0.9.0 easy installation: one-line installers that need nothing preinstalled, guided browser first run `mcca start`; `mcca doctor --no-model` since v0.8.5; on-screen guidance `mcca guide` since v0.8.0) (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
+Current release: **v0.10.0** (new: Homebrew formula, Windows portable package for winget (submitted, not yet in the winget catalog); since v0.9.1 the npm package is `@ms1963/mcca`, the command stays `mcca`; since v0.9.0 easy installation: one-line installers that need nothing preinstalled, guided browser first run `mcca start`; `mcca doctor --no-model` since v0.8.5; on-screen guidance `mcca guide` since v0.8.0) (see [CHANGELOG.md](CHANGELOG.md)). Documentation: [installation](docs/INSTALL.md), [user and developer guide](docs/GUIDE.md), [MCP / Mercury integration](docs/MERCURY_INTEGRATION.md), [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
 
 ### Quick start
 
@@ -41,10 +41,19 @@ With Node.js 22.13 or newer already installed, npm works too:
 npm install -g @ms1963/mcca && mcca start      # or without installing: npx @ms1963/mcca start
 ```
 
+With Homebrew (macOS or Linux):
+
+```bash
+brew tap ms1963/mcca https://github.com/ms1963/Mercury-Computer-Control-Agent
+brew install ms1963/mcca/mcca && mcca start
+```
+
+On Windows, `winget install ms1963.MCCA` is submitted to the winget catalog but **not available yet**; until it is merged use the one-line installer above or the portable zip (unsigned, so SmartScreen or antivirus warnings may appear), see [docs/INSTALL.md](docs/INSTALL.md#option-f-windows-portable-zip-and-winget).
+
 From a clone (developers):
 
 ```bash
-git clone --branch v0.9.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.10.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only; MCCA has no runtime dependencies
 node --experimental-strip-types bin/mcca.ts start     # or: setup, doctor, run "Open the calculator and compute 9*8"
@@ -256,7 +265,7 @@ Cost is never guessed:
 
 ## MCP server
 
-`mcca mcp` speaks the Model Context Protocol over stdio; `mcca mcp install` registers it with Claude Desktop, with the right command for the way MCCA was installed (installer or global npm package: `node …/bin/mcca.js mcp`; `npx`: `npx -y @ms1963/mcca@0.9.1 mcp`; clone: `node --experimental-strip-types …/bin/mcca.ts mcp`). Tools: `mcca_execute_goal`, `mcca_guide_goal`, `mcca_inspect_screen`, `mcca_system_status`, `mcca_remember_knowledge`, `mcca_stop`. See [docs/MERCURY_INTEGRATION.md](docs/MERCURY_INTEGRATION.md).
+`mcca mcp` speaks the Model Context Protocol over stdio; `mcca mcp install` registers it with Claude Desktop, with a stable command for the way MCCA was installed, so it survives upgrades (one-line installer: the launcher `~/.local/bin/mcca mcp`, on Windows `cmd /c %USERPROFILE%\.mcca\bin\mcca.cmd mcp`; global npm package: `node .../bin/mcca.js mcp`; Homebrew: `$(brew --prefix)/opt/node/bin/node $(brew --prefix)/opt/mcca/libexec/.../bin/mcca.js mcp`, never a versioned Cellar path; winget or portable zip: `mcca.exe mcp` in the package folder; `npx`: `npx -y @ms1963/mcca@0.10.0 mcp`; clone: `node --experimental-strip-types .../bin/mcca.ts mcp`). Tools: `mcca_execute_goal`, `mcca_guide_goal`, `mcca_inspect_screen`, `mcca_system_status`, `mcca_remember_knowledge`, `mcca_stop`. See [docs/MERCURY_INTEGRATION.md](docs/MERCURY_INTEGRATION.md).
 
 ## Data and configuration
 
@@ -283,7 +292,7 @@ npm test                      # without DISPLAY the live X11 tests are skipped w
 DISPLAY=:99 npm test          # with an X server (Xvfb) they run against real tools
 ```
 
-The suite has 317 tests, grouped by area under `tests/<area>/` (architecture, cli, guide, learning, live, mcp, os, perception, planner, runtime, safety, setup, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the guidance overlay over xcalc (click-through checked), the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners, including the real guidance overlay helper and `mcca doctor --no-model` (every check except the model must pass; CI has no API key); `package` on all three systems (build the npm package, install the tarball globally, smoke test: help, version, `doctor --no-model`, web page, MCP `initialize`, plus `npx`); `installer-unix` (Ubuntu, macOS) and `installer-windows` run the one-line installers against a locally built release with no Node on PATH, upgrade a fake old git install (config kept) and check that a bad checksum is refused. `npm run build` writes the compiled package to `dist/npm`, `npm run pack:npm` packs it. The release workflow also publishes the package to npm (trusted publishing). The workflows use `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/download-artifact@v8` and `softprops/action-gh-release@v3`, which run on GitHub's Node 24 action runtime. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
+The suite has 334 tests, grouped by area under `tests/<area>/` (architecture, cli, guide, learning, live, mcp, os, perception, planner, runtime, safety, setup, voice, web) and run one file at a time. CI runs typecheck, lint and the suite on Ubuntu (Node 22.x and 22.13.0), macOS and Windows; the `linux-e2e` job on Xvfb with a real xcalc, the guidance overlay over xcalc (click-through checked), the stop hotkey, program launch, a headless sway session for Wayland and real Tesseract redaction; and `desktop-live` on Windows and macOS runners, including the real guidance overlay helper and `mcca doctor --no-model` (every check except the model must pass; CI has no API key); `package` on all three systems (build the npm package, install the tarball globally, smoke test: help, version, `doctor --no-model`, web page, MCP `initialize`, plus `npx`); `installer-unix` (Ubuntu, macOS) and `installer-windows` run the one-line installers against a locally built release with no Node on PATH, upgrade a fake old git install (config kept) and check that a bad checksum is refused; `homebrew` (macOS and Ubuntu runners) taps the repository's `Formula/`, installs the formula from the npm registry, upgrades it to the locally built package, and runs `brew test`, `brew style`, `brew audit --strict`, the smoke test and uninstall; `winget` (Windows runner) builds the portable zip, runs `winget validate` on generated 1.28.0 manifests, installs an old version from a local manifest, upgrades, runs the smoke test and uninstalls. The smoke test also runs `mcca mcp install` in a throw-away home and starts the configured command without a shell to check MCP `initialize`. `npm run build` writes the compiled package to `dist/npm`, `npm run pack:npm` packs it. The release workflow also builds the Windows portable zip (`mcca-vX-windows-x64-portable.zip`, private Node 22 with verified checksum plus a small `mcca.exe` launcher) and publishes the package to npm (trusted publishing). `scripts/update-formula.mjs <version>` rewrites `Formula/mcca.rb` after a release (checksum must match the release's SHA256SUMS.txt), `scripts/winget-manifests.mjs` writes the winget manifests, and the manual `homebrew-tap.yml` workflow checks the public tap commands on macOS and Ubuntu runners. The workflows use `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/download-artifact@v8` and `softprops/action-gh-release@v3`, which run on GitHub's Node 24 action runtime. Simulation is only reachable through `--simulate` / `simulate: true`; `tests/architecture/simulation_boundary.test.ts` enforces this.
 
 ## Experimental modules
 
@@ -292,7 +301,7 @@ The suite has 317 tests, grouped by area under `tests/<area>/` (architecture, cl
 ## Known limitations
 
 - Windows and macOS are not verified on a personal desktop (smoke test on CI runners only); the direct Anthropic/OpenAI computer-use APIs, real audio devices, the Docker image and DuckDuckGo search are not verified live (see [Project status](#project-status)).
-- The one-line installers and the npm package are checked on GitHub-hosted runners (Ubuntu, macOS, Windows) and live on Linux only, not on a personal Mac or Windows PC. Linux with musl (Alpine) is not supported by the installer's private Node download.
+- The one-line installers and the npm package are checked on GitHub-hosted runners (Ubuntu, macOS, Windows) and live on Linux only, not on a personal Mac or Windows PC. The Homebrew formula is checked on macOS and Ubuntu runners and on a Linux machine with Homebrew; the winget package only on a Windows runner from a local manifest. `winget install ms1963.MCCA` works only after Microsoft merges the submission. The Windows portable zip and `mcca.exe` are not code-signed, so SmartScreen or antivirus warnings may appear. Linux with musl (Alpine) is not supported by the installer's private Node download.
 - Cost is only as accurate as the provider's usage data or your configured prices; a call without usage data makes the cost unknown.
 - Wayland: only sway is live-tested. GNOME and KDE need `ydotool` (uinput, root-level access) and give no window list; `ydotool` absolute positioning is exact only with pointer acceleration off.
 - The goal gate is word-based: a goal that mentions "Delete" (for example "press Ctrl+Alt+Delete") is classified as deleting something and needs approval before the model is called.

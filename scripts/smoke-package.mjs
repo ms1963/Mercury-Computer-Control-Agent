@@ -44,6 +44,12 @@ const model = report?.checks?.find((c) => c.name.startsWith('Model'));
 check(model?.status === 'warn', `mcca doctor --no-model ran ${report?.checks?.length ?? 0} checks (exit ${doctor.status})`, doctor.stdout + doctor.stderr);
 const failed = report.checks.filter((c) => c.status === 'fail').map((c) => `${c.name}: ${c.detail}`);
 if (failed.length) console.log(`     (failed checks on this machine: ${failed.join('; ')})`);
+const install = report.checks.find((c) => c.name === 'Installation');
+console.log(`     installation: ${install?.detail ?? 'not reported'}`);
+// MCCA_SMOKE_EXPECT_INSTALL=homebrew|winget|npm|installer|...: the install channel MCCA must detect (CI sets it per job).
+const LABELS = { source: 'source checkout', npm: 'npm package', npx: 'npx', installer: 'one-line installer', homebrew: 'Homebrew', winget: 'winget', 'windows-portable': 'Windows portable zip' };
+const expected = process.env.MCCA_SMOKE_EXPECT_INSTALL;
+if (expected) check(!!install?.detail.startsWith(LABELS[expected] ?? expected), `MCCA detects its installation as ${expected}`, install?.detail);
 
 // Web console: both pages are served on 127.0.0.1.
 const port = 3900 + Math.floor(Math.random() * 90);
@@ -72,6 +78,32 @@ const init = `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', pa
 const mcp = run(['mcp'], { input: init, timeout: 60000 });
 const reply = mcp.stdout.split(/\r?\n/).find((l) => l.includes('"id":1'));
 check(!!reply && /"serverInfo"/.test(reply), 'mcca mcp answers initialize', mcp.stdout + mcp.stderr);
+
+// mcca mcp install (into a throw-away home folder): the configured command must exist, survive upgrades and really start the server.
+const fakeHome = path.join(home, 'home');
+const appData = path.join(fakeHome, 'AppData', 'Roaming');
+fs.mkdirSync(appData, { recursive: true });
+const homeEnv = { ...env, HOME: fakeHome, USERPROFILE: fakeHome, APPDATA: appData };
+const inst = run(['mcp', 'install'], { env: homeEnv });
+const cfgFile =
+  process.platform === 'darwin'
+    ? path.join(fakeHome, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')
+    : process.platform === 'win32'
+      ? path.join(appData, 'Claude', 'claude_desktop_config.json')
+      : path.join(fakeHome, '.config', 'Claude', 'claude_desktop_config.json');
+check(inst.status === 0 && fs.existsSync(cfgFile), 'mcca mcp install writes the Claude Desktop configuration', inst.stdout + inst.stderr);
+const server = JSON.parse(fs.readFileSync(cfgFile, 'utf8')).mcpServers?.mcca;
+console.log(`     MCP command: ${JSON.stringify(server)}`);
+const viaNpx = server && (server.command === 'npx' || (server.command === 'cmd' && server.args.includes('npx')));
+if (server && !viaNpx) {
+  const program = server.command === 'cmd' ? server.args[1] : server.command;
+  check(fs.existsSync(program), `the configured MCP program exists (${program})`);
+  check(!/[\\/]Cellar[\\/]/.test(JSON.stringify(server)), 'the MCP configuration contains no versioned Homebrew Cellar path');
+  // Started exactly as Claude Desktop does: no shell, a minimal environment.
+  const direct = spawnSync(server.command, server.args, { env: { ...homeEnv, PATH: process.platform === 'win32' ? process.env.SystemRoot + '\\System32' : '/usr/bin:/bin' }, input: init, encoding: 'utf8', timeout: 60000 });
+  const directReply = (direct.stdout ?? '').split(/\r?\n/).find((l) => l.includes('"id":1'));
+  check(!!directReply && /"serverInfo"/.test(directReply), 'the configured MCP command answers initialize without a shell or PATH', `${direct.error ?? ''}${direct.stdout}${direct.stderr}`);
+}
 
 fs.rmSync(home, { recursive: true, force: true });
 console.log('SMOKE PASSED');

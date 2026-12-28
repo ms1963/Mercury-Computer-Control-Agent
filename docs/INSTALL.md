@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA Installation Guide (v0.9.1)
+# MCCA Installation Guide (v0.10.0)
 
 ## Quick start for beginners
 
@@ -19,6 +19,8 @@ You need nothing installed in advance. Open a terminal and paste **one** command
   ```powershell
   irm https://raw.githubusercontent.com/ms1963/Mercury-Computer-Control-Agent/main/install.ps1 | iex
   ```
+
+Prefer a package manager? **Homebrew** (macOS, Linux): `brew tap ms1963/mcca https://github.com/ms1963/Mercury-Computer-Control-Agent && brew install ms1963/mcca/mcca`. **winget** (Windows): `winget install ms1963.MCCA` is submitted to Microsoft and works only after Microsoft accepts it; until then use the PowerShell line above or the portable zip ([Option F](#option-f-windows-portable-zip-and-winget)).
 
 Then type:
 
@@ -60,7 +62,7 @@ Tesseract is also required if you turn on screenshot redaction (`MCCA_REDACT_SCR
 
 On-screen guidance (`mcca guide`) draws its highlight with a small helper: python3 + tkinter on X11 (Fedora `python3-tkinter`, Arch `tk`, openSUSE `python3-tk`), the built-in `osascript` on macOS and the built-in PowerShell on Windows. `mcca doctor` shows whether it can run ("Guide overlay").
 
-**Not verified on a personal Mac or Windows PC:** the Windows and macOS controllers, `install.ps1`, `install.sh` on macOS and the npm package on Windows and macOS have only run on GitHub-hosted `windows-latest` and `macos-latest` CI runners (desktop smoke test: screenshot, start Notepad/TextEdit, type, read back; installers: fresh install without Node.js on the PATH, upgrade from a git install, damaged download refused; npm package: `npm install -g`, `npx`, help, `doctor --no-model`, web console, MCP `initialize`). The full `mcca start` flow with a real model was checked on Linux only; its macOS permission step (settings buttons) and its Windows path are covered by unit tests, not by a run on a real Mac or PC.
+**Not verified on a personal Mac or Windows PC:** the Windows and macOS controllers, `install.ps1`, `install.sh` on macOS and the npm package on Windows and macOS have only run on GitHub-hosted `windows-latest` and `macos-latest` CI runners (desktop smoke test: screenshot, start Notepad/TextEdit, type, read back; installers: fresh install without Node.js on the PATH, upgrade from a git install, damaged download refused; npm package: `npm install -g`, `npx`, help, `doctor --no-model`, web console, MCP `initialize`). Homebrew was tested with real `brew` commands (tap of a local copy of the formula, install of the version published on npm, upgrade or reinstall with the new build, `brew test`, `brew style`, `brew audit --strict`, smoke test, uninstall) on the `macos-latest` and `ubuntu-latest` runners and on a Linux machine; the winget package (`winget validate`, install from a local manifest, upgrade, smoke test, uninstall) only on the `windows-latest` runner. The full `mcca start` flow with a real model was checked on Linux only; its macOS permission step (settings buttons) and its Windows path are covered by unit tests, not by a run on a real Mac or PC.
 
 ## 2. Install
 
@@ -82,7 +84,7 @@ What it does:
 5. Upgrades a git-based installation of MCCA 0.8.x in `~/.mcca/repo`: removed if it has no local changes, otherwise moved to `~/.mcca/repo-backup-<date>`. Your `config.json`, `.env`, vault, memory and audit log stay untouched.
 6. Offers to run `mcca start`.
 
-Options (environment variables): `MCCA_VERSION=0.9.1` (a specific release), `MCCA_RELEASE_URL` (a folder or mirror with the package and `SHA256SUMS.txt`), `MCCA_NODE_DIST_URL` (Node.js mirror), `MCCA_USE_PRIVATE_NODE=1`, `MCCA_NO_START=1`, `MCCA_ASSUME_NO=1` (answer no to every question), `MCCA_NO_PATH_EDIT=1`. Example: `curl -fsSL .../install.sh | MCCA_VERSION=0.9.1 bash`.
+Options (environment variables): `MCCA_VERSION=0.10.0` (a specific release), `MCCA_RELEASE_URL` (a folder or mirror with the package and `SHA256SUMS.txt`), `MCCA_NODE_DIST_URL` (Node.js mirror), `MCCA_USE_PRIVATE_NODE=1`, `MCCA_NO_START=1`, `MCCA_ASSUME_NO=1` (answer no to every question), `MCCA_NO_PATH_EDIT=1`. Example: `curl -fsSL .../install.sh | MCCA_VERSION=0.10.0 bash`.
 
 ### Option B: npm
 
@@ -98,7 +100,7 @@ or without installing: `npx @ms1963/mcca start`. The package is published under 
 ### Option C: clone a release (developers)
 
 ```bash
-git clone --branch v0.9.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.10.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only (TypeScript, Biome)
 alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
@@ -108,11 +110,40 @@ alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
 
 ### Option D: release archive
 
-The [v0.9.1 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.9.1) contains, all listed in `SHA256SUMS.txt`:
+The [v0.10.0 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.10.0) contains, all listed in `SHA256SUMS.txt`:
 
-- `mcca-v0.9.1-package.tgz`: the compiled package the installers use (same content as on npm); `npm install -g ./mcca-v0.9.1-package.tgz` installs it.
-- `mcca-v0.9.1-unix.tar.gz` (Linux/macOS) and `mcca-v0.9.1-windows.zip` (Windows): the TypeScript sources with docs. They unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run them.
-- `mcca-project-v0.9.1.zip`: the full repository including tests.
+- `mcca-v0.10.0-package.tgz`: the compiled package the installers and Homebrew use (byte-identical to the npm tarball); `npm install -g ./mcca-v0.10.0-package.tgz` installs it.
+- `mcca-v0.10.0-windows-x64-portable.zip`: the Windows portable package that winget installs ([Option F](#option-f-windows-portable-zip-and-winget)).
+- `mcca-v0.10.0-unix.tar.gz` (Linux/macOS) and `mcca-v0.10.0-windows.zip` (Windows): the TypeScript sources with docs. They unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run them.
+- `mcca-project-v0.10.0.zip`: the full repository including tests.
+
+### Option E: Homebrew (macOS and Linux)
+
+The formula lives in this repository (`Formula/mcca.rb`), so the tap needs the repository URL. Homebrew 6 and newer load formulae from other taps only after you trust them; naming the formula in full (`ms1963/mcca/mcca`) trusts just this one formula:
+
+```bash
+brew tap ms1963/mcca https://github.com/ms1963/Mercury-Computer-Control-Agent
+brew install ms1963/mcca/mcca
+mcca start
+```
+
+or, to use the short name: `brew trust --formula ms1963/mcca/mcca`, then `brew install mcca`. Homebrew installs its own Node.js (formula `node`) as a dependency and the npm package `@ms1963/mcca` (checksum in the formula) into its Cellar. Update: `brew update && brew upgrade mcca`. Uninstall: `brew uninstall mcca && brew untap ms1963/mcca` (your data in `~/.mcca` stays). `mcca mcp install` writes upgrade-proof paths (`$(brew --prefix)/opt/node/bin/node` and `$(brew --prefix)/opt/mcca/...`, never the versioned Cellar folder). The formula is not in homebrew-core.
+
+### Option F: Windows portable zip and winget
+
+`mcca-v0.10.0-windows-x64-portable.zip` needs no Node.js and no administrator rights: it contains `mcca.exe` (a small launcher), `node\` (the official Node.js 22 build from nodejs.org, checksum-verified when the zip is built, with its licence) and `app\` (MCCA). Unpack it into any folder and run `.\mcca.exe start` there, or add the folder to your `PATH`. Settings and data stay in `%USERPROFILE%\.mcca`.
+
+**winget:** the package `ms1963.MCCA` has been submitted to the community repository (microsoft/winget-pkgs). **Until Microsoft merges it, `winget install ms1963.MCCA` does not work.** After that:
+
+```powershell
+winget install ms1963.MCCA       # installs for your user only, no administrator rights
+winget upgrade ms1963.MCCA
+winget uninstall ms1963.MCCA     # removes the program; %USERPROFILE%\.mcca stays
+```
+
+Already possible today with the same manifest (one-time administrator setting `winget settings --enable LocalManifestFiles`): download the three files from `packaging/winget/manifests/m/ms1963/MCCA/0.10.0/` and run `winget install --manifest <that folder>`. winget unpacks the zip into `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ms1963.MCCA_...` and adds that folder to your user `PATH` (open a new terminal afterwards). `mcca mcp install` writes the path of `mcca.exe` in that folder, which stays the same across upgrades.
+
+The files are **not code-signed**. Windows SmartScreen may show "Windows protected your PC" / "unknown publisher" for `mcca.exe`, and antivirus programs may be suspicious of an unknown small launcher; `node\node.exe` keeps its original signature from the Node.js project.
 
 ## 3. Configure a model
 
@@ -151,10 +182,12 @@ The live Wayland test runs when `sway`, `grim`, `wtype` and `foot` are installed
 
 ## 6. Update and uninstall
 
-- **Update:** run the one-line installer again (it installs the latest release and keeps your settings), or `npm install -g @ms1963/mcca@latest`, or in a clone `git fetch --tags && git checkout v<new version>`.
+- **Update:** run the one-line installer again (it installs the latest release and keeps your settings), or `npm install -g @ms1963/mcca@latest`, `brew update && brew upgrade mcca`, `winget upgrade ms1963.MCCA` (once the package is in the winget catalog), or in a clone `git fetch --tags && git checkout v<new version>`. `mcca doctor` shows how MCCA was installed and the matching update command ("Installation").
 - **Uninstall (installer), macOS/Linux:** `rm -rf ~/.mcca/app ~/.mcca/node ~/.local/bin/mcca`, then delete the line marked "added by the MCCA installer" from `~/.profile` and `~/.bashrc` / `~/.zshrc` / `~/.bash_profile`.
 - **Uninstall (installer), Windows:** delete `%USERPROFILE%\.mcca\app`, `%USERPROFILE%\.mcca\node` and `%USERPROFILE%\.mcca\bin`, and remove `%USERPROFILE%\.mcca\bin` from your user `PATH` (Settings → System → About → Advanced system settings → Environment Variables).
 - **Uninstall (npm):** `npm uninstall -g @ms1963/mcca`.
+- **Uninstall (Homebrew):** `brew uninstall mcca`, then `brew untap ms1963/mcca`.
+- **Uninstall (winget):** `winget uninstall ms1963.MCCA`. Portable zip: delete its folder.
 - **Remove all data too:** delete `~/.mcca` (`%USERPROFILE%\.mcca`). This deletes your configuration, keys, audit log, memory and vault.
 
 ## 7. Docker (not verified live)

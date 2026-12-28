@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# Integrating MCCA with Mercury Agent (v0.9.1)
+# Integrating MCCA with Mercury Agent (v0.10.0)
 
 MCCA works standalone or as the desktop computer-use tool of [Mercury-Agent-featuring-Jev](https://github.com/ms1963/Mercury-Agent-featuring-Jev) and any other MCP client (for example Claude Desktop).
 
@@ -13,18 +13,21 @@ mcca start            # first run: provider, key, model test, permissions, test 
 mcca run "<goal>"     # from a clone: npm run cli / npm run web / npm run demo
 ```
 
-Install MCCA with the one-line installer or `npm install -g @ms1963/mcca`, see [INSTALL.md](INSTALL.md).
+Install MCCA with the one-line installer, `npm install -g @ms1963/mcca`, Homebrew (`brew install ms1963/mcca/mcca` after `brew tap ms1963/mcca https://github.com/ms1963/Mercury-Computer-Control-Agent`) or the Windows portable zip, see [INSTALL.md](INSTALL.md).
 
 ## As an MCP server
 
 `mcca mcp` (or `npm run mcp`) speaks the Model Context Protocol (JSON-RPC over stdio). The model provider comes from `~/.mcca/config.json` / `~/.mcca/.env` or from the `env` block below.
 
-The easiest way is `mcca mcp install`: it writes the entry into Claude Desktop's configuration with the right command for the way MCCA was installed:
+The easiest way is `mcca mcp install`: it writes the entry into Claude Desktop's configuration with a stable command for the way MCCA was installed, so the entry keeps working after upgrades:
 
 | Installed with | `command` and `args` written |
 |---|---|
-| one-line installer or `npm install -g @ms1963/mcca` | the absolute path of the Node that runs MCCA, then `<install dir>/bin/mcca.js mcp` (installer: `~/.mcca/app/bin/mcca.js`) |
-| `npx @ms1963/mcca mcp install` | `npx -y @ms1963/mcca@0.9.1 mcp` (on Windows `cmd /c npx -y @ms1963/mcca@0.9.1 mcp`), because npx's cache folder can disappear; MCCA prints a note about this |
+| one-line installer | the launcher: `~/.local/bin/mcca` with `mcp` (Windows: `cmd /c %USERPROFILE%\.mcca\bin\mcca.cmd mcp`) |
+| `npm install -g @ms1963/mcca` | the absolute path of the Node that runs MCCA, then `<install dir>/bin/mcca.js mcp` |
+| Homebrew | `$(brew --prefix)/opt/node/bin/node` and `$(brew --prefix)/opt/mcca/libexec/lib/node_modules/@ms1963/mcca/bin/mcca.js mcp`; the `opt` links survive `brew upgrade`, a versioned `Cellar` path is never written |
+| winget or the Windows portable zip | `<package folder>\mcca.exe` with `mcp` |
+| `npx @ms1963/mcca mcp install` | `npx -y @ms1963/mcca@0.10.0 mcp` (on Windows `cmd /c npx -y @ms1963/mcca@0.10.0 mcp`), because npx's cache folder can disappear; MCCA prints a note about this |
 | a git clone | `node --experimental-strip-types <clone>/bin/mcca.ts mcp` |
 
 To register it by hand in any client's `mcpServers` configuration (npm package, needs Node 22.13 or newer on PATH):
@@ -34,7 +37,7 @@ To register it by hand in any client's `mcpServers` configuration (npm package, 
   "mcpServers": {
     "mcca_desktop": {
       "command": "npx",
-      "args": ["-y", "@ms1963/mcca@0.9.1", "mcp"],
+      "args": ["-y", "@ms1963/mcca@0.10.0", "mcp"],
       "env": {
         "MCCA_LLM_PROVIDER": "openrouter",
         "OPENROUTER_API_KEY": "sk-or-..."

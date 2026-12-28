@@ -5,7 +5,18 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { isNpxCachePath, layoutFor, mcpLaunchCommand, STRIP_TYPES_FLAGS, type InstallLayout } from '../../src/runtime/InstallLayout.ts';
+import {
+  detectChannel,
+  homebrewPrefix,
+  isNpxCachePath,
+  layoutFor,
+  mcpLaunchCommand,
+  stableBrewPath,
+  STRIP_TYPES_FLAGS,
+  updateHint,
+  type InstallLayout,
+} from '../../src/runtime/InstallLayout.ts';
+import { checkInstallation } from '../../src/cli/commands/doctor.ts';
 import { SetupWizard } from '../../src/cli/SetupWizard.ts';
 import {
   checkPermissions,
@@ -105,6 +116,88 @@ describe('Install layout (source checkout, compiled package, npx cache)', () => 
 
     const win = mcpLaunchCommand(fakeLayout({ ephemeral: true }), '0.9.0', 'win32', 'C:\\node.exe');
     assert.deepStrictEqual({ c: win.command, a: win.args }, { c: 'cmd', a: ['/c', 'npx', '-y', '@ms1963/mcca@0.9.0', 'mcp'] });
+  });
+
+  test('install channels: source, npm, npx, installer, Homebrew, winget and the Windows portable zip', () => {
+    const none = () => false;
+    assert.deepStrictEqual(detectChannel('/src/mcca', false, none), { channel: 'source' });
+    assert.deepStrictEqual(detectChannel('/usr/local/lib/node_modules/@ms1963/mcca', true, none), { channel: 'npm' });
+    assert.deepStrictEqual(detectChannel('/home/a/.npm/_npx/01/node_modules/@ms1963/mcca', true, none), { channel: 'npx' });
+    assert.deepStrictEqual(detectChannel('/home/a/.mcca/app/0.10.0', true, none), { channel: 'installer' });
+    assert.deepStrictEqual(detectChannel('/home/a/.mcca/app/0.10.0', true, (p) => p === '/home/a/.local/bin/mcca'), { channel: 'installer', launcher: '/home/a/.local/bin/mcca' });
+    assert.deepStrictEqual(detectChannel('C:\\Users\\a b\\.mcca\\app\\0.10.0', true, (p) => p === 'C:\\Users\\a b\\.mcca\\bin\\mcca.cmd'), {
+      channel: 'installer',
+      launcher: 'C:\\Users\\a b\\.mcca\\bin\\mcca.cmd',
+    });
+    assert.deepStrictEqual(detectChannel('C:\\Users\\a\\.mcca\\app\\0.10.0', true, none), { channel: 'installer' });
+    assert.deepStrictEqual(detectChannel('/opt/homebrew/Cellar/mcca/0.10.0/libexec/lib/node_modules/@ms1963/mcca', true, none), {
+      channel: 'homebrew',
+      brewPrefix: '/opt/homebrew',
+    });
+    assert.deepStrictEqual(detectChannel('/home/linuxbrew/.linuxbrew/Cellar/mcca/0.10.0_1/libexec/lib/node_modules/@ms1963/mcca', true, none).brewPrefix, '/home/linuxbrew/.linuxbrew');
+    // Another formula's Cellar is not a Homebrew install of MCCA.
+    assert.strictEqual(detectChannel('/opt/homebrew/Cellar/node/25.0.0/lib/node_modules/@ms1963/mcca', true, none).channel, 'npm');
+    const pkgDir = 'C:\\Users\\a\\AppData\\Local\\Microsoft\\WinGet\\Packages\\ms1963.MCCA_Microsoft.Winget.Source_8wekyb3d8bbwe';
+    const launcher = `${pkgDir}\\mcca.exe`;
+    assert.deepStrictEqual(detectChannel(`${pkgDir}\\app`, true, (p) => p === launcher), { channel: 'winget', launcher });
+    assert.deepStrictEqual(detectChannel('D:\\tools\\mcca\\app', true, (p) => p === 'D:\\tools\\mcca\\mcca.exe'), {
+      channel: 'windows-portable',
+      launcher: 'D:\\tools\\mcca\\mcca.exe',
+    });
+    // An app\ folder without the launcher is not the portable package.
+    assert.strictEqual(detectChannel('D:\\tools\\mcca\\app', true, none).channel, 'npm');
+  });
+
+  test('Homebrew Cellar paths are rewritten to the upgrade-stable opt paths', () => {
+    assert.strictEqual(
+      stableBrewPath('/opt/homebrew/Cellar/mcca/0.10.0/libexec/lib/node_modules/@ms1963/mcca/bin/mcca.js'),
+      '/opt/homebrew/opt/mcca/libexec/lib/node_modules/@ms1963/mcca/bin/mcca.js'
+    );
+    assert.strictEqual(stableBrewPath('/usr/local/Cellar/node/25.2.1/bin/node'), '/usr/local/opt/node/bin/node');
+    assert.strictEqual(stableBrewPath('/usr/bin/node'), '/usr/bin/node');
+    assert.strictEqual(homebrewPrefix('/usr/local/Cellar/mcca/0.10.0'), '/usr/local');
+    assert.strictEqual(homebrewPrefix('/usr/local/Cellar/node/25.2.1/bin/node'), undefined);
+
+    const cellar = '/opt/homebrew/Cellar/mcca/0.10.0/libexec/lib/node_modules/@ms1963/mcca';
+    const l = layoutFor(pathToFileURL(`${cellar}/src/runtime/InstallLayout.js`).href, () => false);
+    assert.strictEqual(l.channel, 'homebrew');
+    assert.strictEqual(l.root, cellar);
+    assert.strictEqual(l.entry, '/opt/homebrew/opt/mcca/libexec/lib/node_modules/@ms1963/mcca/bin/mcca.js');
+    const mcp = mcpLaunchCommand(l, '0.10.0', 'darwin', '/opt/homebrew/Cellar/node/25.2.1/bin/node');
+    assert.deepStrictEqual(mcp, {
+      command: '/opt/homebrew/opt/node/bin/node',
+      args: ['/opt/homebrew/opt/mcca/libexec/lib/node_modules/@ms1963/mcca/bin/mcca.js', 'mcp'],
+    });
+    assert.ok(!JSON.stringify(mcp).includes('Cellar'));
+  });
+
+  test('winget / portable zip: MCP clients start the mcca.exe launcher, not the versioned files', () => {
+    const launcher = 'C:\\Users\\a\\AppData\\Local\\Microsoft\\WinGet\\Packages\\ms1963.MCCA_x\\mcca.exe';
+    const l = fakeLayout({ root: 'C:\\x\\app', entry: 'C:\\x\\app\\bin\\mcca.js', channel: 'winget', launcher });
+    assert.deepStrictEqual(mcpLaunchCommand(l, '0.10.0', 'win32', 'C:\\x\\node\\node.exe'), { command: launcher, args: ['mcp'] });
+  });
+
+  test('installer: MCP clients start the installer launcher (cmd /c for mcca.cmd), not the versioned app folder', () => {
+    const unix = fakeLayout({ root: '/h/.mcca/app/0.10.0', entry: '/h/.mcca/app/0.10.0/bin/mcca.js', channel: 'installer', launcher: '/h/.local/bin/mcca' });
+    assert.deepStrictEqual(mcpLaunchCommand(unix, '0.10.0', 'linux', '/h/.mcca/node/bin/node'), { command: '/h/.local/bin/mcca', args: ['mcp'] });
+    const win = fakeLayout({ root: 'C:\\h\\.mcca\\app\\0.10.0', channel: 'installer', launcher: 'C:\\h\\.mcca\\bin\\mcca.cmd' });
+    assert.deepStrictEqual(mcpLaunchCommand(win, '0.10.0', 'win32', 'C:\\node.exe'), { command: 'cmd', args: ['/c', 'C:\\h\\.mcca\\bin\\mcca.cmd', 'mcp'] });
+    // Without the launcher (unusual), the Node.js + entry script fallback still works.
+    const bare = fakeLayout({ channel: 'installer' });
+    assert.deepStrictEqual(mcpLaunchCommand(bare, '0.10.0', 'linux', '/usr/bin/node'), { command: '/usr/bin/node', args: ['/opt/mcca/bin/mcca.js', 'mcp'] });
+  });
+
+  test('update hints name the right command for each channel', () => {
+    assert.strictEqual(updateHint(fakeLayout({ channel: 'homebrew' })), 'brew update && brew upgrade mcca');
+    assert.match(updateHint(fakeLayout({ channel: 'winget' })), /winget upgrade ms1963\.MCCA/);
+    assert.match(updateHint(fakeLayout({ channel: 'windows-portable' })), /windows-x64-portable\.zip/);
+    assert.match(updateHint(fakeLayout({ channel: 'npm' })), /npm install -g @ms1963\/mcca@latest/);
+    assert.match(updateHint(fakeLayout({ channel: 'installer' }), 'linux'), /install\.sh \| bash/);
+    assert.match(updateHint(fakeLayout({ channel: 'installer' }), 'win32'), /install\.ps1 \| iex/);
+    assert.match(updateHint(fakeLayout({ channel: 'source', root: '/src/mcca' })), /git pull in \/src\/mcca/);
+    const doc = checkInstallation(fakeLayout({ channel: 'homebrew', root: '/r' }), 'darwin');
+    assert.strictEqual(doc.status, 'ok');
+    assert.match(doc.detail, /^Homebrew \(\/r\); update: brew update && brew upgrade mcca$/);
   });
 
   test('SetupWizard writes the right MCP command for each layout and never a temporary path', async () => {

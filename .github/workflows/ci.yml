@@ -339,3 +339,77 @@ jobs:
       - name: Smoke test through the installed launcher
         shell: pwsh
         run: node scripts/smoke-package.mjs (Join-Path $env:RUNNER_TEMP 'home\.mcca\bin\mcca.cmd')
+
+  homebrew:
+    name: Homebrew formula on ${{ matrix.os }} (tap, install, upgrade, test, style, audit, uninstall)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Homebrew on PATH (preinstalled on the runner; Linux keeps it in /home/linuxbrew)
+        run: |
+          if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then BREW=/home/linuxbrew/.linuxbrew/bin/brew; else BREW="$(command -v brew)"; fi
+          "$BREW" --version
+          BP="$("$BREW" --prefix)"
+          echo "$BP/sbin" >> "$GITHUB_PATH"
+          echo "$BP/bin" >> "$GITHUB_PATH"
+          echo "HOMEBREW_NO_AUTO_UPDATE=1" >> "$GITHUB_ENV"
+
+      - name: Build the package tarball with Homebrew's Node.js
+        run: |
+          brew install node
+          export PATH="$(brew --prefix)/bin:$PATH"
+          node -v
+          npm ci --no-audit
+          npm run -s pack:npm
+
+      - name: Homebrew test (packaging/homebrew/ci-test.sh)
+        run: |
+          export PATH="$(brew --prefix)/bin:$PATH"
+          packaging/homebrew/ci-test.sh dist/mcca-*.tgz
+
+  winget:
+    name: winget package on windows-latest (portable zip, validate, install, upgrade, smoke, uninstall)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22.x (to build the package and run the smoke test)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+
+      - name: Build the npm package
+        shell: bash
+        run: |
+          npm ci --no-audit
+          npm run -s pack:npm
+          ls dist/mcca-*.tgz
+
+      - name: Build the portable zip of this commit and of the released v0.9.1 (for the upgrade test)
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'portable'
+          $tgz = (Get-ChildItem dist\mcca-*.tgz | Select-Object -First 1).FullName
+          ./packaging/windows/build-portable.ps1 -PackageTgz $tgz -OutDir $out
+          $old = Join-Path $env:RUNNER_TEMP 'mcca-v0.9.1-package.tgz'
+          Invoke-WebRequest https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/download/v0.9.1/mcca-v0.9.1-package.tgz -OutFile $old -UseBasicParsing
+          $sum = (Invoke-WebRequest https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/download/v0.9.1/SHA256SUMS.txt -UseBasicParsing).Content -split "`n" | Where-Object { $_ -match 'mcca-v0\.9\.1-package\.tgz' }
+          if ((Get-FileHash -Algorithm SHA256 $old).Hash.ToLowerInvariant() -ne ($sum -split '\s+')[0]) { throw 'v0.9.1 package checksum mismatch' }
+          ./packaging/windows/build-portable.ps1 -PackageTgz $old -OutDir (Join-Path $env:RUNNER_TEMP 'portable-old')
+          Get-ChildItem $out, (Join-Path $env:RUNNER_TEMP 'portable-old')
+
+      - name: winget test (packaging/winget/ci-test.ps1)
+        shell: pwsh
+        run: |
+          $new = (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'portable\*.zip')).FullName
+          $old = (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'portable-old\*.zip')).FullName
+          ./packaging/winget/ci-test.ps1 -NewZip $new -OldZip $old

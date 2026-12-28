@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.9.1)
+# MCCA User & Developer Guide (v0.10.0)
 
 ## Contents
 0. [First run (`mcca start`)](#0-first-run-mcca-start)
@@ -28,6 +28,8 @@ After installing (see [INSTALL.md](INSTALL.md)), `mcca start` opens a page in yo
 5. **Test task**: the model opens a calculator and computes 6*7 on your real desktop, with the normal guardrails; actions that need approval show an approval card on the page.
 
 The page is served by the web console's server (section 3) with the same protection: loopback only, per-start token, Host check, and requests from other origins are refused. Afterwards use `mcca run`, `mcca guide` or `mcca web`.
+
+`mcca doctor --no-model` shows how MCCA was installed (one-line installer, npm, Homebrew, winget, Windows portable zip, npx or clone) in its **Installation** line together with the matching update command, for example `brew upgrade mcca` or `winget upgrade ms1963.MCCA`. `mcca mcp install` writes a command for that same installation that survives upgrades (see [MERCURY_INTEGRATION.md](MERCURY_INTEGRATION.md)). Your settings in `~/.mcca` are never removed by an upgrade or uninstall.
 
 ## 1. Execution loop
 

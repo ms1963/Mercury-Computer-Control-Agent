@@ -16,6 +16,7 @@ import { assessLaunch, launchAllowList } from '../../safety/guardrails/RiskClass
 import { ScreenshotRedactor } from '../../safety/vault/ScreenshotRedactor.ts';
 import { detectRecorder } from '../../voice/MicrophoneRecorder.ts';
 import { MAX_OUTPUT_TOKENS_ENV, maxOutputTokensFromEnv, maxOutputTokensSet } from '../../planner/OutputTokens.ts';
+import { installLayout, updateHint, type InstallLayout } from '../../runtime/InstallLayout.ts';
 import type { CliArgs } from './CliArgs.ts';
 
 export interface DoctorCheck {
@@ -216,6 +217,22 @@ function checkAudit(): DoctorCheck {
   }
 }
 
+const CHANNEL_LABEL: Record<string, string> = {
+  source: 'source checkout',
+  npm: 'npm package',
+  npx: 'npx (temporary cache)',
+  installer: 'one-line installer',
+  homebrew: 'Homebrew',
+  winget: 'winget',
+  'windows-portable': 'Windows portable zip',
+};
+
+/** How MCCA was installed and how to update it (informational, never fails). */
+export function checkInstallation(layout: InstallLayout = installLayout(), platform: NodeJS.Platform = process.platform): DoctorCheck {
+  const label = CHANNEL_LABEL[layout.channel ?? 'npm'] ?? layout.channel;
+  return { name: 'Installation', status: 'ok', detail: `${label} (${layout.root}); update: ${updateHint(layout, platform)}` };
+}
+
 /** Shown instead of the model checks with --no-model: visible as a warning, never a silent pass. */
 export const MODEL_SKIPPED: DoctorCheck = { name: 'Model', status: 'warn', detail: 'not checked (--no-model); goals need a model provider, run "mcca start" or "mcca setup"' };
 
@@ -225,6 +242,7 @@ export async function runDoctor(online: boolean, skipModel = false): Promise<Doc
   const nodeOk = major >= 24 || (major === 22 && minor >= 13) || (major === 23 && minor >= 4);
   return [
     { name: 'Node.js', status: nodeOk ? 'ok' : 'fail', detail: `${process.versions.node}${nodeOk ? '' : ', 22.13 or newer is required (node:sqlite)'}` },
+    checkInstallation(),
     ...(await checkDesktop()),
     ...(skipModel ? [MODEL_SKIPPED] : await checkModel(loadConfig(), online)),
     ...(await checkOptionalTools()),

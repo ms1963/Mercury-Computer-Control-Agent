@@ -59,11 +59,68 @@ jobs:
           mv "dist/release/ms1963-mcca-${VERSION}.tgz" "dist/release/mcca-${GITHUB_REF_NAME}-package.tgz"
           tar -tzf "dist/release/mcca-${GITHUB_REF_NAME}-package.tgz" | grep -qx 'package/bin/mcca.js'
 
-          # 5. SHA-256 checksums
-          cd dist/release
-          sha256sum * > SHA256SUMS.txt
-          cd ../..
           ls -la dist/release/
+
+      - name: Keep the release files for the Windows and publish jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: dist/release/
+          retention-days: 7
+
+  # The Windows portable package (what winget installs): built on Windows because the mcca.exe launcher is compiled
+  # with the .NET Framework C# compiler that ships with Windows. It bundles the official Node.js build (checksum verified).
+  windows-portable:
+    name: Windows portable package (winget)
+    needs: build-and-release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Download the release files
+        uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: release
+
+      - name: Build mcca-<tag>-windows-x64-portable.zip
+        shell: pwsh
+        run: |
+          ./packaging/windows/build-portable.ps1 -PackageTgz "release/mcca-$env:GITHUB_REF_NAME-package.tgz" -OutDir portable
+          Remove-Item portable/portable.json
+          Get-ChildItem portable
+
+      - name: Keep the portable zip for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-portable
+          path: portable/*.zip
+          retention-days: 7
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-and-release, windows-portable]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: dist/release
+
+      - name: Download the Windows portable zip
+        uses: actions/download-artifact@v8
+        with:
+          name: windows-portable
+          path: dist/release
+
+      - name: SHA-256 checksums
+        run: |
+          cd dist/release
+          test -f "mcca-${GITHUB_REF_NAME}-windows-x64-portable.zip"
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
@@ -71,12 +128,23 @@ jobs:
           files: |
             dist/release/mcca-*-unix.tar.gz
             dist/release/mcca-*-windows.zip
+            dist/release/mcca-*-windows-x64-portable.zip
             dist/release/mcca-project-*.zip
             dist/release/mcca-*-package.tgz
             dist/release/SHA256SUMS.txt
           generate_release_notes: true
           draft: false
           prerelease: false
+
+      - name: Next steps for Homebrew and winget
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          SHA="$(grep " mcca-${GITHUB_REF_NAME}-windows-x64-portable.zip$" dist/release/SHA256SUMS.txt | cut -d' ' -f1)"
+          {
+            echo "### Homebrew and winget"
+            echo "Once @ms1963/mcca@${V} is on npm: \`node scripts/update-formula.mjs ${V}\` (verifies the npm tarball against SHA256SUMS.txt), commit Formula/mcca.rb through dev-roadmap."
+            echo "winget manifests: \`node scripts/winget-manifests.mjs --version ${V} --sha256 ${SHA} --release-date $(date -u +%F)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the npm package for the publish job
         uses: actions/upload-artifact@v7
@@ -91,7 +159,7 @@ jobs:
   # Until that is set up this job reports a warning; it never fails or undoes the GitHub release.
   npm-publish:
     name: Publish to npm
-    needs: build-and-release
+    needs: publish-release
     runs-on: ubuntu-latest
     permissions:
       contents: read

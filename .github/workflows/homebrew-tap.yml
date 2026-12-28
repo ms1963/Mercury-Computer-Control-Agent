@@ -1,0 +1,63 @@
+name: Homebrew public tap check
+
+# Runs the documented install commands against the public tap and the published release (no local files).
+# Start it from the Actions tab (or the API) after the formula in main points at a new release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-tap:
+    name: Public tap on ${{ matrix.os }} (${{ matrix.variant }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            variant: fully qualified name
+          - os: macos-latest
+            variant: brew trust + short name
+          - os: ubuntu-latest
+            variant: fully qualified name
+    steps:
+      - name: Checkout (only for the smoke test script)
+        uses: actions/checkout@v7
+
+      - name: Homebrew on PATH
+        run: |
+          if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then BREW=/home/linuxbrew/.linuxbrew/bin/brew; else BREW="$(command -v brew)"; fi
+          BP="$("$BREW" --prefix)"
+          echo "$BP/sbin" >> "$GITHUB_PATH"
+          echo "$BP/bin" >> "$GITHUB_PATH"
+          "$BREW" --version
+
+      - name: brew tap + install (documented commands)
+        run: |
+          brew tap ms1963/mcca https://github.com/ms1963/Mercury-Computer-Control-Agent
+          if [ "${{ matrix.variant }}" = "brew trust + short name" ]; then
+            brew trust --formula ms1963/mcca/mcca
+            brew install mcca
+          else
+            brew install ms1963/mcca/mcca
+          fi
+          export PATH="$(brew --prefix)/bin:$PATH"
+          mcca --version
+          grep '^  url ' "$(brew --repository ms1963/mcca)/Formula/mcca.rb"
+
+      - name: brew test, audit --strict --online, smoke test
+        run: |
+          export PATH="$(brew --prefix)/bin:$PATH"
+          brew test ms1963/mcca/mcca
+          brew audit --strict --online ms1963/mcca/mcca
+          MCCA_SMOKE_EXPECT_INSTALL=homebrew node scripts/smoke-package.mjs mcca
+
+      - name: brew uninstall + untap
+        run: |
+          brew uninstall mcca
+          brew untap ms1963/mcca
+          hash -r
+          ! command -v mcca
