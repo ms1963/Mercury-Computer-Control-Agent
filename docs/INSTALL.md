@@ -141,7 +141,7 @@ winget upgrade ms1963.MCCA
 winget uninstall ms1963.MCCA     # removes the program; %USERPROFILE%\.mcca stays
 ```
 
-Already possible today with the same manifest (one-time administrator setting `winget settings --enable LocalManifestFiles`): download the three files from `packaging/winget/manifests/m/ms1963/MCCA/0.10.0/` and run `winget install --manifest <that folder>`. winget unpacks the zip into `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ms1963.MCCA_...` and adds that folder to your user `PATH` (open a new terminal afterwards). `mcca mcp install` writes the path of `mcca.exe` in that folder, which stays the same across upgrades.
+Already possible today with the same manifest (one-time administrator setting `winget settings --enable LocalManifestFiles`): download the three files from `packaging/winget/manifests/m/ms1963/MCCA/0.10.0/` and run `winget install --manifest <that folder>`. winget unpacks the zip into `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ms1963.MCCA_...` and adds that folder to your user `PATH` (open a new terminal afterwards). `mcca mcp install` writes the path of `mcca.exe` in that folder, which stays the same across upgrades. A package installed this way is not linked to the winget catalog: upgrade with `winget upgrade --manifest <folder of the newer version>` and remove it with `winget uninstall --manifest <folder>` (this is what CI runs).
 
 The files are **not code-signed**. Windows SmartScreen may show "Windows protected your PC" / "unknown publisher" for `mcca.exe`, and antivirus programs may be suspicious of an unknown small launcher; `node\node.exe` keeps its original signature from the Node.js project.
 
@@ -187,7 +187,7 @@ The live Wayland test runs when `sway`, `grim`, `wtype` and `foot` are installed
 - **Uninstall (installer), Windows:** delete `%USERPROFILE%\.mcca\app`, `%USERPROFILE%\.mcca\node` and `%USERPROFILE%\.mcca\bin`, and remove `%USERPROFILE%\.mcca\bin` from your user `PATH` (Settings → System → About → Advanced system settings → Environment Variables).
 - **Uninstall (npm):** `npm uninstall -g @ms1963/mcca`.
 - **Uninstall (Homebrew):** `brew uninstall mcca`, then `brew untap ms1963/mcca`.
-- **Uninstall (winget):** `winget uninstall ms1963.MCCA`. Portable zip: delete its folder.
+- **Uninstall (winget):** `winget uninstall ms1963.MCCA` (installed from a local manifest: `winget uninstall --manifest <folder>`). Portable zip: delete its folder.
 - **Remove all data too:** delete `~/.mcca` (`%USERPROFILE%\.mcca`). This deletes your configuration, keys, audit log, memory and vault.
 
 ## 7. Docker (not verified live)

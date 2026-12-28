@@ -117,7 +117,7 @@ export function updateHint(layout: InstallLayout, platform: NodeJS.Platform = pr
     case 'homebrew':
       return 'brew update && brew upgrade mcca';
     case 'winget':
-      return `winget upgrade ${WINGET_ID} (needs the winget catalog entry; until that is published, install the newer release's manifest with winget install --manifest)`;
+      return `winget upgrade ${WINGET_ID} (needs the winget catalog entry; until that is published: winget upgrade --manifest <folder with the newer release's manifests>)`;
     case 'windows-portable':
       return `download the newer mcca-v<version>-windows-x64-portable.zip from ${REPO_URL}/releases and replace this folder`;
     case 'installer':
