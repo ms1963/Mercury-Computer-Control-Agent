@@ -152,3 +152,191 @@ jobs:
           node --test --experimental-strip-types --test-name-pattern='LIVE DESKTOP GUIDE' tests/live/guidance_overlay_live.test.ts 2>&1 | tee guide.log
           grep -q '^# pass 1' guide.log
           grep -q '^# fail 0' guide.log
+
+  package:
+    name: npm package on ${{ matrix.os }} (npm install -g, npx, smoke)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22.x
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+
+      - name: Install Dependencies
+        run: npm ci --no-audit
+
+      - name: Build and pack the npm package
+        shell: bash
+        run: |
+          npm run build
+          (cd dist/npm && npm pack --pack-destination ..)
+          tar -tzf dist/mcca-*.tgz | sort > files.txt
+          cat files.txt
+          ! grep -E '\.ts$|/tests?/|\.env' files.txt
+
+      - name: npm install -g from the tarball
+        shell: bash
+        run: |
+          npm install -g ./dist/mcca-*.tgz
+          command -v mcca
+
+      - name: Smoke test (help, version, doctor --no-model, web console, MCP initialize)
+        run: node scripts/smoke-package.mjs mcca
+
+      - name: npx from the tarball
+        shell: bash
+        run: |
+          TGZ="$(cd dist && pwd)/$(cd dist && ls mcca-*.tgz)"
+          cd "$RUNNER_TEMP"
+          npx -y --package="$TGZ" mcca version | tee npx.log
+          grep -q 'MCCA) v' npx.log
+
+  installer-unix:
+    name: One-line installer on ${{ matrix.os }} (no Node.js on PATH, upgrade from a git install)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22.x (only to build the package)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+
+      - name: Build a local release folder (package + SHA256SUMS.txt, as in release.yml)
+        run: |
+          npm ci --no-audit
+          npm run build
+          V="$(node -p "require('./package.json').version")"
+          mkdir -p "$RUNNER_TEMP/rel"
+          (cd dist/npm && npm pack --pack-destination "$RUNNER_TEMP/rel")
+          mv "$RUNNER_TEMP/rel/mcca-$V.tgz" "$RUNNER_TEMP/rel/mcca-v$V-package.tgz"
+          cd "$RUNNER_TEMP/rel"
+          if command -v sha256sum >/dev/null; then sha256sum ./*.tgz | sed 's# \./# #' > SHA256SUMS.txt; else shasum -a 256 ./*.tgz | sed 's# \./# #' > SHA256SUMS.txt; fi
+          cat SHA256SUMS.txt
+
+      - name: Old git-based install with user settings (MCCA 0.8.x layout)
+        run: |
+          H="$RUNNER_TEMP/home"
+          mkdir -p "$H/.mcca" "$H/.local/bin"
+          git clone -q --depth 1 "file://$GITHUB_WORKSPACE" "$H/.mcca/repo"
+          echo '{"provider":"ollama"}' > "$H/.mcca/config.json"
+          printf 'MCCA_LLM_PROVIDER=ollama\n' > "$H/.mcca/.env"
+          printf '#!/bin/sh\necho old launcher\n' > "$H/.local/bin/mcca" && chmod +x "$H/.local/bin/mcca"
+
+      - name: install.sh without Node.js on PATH (downloads the official Node.js build)
+        run: |
+          H="$RUNNER_TEMP/home"
+          MIN_PATH=/usr/bin:/bin:/usr/sbin:/sbin
+          EXTRA=""
+          if PATH="$MIN_PATH" command -v node >/dev/null 2>&1; then echo "::notice::A system Node.js is on the minimal PATH; forcing the private Node.js download"; EXTRA="MCCA_USE_PRIVATE_NODE=1"; fi
+          env -i HOME="$H" PATH="$MIN_PATH" SHELL=/bin/bash TERM=dumb $EXTRA MCCA_RELEASE_URL="file://$RUNNER_TEMP/rel" MCCA_NO_START=1 bash install.sh < /dev/null 2>&1 | tee inst.log
+          test "${PIPESTATUS[0]}" = 0
+          grep -q 'installed for MCCA (checksum verified)' inst.log
+          grep -q 'downloaded and verified' inst.log
+          grep -q 'Removed the old git-based copy' inst.log
+          test -x "$H/.mcca/node/bin/node"
+          test ! -e "$H/.mcca/repo"
+          grep -q ollama "$H/.mcca/config.json"
+          grep -q 'MCCA_LLM_PROVIDER=ollama' "$H/.mcca/.env"
+          grep -q 'added by the MCCA installer' "$H/.profile"
+          "$H/.local/bin/mcca" version
+
+      - name: Damaged download is refused and the installed version keeps working
+        run: |
+          H="$RUNNER_TEMP/home"
+          mkdir -p "$RUNNER_TEMP/bad" && cp "$RUNNER_TEMP"/rel/*.tgz "$RUNNER_TEMP/bad/"
+          awk '{ print "0000000000000000000000000000000000000000000000000000000000000000  " $2 }' "$RUNNER_TEMP/rel/SHA256SUMS.txt" > "$RUNNER_TEMP/bad/SHA256SUMS.txt"
+          if env -i HOME="$H" PATH=/usr/bin:/bin SHELL=/bin/bash MCCA_RELEASE_URL="file://$RUNNER_TEMP/bad" MCCA_NO_START=1 bash install.sh < /dev/null > bad.log 2>&1; then cat bad.log; exit 1; fi
+          grep -q 'does not match' bad.log
+          "$H/.local/bin/mcca" version
+
+      - name: Smoke test through the installed launcher
+        run: node scripts/smoke-package.mjs "$RUNNER_TEMP/home/.local/bin/mcca"
+
+  installer-windows:
+    name: One-line installer on Windows (irm | iex, no Node.js on PATH, upgrade from a git install)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22.x (only to build the package)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+
+      - name: Build a local release folder (package + SHA256SUMS.txt, as in release.yml)
+        shell: bash
+        run: |
+          npm ci --no-audit
+          npm run build
+          V="$(node -p "require('./package.json').version")"
+          REL="$RUNNER_TEMP/rel"
+          mkdir -p "$REL"
+          (cd dist/npm && npm pack --pack-destination "$REL")
+          mv "$REL/mcca-$V.tgz" "$REL/mcca-v$V-package.tgz"
+          cd "$REL" && sha256sum ./*.tgz | sed 's# \./# #; s# \*\./# #' > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Old git-based install with user settings (MCCA 0.8.x layout)
+        shell: pwsh
+        run: |
+          $H = Join-Path $env:RUNNER_TEMP 'home'
+          New-Item -ItemType Directory -Force (Join-Path $H '.mcca') | Out-Null
+          git clone -q --depth 1 ("file:///" + ($env:GITHUB_WORKSPACE -replace '\\', '/')) (Join-Path $H '.mcca\repo')
+          if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }
+          Set-Content -LiteralPath (Join-Path $H '.mcca\config.json') -Value '{"provider":"ollama"}'
+
+      - name: install.ps1 via "irm | iex" in Windows PowerShell 5.1, without Node.js on PATH
+        shell: powershell
+        run: |
+          $H = Join-Path $env:RUNNER_TEMP 'home'
+          $env:USERPROFILE = $H
+          $env:MCCA_RELEASE_URL = 'file:///' + ((Join-Path $env:RUNNER_TEMP 'rel') -replace '\\', '/')
+          $env:MCCA_NO_START = '1'
+          $env:Path = (($env:Path -split ';') | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'node.exe')) }) -join ';'
+          if (Get-Command node.exe -ErrorAction SilentlyContinue) { throw 'node.exe is still on PATH' }
+          Get-Content -Raw .\install.ps1 | Invoke-Expression
+          $mcca = Join-Path $H '.mcca\bin\mcca.cmd'
+          if (-not (Test-Path (Join-Path $H '.mcca\node\node.exe'))) { throw 'private Node.js missing' }
+          if (Test-Path (Join-Path $H '.mcca\repo')) { throw 'old git copy still there' }
+          if ((Get-Content -Raw (Join-Path $H '.mcca\config.json')) -notmatch 'ollama') { throw 'config.json changed' }
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -notlike "*$H\.mcca\bin*") { throw 'user PATH not updated' }
+          & $mcca version
+          if ($LASTEXITCODE -ne 0) { throw 'launcher failed' }
+
+      - name: Damaged download is refused (PowerShell 7) and the installed version keeps working
+        shell: pwsh
+        run: |
+          $H = Join-Path $env:RUNNER_TEMP 'home'
+          $bad = Join-Path $env:RUNNER_TEMP 'bad'
+          New-Item -ItemType Directory -Force $bad | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'rel\*.tgz') $bad
+          Get-Content (Join-Path $env:RUNNER_TEMP 'rel\SHA256SUMS.txt') | ForEach-Object { ('0' * 64) + '  ' + ($_ -split '\s+', 2)[1] } | Set-Content (Join-Path $bad 'SHA256SUMS.txt')
+          $env:USERPROFILE = $H
+          $env:MCCA_RELEASE_URL = 'file:///' + ($bad -replace '\\', '/')
+          $env:MCCA_NO_START = '1'
+          $failed = $false
+          try { & .\install.ps1 } catch { $failed = $true; Write-Host "Expected failure: $_" }
+          if (-not $failed) { throw 'a damaged package was installed' }
+          & (Join-Path $H '.mcca\bin\mcca.cmd') version
+          if ($LASTEXITCODE -ne 0) { throw 'the installed version stopped working' }
+
+      - name: Smoke test through the installed launcher
+        shell: pwsh
+        run: node scripts/smoke-package.mjs (Join-Path $env:RUNNER_TEMP 'home\.mcca\bin\mcca.cmd')

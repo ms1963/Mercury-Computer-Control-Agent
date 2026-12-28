@@ -1,12 +1,13 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import * as os from 'node:os';
 import * as http from 'node:http';
 import * as readline from 'node:readline/promises';
 import { I18nEngine } from '../i18n/I18nEngine.ts';
 import { mccaHome } from '../config/paths.ts';
 import { canonicalProvider, PROVIDER_PRESETS, providerPreset } from '../config/ProviderPresets.ts';
+import { installLayout, mcpLaunchCommand, type InstallLayout } from '../runtime/InstallLayout.ts';
+import { MCCA_VERSION } from '../version.ts';
 
 export interface MCCAConfig {
   locale: 'en' | 'de';
@@ -19,8 +20,11 @@ export interface MCCAConfig {
 export class SetupWizard {
   private configDir: string;
   private configPath: string;
+  private layout: InstallLayout;
 
-  constructor(customConfigDir?: string) {
+  /** `layout` overrides where MCCA itself is installed (tests); default: the running package. */
+  constructor(customConfigDir?: string, layout: InstallLayout = installLayout()) {
+    this.layout = layout;
     this.configDir = customConfigDir || mccaHome();
     this.configPath = path.join(this.configDir, 'config.json');
   }
@@ -210,17 +214,14 @@ export class SetupWizard {
         existingConfig.mcpServers = {};
       }
 
-      const scriptPath = fileURLToPath(new URL('../../bin/mcca.ts', import.meta.url));
-
-      existingConfig.mcpServers.mcca = {
-        command: process.execPath,
-        args: ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', scriptPath, 'mcp']
-      };
+      // Works for the source checkout (strip-types flags) and the compiled package (plain node); never a temporary npx path.
+      const launch = mcpLaunchCommand(this.layout, MCCA_VERSION);
+      existingConfig.mcpServers.mcca = { command: launch.command, args: launch.args };
 
       fs.writeFileSync(targetPath, JSON.stringify(existingConfig, null, 2), 'utf8');
       return {
         success: true,
-        message: `MCCA MCP server added to the Claude Desktop configuration. Restart Claude Desktop to load it.`,
+        message: `MCCA MCP server added to the Claude Desktop configuration. Restart Claude Desktop to load it.${launch.note ? ` ${launch.note}` : ''}`,
         targetFile: targetPath
       };
     } catch (err: any) {

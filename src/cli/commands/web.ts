@@ -18,11 +18,23 @@ import type { UsageTotals } from '../../planner/UsageMeter.ts';
 import { prepareScreenshotForModel } from '../../perception/image/ScreenshotScaler.ts';
 import type { ScreenCapture } from '../../types/perception.ts';
 import { listLearnedProcedures } from './observe.ts';
+import { checkPermissions, openMacSettings, saveSetup, SetupInputError, setupState, testModelConnection, type PermissionReport } from '../../setup/FirstRun.ts';
+import { REAL_DEMO_GOAL } from './run.ts';
 import type { CliArgs } from './CliArgs.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..', '..', '..');
 const DEFAULT_HTML = path.join(ROOT, 'web', 'index.html');
+const START_HTML = path.join(ROOT, 'web', 'start.html');
+const PAGE_HEADERS = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+};
+const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 const STATIC_ASSETS: Record<string, string> = {
   '/assets/logo.png': path.join(ROOT, 'assets', 'logo.png'),
   '/assets/favicon.png': path.join(ROOT, 'assets', 'favicon.png'),
@@ -45,6 +57,13 @@ export interface WebConsoleOptions {
   approvalTimeoutMs?: number;
   /** Task history file (default $MCCA_HOME/web/history.json). Set to null to keep history in memory only. */
   historyFile?: string | null;
+  /** Guided first run (`mcca start`): overrides for tests. Defaults are the real setup, model test and permission checks. */
+  setup?: {
+    save?: typeof saveSetup;
+    testModel?: typeof testModelConnection;
+    permissions?: () => Promise<PermissionReport>;
+    openSettings?: (pane: unknown) => Promise<void>;
+  };
 }
 
 interface TaskState {
@@ -204,6 +223,13 @@ export class WebConsoleServer {
     return this.runtimePromise;
   }
 
+  /** Drops the runtime so the next task uses a configuration saved from the start page. */
+  private resetRuntime(): void {
+    if (this.runtime) this.runtime.killSwitch.disarm();
+    this.runtime = null;
+    this.runtimePromise = null;
+  }
+
   // ---------- approvals ----------
 
   /** Approval handler installed on the runtime: waits for the browser, denies on timeout or stop. */
@@ -345,21 +371,16 @@ export class WebConsoleServer {
   // ---------- routing ----------
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    const host = String(req.headers.host || '').replace(/:\d+$/, '');
-    if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return this.json(res, 403, { error: 'Forbidden host' });
+    const hostHeader = String(req.headers.host || '');
+    const host = hostHeader.replace(/:\d+$/, '');
+    if (!LOOPBACK_HOSTS.includes(host)) return this.json(res, 403, { error: 'Forbidden host' });
     const url = new URL(req.url || '/', 'http://127.0.0.1');
 
-    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-      const html = this.opts.htmlPath ?? DEFAULT_HTML;
-      if (!fs.existsSync(html)) return this.json(res, 404, { error: 'web/index.html not found' });
-      res.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-        'X-Frame-Options': 'DENY',
-        'Referrer-Policy': 'no-referrer',
-        'Content-Security-Policy': "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
-      });
-      res.end(fs.readFileSync(html));
+    const page = req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html') ? (this.opts.htmlPath ?? DEFAULT_HTML) : req.method === 'GET' && url.pathname === '/start' ? START_HTML : null;
+    if (page) {
+      if (!fs.existsSync(page)) return this.json(res, 404, { error: `${path.basename(page)} not found` });
+      res.writeHead(200, PAGE_HEADERS);
+      res.end(fs.readFileSync(page));
       return;
     }
     if (req.method === 'GET' && STATIC_ASSETS[url.pathname]) {
@@ -376,9 +397,22 @@ export class WebConsoleServer {
     }
     if (!url.pathname.startsWith('/api/')) return this.json(res, 404, { error: 'Not found' });
 
+    // Requests from other websites (CSRF) are refused even before the token check: a browser always sends Origin
+    // on cross-site POSTs, and Sec-Fetch-Site marks cross-site requests in current browsers.
+    const origin = req.headers.origin;
+    if (origin !== undefined && !LOOPBACK_HOSTS.some((h) => origin === `http://${h}${hostHeader.slice(host.length)}`)) {
+      return this.json(res, 403, { error: 'Forbidden origin' });
+    }
+    if (req.headers['sec-fetch-site'] === 'cross-site') return this.json(res, 403, { error: 'Cross-site requests are not allowed' });
     const given = String(req.headers['x-mcca-token'] || '');
     const ok = given.length === this.token.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(this.token));
     if (!ok) return this.json(res, 401, { error: 'Missing or invalid X-MCCA-Token' });
+    // A JSON body can only be sent cross-origin after a CORS preflight, which this server never answers.
+    if (req.method === 'POST' && !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) {
+      return this.json(res, 415, { error: 'Content-Type must be application/json' });
+    }
+
+    if (url.pathname.startsWith('/api/setup/')) return this.handleSetup(req, res, url);
 
     if (req.method === 'GET' && url.pathname === '/api/status') {
       return this.json(res, 200, {
@@ -452,7 +486,7 @@ export class WebConsoleServer {
     if (req.method === 'POST' && url.pathname === '/api/task') {
       if (this.task?.running) return this.json(res, 409, { error: 'A task is already running' });
       const body = await this.readBody(req);
-      const goal = String(body.goal || '').trim();
+      const goal = body.testTask === true ? REAL_DEMO_GOAL : String(body.goal || '').trim();
       if (!goal) return this.json(res, 400, { error: 'goal is required' });
       if (goal.length > 2000) return this.json(res, 400, { error: 'goal is too long (max 2000 characters)' });
       const steps = Math.max(1, Math.min(200, Number(body.steps) || 25));
@@ -505,6 +539,38 @@ export class WebConsoleServer {
       this.runtime.killSwitch.triggerKill('Stopped from the web console');
       this.denyAllPending('Stopped from the web console');
       return this.json(res, 200, { stopped: true });
+    }
+    return this.json(res, 404, { error: 'Not found' });
+  }
+
+  /** Guided first run (`mcca start`). Token-protected like every /api call; the key never leaves the process. */
+  private async handleSetup(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+    const s = this.opts.setup ?? {};
+    try {
+      if (req.method === 'GET' && url.pathname === '/api/setup/state') {
+        return this.json(res, 200, { ...setupState(), testGoal: REAL_DEMO_GOAL });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/setup/config') {
+        if (this.task?.running) return this.json(res, 409, { error: 'A task is running. Wait until it has finished, then save again.' });
+        const body = await this.readBody(req);
+        const state = (s.save ?? saveSetup)({ provider: body.provider, apiKey: body.apiKey, model: body.model, baseUrl: body.baseUrl });
+        this.resetRuntime();
+        return this.json(res, 200, state);
+      }
+      if (req.method === 'POST' && url.pathname === '/api/setup/test-model') {
+        return this.json(res, 200, await (s.testModel ?? testModelConnection)());
+      }
+      if (req.method === 'GET' && url.pathname === '/api/setup/permissions') {
+        return this.json(res, 200, await (s.permissions ?? (() => checkPermissions()))());
+      }
+      if (req.method === 'POST' && url.pathname === '/api/setup/open-settings') {
+        const body = await this.readBody(req);
+        await (s.openSettings ?? openMacSettings)(body.pane);
+        return this.json(res, 200, { opened: true });
+      }
+    } catch (err: any) {
+      if (err instanceof SetupInputError || err?.status === 400) return this.json(res, 400, { error: err.message });
+      throw err;
     }
     return this.json(res, 404, { error: 'Not found' });
   }

@@ -183,7 +183,7 @@ export class GuidanceLoop {
 
     const planner = this.options.planner;
     if (!planner) {
-      return finish(false, 'No AI provider configured. Run "mcca setup" (or set MCCA_LLM_PROVIDER / MCCA_LLM_API_KEY) so a vision model can find the controls.', 0);
+      return finish(false, 'No AI provider configured. Run "mcca start" (guided setup in the browser) or "mcca setup" (or set MCCA_LLM_PROVIDER / MCCA_LLM_API_KEY) so a vision model can find the controls.', 0);
     }
     planner.reset?.(context.goal);
     planner.drainUsage?.();

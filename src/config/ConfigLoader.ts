@@ -23,6 +23,10 @@ export interface ResolvedConfig {
 }
 
 let envLoaded = false;
+/** Variables that came from the .env file (not from the real environment), so a reload can replace them. */
+const keysFromFile = new Set<string>();
+/** Variables that were set before the file was read: they override the file and config.json. */
+let externalEnvKeys: string[] | null = null;
 
 /**
  * Loads ~/.mcca/.env into process.env once. Values that are already set in the
@@ -39,6 +43,8 @@ export function loadUserEnv(envFile: string = path.join(mccaHome(), '.env')): bo
     return false;
   }
   for (const [k, v] of Object.entries(before)) process.env[k] = v;
+  for (const k of Object.keys(process.env)) if (!(k in before)) keysFromFile.add(k);
+  externalEnvKeys ??= Object.keys(before);
   // The file belongs to the provider chosen in the wizard. If the caller selected another provider,
   // the file's key, endpoint and model must not be sent to that other vendor.
   const chosen = before.MCCA_LLM_PROVIDER || before.MCCA_VLM_PROVIDER;
@@ -47,6 +53,28 @@ export function loadUserEnv(envFile: string = path.join(mccaHome(), '.env')): bo
     for (const k of ['MCCA_LLM_API_KEY', 'MCCA_LLM_BASE_URL', 'MCCA_LLM_MODEL']) if (before[k] === undefined) delete process.env[k];
   }
   return true;
+}
+
+/**
+ * Re-reads ~/.mcca/.env after `mcca setup` / `mcca start` rewrote it in this process: values that came from the
+ * old file are removed first, values from the real environment stay (and keep winning).
+ */
+export function reloadUserEnv(envFile: string = path.join(mccaHome(), '.env')): boolean {
+  for (const k of keysFromFile) delete process.env[k];
+  keysFromFile.clear();
+  envLoaded = false;
+  return loadUserEnv(envFile);
+}
+
+/**
+ * Variables that select or configure the model, set in the real environment (they override config.json).
+ * With a provider ("" = none chosen yet), only that provider's key variables are listed besides the generic MCCA ones.
+ */
+export function modelEnvOverrides(env: NodeJS.ProcessEnv = process.env, provider?: string): string[] {
+  const names = new Set(['MCCA_LLM_PROVIDER', 'MCCA_VLM_PROVIDER', 'MCCA_LLM_API_KEY', 'MCCA_LLM_BASE_URL', 'MCCA_LLM_MODEL', 'MCCA_AGENT_MODE']);
+  const presets = provider === undefined ? Object.values(PROVIDER_PRESETS) : [PROVIDER_PRESETS[provider]].filter(Boolean);
+  for (const p of presets) for (const k of p.keyEnv) names.add(k);
+  return [...names].filter((k) => env[k] && !keysFromFile.has(k) && (externalEnvKeys === null || externalEnvKeys.includes(k)));
 }
 
 function readJson(file: string): Record<string, any> | null {

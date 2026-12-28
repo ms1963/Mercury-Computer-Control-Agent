@@ -5,6 +5,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-28
+
+Easy installation: MCCA can now be installed with one command on a machine without Node.js, from npm, and set up in the browser.
+
+### Added
+- npm package `mcca` with compiled JavaScript (`npm install -g mcca`, `npx mcca`). `npm run build` compiles `src` and `bin` into `dist/npm` (`tsconfig.build.json`, `scripts/build-package.mjs`), `npm run pack:npm` packs it. The package contains only runtime files (no tests, no secrets) and still has no runtime dependencies; engines `>=22.13.0`. Running the TypeScript sources from a clone with `--experimental-strip-types` works as before.
+- `mcca start [--port 3000] [--no-browser]`: guided first run in the browser on 127.0.0.1 (page `/start`): choose a provider (Ollama and LM Studio need no key), enter the key, test the model with a real request, check permissions (macOS Accessibility and Screen Recording with links to System Settings, missing Linux tools with the exact install command, a real screenshot) and run a real test task (the model opens a calculator and computes 6*7) with the normal guardrails and approval cards. The key is saved like `mcca setup` does (`~/.mcca/.env`, mode 0600) and is never returned to the page or logged. Running `mcca` without a configuration points to `mcca start`.
+- `mcca mcp install` writes the right command for each install layout: the Node that runs MCCA plus `bin/mcca.js` (installer, global npm), `npx -y mcca@<version> mcp` when started through npx (whose cache can disappear), or `--experimental-strip-types bin/mcca.ts` from a clone (`src/runtime/InstallLayout.ts`).
+- Release workflow: builds the npm package, attaches it as `mcca-vX-package.tgz` (included in `SHA256SUMS.txt`) and publishes it to npm with trusted publishing (OIDC, provenance). An already published version is skipped; a missing trusted-publisher setup shows a warning and does not break the GitHub release.
+- CI jobs `package` (Ubuntu, macOS, Windows: build, global install of the tarball, smoke test with help, version, `doctor --no-model`, web page, MCP `initialize`, and npx), `installer-unix` (Ubuntu, macOS) and `installer-windows`: the installers run against a locally built release with no Node on PATH, upgrade a fake old git install (config and `.env` kept) and refuse a release with a wrong checksum.
+- Tests for the npm package, the installers and `mcca start` (`tests/setup/`, `tests/web/start_page.test.ts`, `tests/cli/start_command.test.ts`); 317 tests in total.
+
+### Changed
+- `install.sh` and `install.ps1` need nothing preinstalled: without a suitable Node (22.13 or newer, 23.4 or newer on 23.x) they download the official Node.js build into `~/.mcca/node` and check it against nodejs.org's `SHASUMS256.txt`; the system Node is never changed. They install the checksum-verified release package into `~/.mcca/app` instead of cloning with git. Supported: Linux x64/arm64 (glibc), macOS x64/arm64, Windows x64/arm64; anything else (for example musl/Alpine) fails with a clear message.
+- Upgrading an old git install in `~/.mcca/repo` keeps `config.json`, `.env`, the vault, memory and the audit log; a repository with local changes is backed up first, and a failed download leaves the previous version working.
+- On Linux `install.sh` detects missing desktop tools and shows the exact package-manager command; it asks before running it with sudo (through `/dev/tty`; without a terminal it only prints the command). Both installers put `mcca` on PATH, show the next steps, offer to run `mcca start` and print how to uninstall.
+- Web console: requests from another origin (`Origin`, `Sec-Fetch-Site`) are rejected, in addition to the token and Host checks.
+- Messages that ask for a model provider (run, guide, doctor) now name `mcca start` next to `mcca setup`.
+- docs/INSTALL.md starts with a short beginner section (one command, then `mcca start`); README, GUIDE and MERCURY_INTEGRATION describe the new installation paths.
+
+### Not verified
+- The installers and the npm package were run on GitHub-hosted Ubuntu, macOS and Windows runners and live on Linux, not on a personal Mac or Windows PC. `mcca start` was checked live on Linux (Xvfb, Chrome, OpenRouter) only.
+
 ## [0.8.5] - 2026-12-26
 
 ### Added
@@ -283,7 +306,8 @@ First public release of the Mercury Computer Control Agent (MCCA).
 - Project logo, favicon and social preview image.
 - MIT License.
 
-[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.5...HEAD
+[Unreleased]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.5...v0.9.0
 [0.8.5]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/ms1963/Mercury-Computer-Control-Agent/compare/v0.8.2...v0.8.3

@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#070d1f">
+<title>Get started with MCCA</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<style>
+  :root {
+    --bg: #060b1a; --bg2: #0a1226; --panel: #0e1730; --panel2: #142041; --line: #26355a;
+    --text: #edf0f6; --muted: #b3bccd; --faint: #8b96ad;
+    --silver: #c9d0dc; --gold: #e2b94f; --gold2: #b8892a; --on-gold: #0a1020;
+    --ok: #3fd39a; --warn: #f2c15a; --bad: #ff6b78; --info: #7cc8ff;
+    --radius: 14px; --shadow: 0 10px 30px rgba(0,0,0,.35);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  html { background: var(--bg); }
+  body { background: radial-gradient(1200px 600px at 10% -10%, rgba(226,185,79,.10), transparent 60%), radial-gradient(900px 500px at 110% 0%, rgba(201,208,220,.08), transparent 60%), var(--bg); background-attachment: fixed; min-height: 100vh; color: var(--text); font-size: 15px; line-height: 1.5; }
+  a { color: var(--gold); }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
+  [hidden] { display: none !important; }
+  h2:focus { outline: none; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 82%, transparent); }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand img { width: 40px; height: 40px; border-radius: 10px; box-shadow: 0 0 0 1px rgba(226,185,79,.45), 0 4px 14px rgba(226,185,79,.25); }
+  .brand h1 { font-size: 17px; margin: 0; color: var(--silver); font-weight: 650; }
+  .brand small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .spacer { flex: 1; }
+  main { max-width: 860px; margin: 0 auto; padding: 22px 18px 40px; }
+  ol.steps { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0 0 18px; counter-reset: s; }
+  ol.steps li { counter-increment: s; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 600; min-width: 0; cursor: pointer; }
+  ol.steps li::before { content: counter(s); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--bg2); border: 1px solid var(--line); font-size: 12px; }
+  ol.steps li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ol.steps li[aria-current="step"] { color: var(--text); border-color: var(--gold); }
+  ol.steps li[aria-current="step"]::before { background: var(--gold); color: var(--on-gold); border-color: transparent; }
+  ol.steps li.done::before { content: "\2713"; background: var(--ok); color: #04140d; border-color: transparent; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px 22px; }
+  .card h2 { margin: 0 0 6px; font-size: 20px; color: var(--silver); }
+  .lead { margin: 0 0 16px; color: var(--muted); }
+  .providers { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+  .prov { position: relative; display: block; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg2); cursor: pointer; }
+  .prov input { position: absolute; opacity: 0; pointer-events: none; }
+  .prov b { display: block; }
+  .prov small { color: var(--muted); }
+  .prov:has(input:checked) { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 22%, transparent); }
+  .prov:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+  label.lbl { display: block; font-weight: 600; margin: 14px 0 6px; }
+  input[type=text], input[type=password], input[type=url] { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); font-size: 15px; }
+  input:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 25%, transparent); }
+  .hint { color: var(--faint); font-size: 13px; margin: 6px 0 0; }
+  details { margin-top: 14px; color: var(--muted); }
+  summary { cursor: pointer; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); background: var(--panel2); padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; white-space: nowrap; text-decoration: none; color: var(--text); }
+  .btn:hover { border-color: color-mix(in srgb, var(--gold) 50%, var(--line)); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { background: linear-gradient(135deg, #f0cf72, var(--gold) 45%, var(--gold2)); border-color: transparent; color: var(--on-gold); }
+  .btn.ok { background: var(--ok); border-color: transparent; color: #04140d; }
+  .btn.danger { background: #d93a4a; border-color: transparent; color: #fff; }
+  .btn.ghost { background: transparent; }
+  .btn.sm { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+  .msg { margin-top: 16px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); }
+  .msg b { display: block; margin-bottom: 2px; }
+  .msg.ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+  .msg.ok b { color: var(--ok); }
+  .msg.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+  .msg.bad b { color: var(--bad); }
+  .msg.warn { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+  .msg.warn b { color: var(--warn); }
+  .msg .next { margin: 6px 0 0; color: var(--text); }
+  .msg .raw { margin: 6px 0 0; color: var(--faint); font-size: 13px; overflow-wrap: anywhere; }
+  ul.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  ul.checks li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg2); }
+  ul.checks .st { font-weight: 700; margin-right: 6px; }
+  ul.checks li[data-status="ok"] .st { color: var(--ok); }
+  ul.checks li[data-status="warn"] .st { color: var(--warn); }
+  ul.checks li[data-status="fail"] .st { color: var(--bad); }
+  .cmd { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
+  .cmd code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 13px; padding: 9px 11px; border-radius: 8px; background: #050912; border: 1px solid var(--line); overflow-x: auto; white-space: pre; }
+  .goal { font-family: var(--mono); font-size: 13.5px; padding: 10px 12px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); }
+  .approval { margin-top: 16px; padding: 14px; border-radius: 12px; border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--bg2)); }
+  .approval h3 { margin: 0 0 4px; font-size: 16px; color: var(--warn); }
+  ol.log { list-style: none; padding: 0; margin: 14px 0 0; max-height: 260px; overflow: auto; font-size: 13.5px; }
+  ol.log li { padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); color: var(--muted); overflow-wrap: anywhere; }
+  ol.log li b { color: var(--text); font-weight: 600; margin-right: 6px; }
+  .gate { max-width: 520px; margin: 60px auto; }
+  .gate form { display: flex; gap: 8px; margin-top: 12px; }
+  footer { text-align: center; color: var(--faint); font-size: 12.5px; padding: 0 18px 24px; }
+  @media (max-width: 640px) {
+    header { padding: 12px 14px; }
+    main { padding: 14px 12px 32px; }
+    ol.steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    ol.steps li { justify-content: center; padding: 7px 4px; }
+    ol.steps li span { display: none; }
+    .card { padding: 16px; }
+    .providers { grid-template-columns: 1fr 1fr; }
+    .row .btn { flex: 1 1 auto; }
+    .cmd { flex-direction: column; }
+    .gate form { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/assets/logo.png" alt=""><h1>Get started with MCCA<small>Mercury Computer Control Agent · runs only on this computer</small></h1></div>
+  <div class="spacer"></div>
+  <a class="btn ghost sm" href="/" id="toConsole">Open the console</a>
+</header>
+
+<section class="gate card" id="gate" hidden>
+  <h2>Open the link from your terminal</h2>
+  <p class="lead">For your safety this page only works with the link that <b>mcca start</b> printed in your terminal (it ends with <span style="font-family:var(--mono)">#token=…</span>). You can also paste the token here.</p>
+  <form id="gateForm"><input id="gateToken" type="text" autocomplete="off" spellcheck="false" placeholder="Token" aria-label="Token" required><button class="btn primary" type="submit">Continue</button></form>
+  <p class="hint" id="gateMsg"></p>
+</section>
+
+<main id="app" hidden>
+  <ol class="steps" id="steps">
+    <li data-step="1"><span>AI provider</span></li>
+    <li data-step="2"><span>Key</span></li>
+    <li data-step="3"><span>Test the AI</span></li>
+    <li data-step="4"><span>Permissions</span></li>
+    <li data-step="5"><span>First task</span></li>
+  </ol>
+
+  <section class="card" data-panel="1">
+    <h2>1. Choose your AI provider</h2>
+    <p class="lead">MCCA looks at your screen and asks an AI model what to do next. Pick the service you have an account with. <b>OpenRouter</b> gives access to many models with one key. <b>Ollama</b> and <b>LM Studio</b> run on your own computer and need no key.</p>
+    <div class="providers" id="providers" role="radiogroup" aria-label="AI provider"></div>
+    <p class="msg warn" id="envNote" hidden></p>
+    <div class="row"><button class="btn primary" id="toKey" type="button">Continue</button></div>
+  </section>
+
+  <section class="card" data-panel="2" hidden>
+    <h2 id="keyTitle">2. Paste your key</h2>
+    <div id="keyPart">
+      <p class="lead" id="keyLead"></p>
+      <label class="lbl" for="apiKey">API key</label>
+      <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key here">
+      <p class="hint" id="keySaved" hidden>A key is already saved. Leave the field empty to keep it.</p>
+      <p class="hint">The key is saved only on this computer, in a file that only your user account can read. It is never shown again or sent anywhere except to the provider you chose.</p>
+    </div>
+    <div id="localPart" hidden>
+      <p class="lead" id="localLead"></p>
+    </div>
+    <details>
+      <summary>Advanced: model name and server address (optional)</summary>
+      <label class="lbl" for="model">Model name</label>
+      <input id="model" type="text" autocomplete="off" spellcheck="false" placeholder="Leave empty for the recommended model">
+      <label class="lbl" for="baseUrl">Server address</label>
+      <input id="baseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="Leave empty for the usual address">
+    </details>
+    <div class="msg" id="saveMsg" hidden></div>
+    <div class="row"><button class="btn ghost" type="button" data-go="1">Back</button><button class="btn primary" id="save" type="button">Save and continue</button></div>
+  </section>
+
+  <section class="card" data-panel="3" hidden>
+    <h2>3. Test the connection to the AI</h2>
+    <p class="lead">MCCA sends one short real message to <b id="testWhat">the model</b> and waits for the answer. This costs a tiny amount on paid services.</p>
+    <div class="msg" id="testMsg" hidden></div>
+    <div class="row"><button class="btn ghost" type="button" data-go="2">Back</button><button class="btn primary" id="testBtn" type="button">Test now</button><button class="btn" id="toPerm" type="button" hidden>Continue</button></div>
+  </section>
+
+  <section class="card" data-panel="4" hidden>
+    <h2>4. Allow MCCA to use this computer</h2>
+    <p class="lead" id="permLead">MCCA needs to see the screen and to move the mouse and type. Here is what is ready and what still needs your help.</p>
+    <ul class="checks" id="checks"><li>Checking…</li></ul>
+    <div class="row"><button class="btn ghost" type="button" data-go="3">Back</button><button class="btn" id="recheck" type="button">Check again</button><button class="btn primary" id="toTask" type="button" disabled>Continue</button></div>
+  </section>
+
+  <section class="card" data-panel="5" hidden>
+    <h2>5. Run a small test task</h2>
+    <p class="lead">MCCA will now really use your computer for the first time. It opens the calculator, works out 6 × 7 and checks that the answer is 42. Please do not use the mouse or keyboard while it works. If a step needs your permission (for example starting a program that is not on MCCA's safe list), MCCA asks you here and waits until you decide.</p>
+    <div class="goal" id="goal"></div>
+    <div class="approval" id="approval" hidden>
+      <h3>MCCA asks for your permission</h3>
+      <p id="apText" style="margin:0"></p>
+      <p class="hint" id="apLaunch" hidden></p>
+      <div class="row"><button class="btn ok" id="apYes" type="button">Allow</button><button class="btn danger" id="apNo" type="button">Deny</button></div>
+    </div>
+    <div class="msg" id="taskMsg" hidden></div>
+    <ol class="log" id="log"></ol>
+    <div class="row"><button class="btn ghost" type="button" data-go="4">Back</button><button class="btn primary" id="runTask" type="button">Run the test task</button><button class="btn danger" id="stopTask" type="button" hidden>Stop now</button><a class="btn" id="doneLink" href="/" hidden>Open the console</a></div>
+  </section>
+</main>
+<footer>MCCA keeps everything on this computer. To stop it, press Ctrl+C in the terminal window where you typed <b>mcca start</b>.</footer>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  // ---- token: from the printed link, kept only in this browser tab (the console page reads the same entry) ----
+  const fromHash = new URLSearchParams(location.hash.slice(1)).get('token');
+  if (fromHash) { sessionStorage.setItem('mcca-token', fromHash); history.replaceState(null, '', location.pathname); }
+  let token = sessionStorage.getItem('mcca-token') || '';
+
+  async function api(path, body) {
+    const init = { headers: { 'X-MCCA-Token': token } };
+    if (body !== undefined) { init.method = 'POST'; init.body = JSON.stringify(body); init.headers['Content-Type'] = 'application/json'; }
+    let res;
+    try { res = await fetch(path, init); } catch { throw new Error('MCCA is not running any more. Start it again with "mcca start" in a terminal and open the new link.'); }
+    if (res.status === 401) { showGate('This link is not valid (any more). Use the newest link that "mcca start" printed.'); throw new Error('unauthorized'); }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || `Unexpected answer (HTTP ${res.status}).`);
+    return j;
+  }
+
+  function showGate(text) { $('app').hidden = true; $('gate').hidden = false; $('gateMsg').textContent = text || ''; }
+  $('gateForm').addEventListener('submit', (e) => { e.preventDefault(); token = $('gateToken').value.trim(); sessionStorage.setItem('mcca-token', token); boot(); });
+
+  function setMsg(el, kind, title, text, next, raw) {
+    el.hidden = false; el.className = `msg ${kind}`;
+    el.innerHTML = `<b>${esc(title)}</b>${text ? `<div>${esc(text)}</div>` : ''}${next ? `<p class="next">${esc(next)}</p>` : ''}${raw ? `<p class="raw">${esc(raw)}</p>` : ''}`;
+  }
+
+  // ---- steps ----
+  let state = null;
+  const done = new Set();
+  function go(n, focus = true) {
+    document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== String(n); });
+    document.querySelectorAll('#steps li').forEach((li) => {
+      const s = Number(li.dataset.step);
+      if (s === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      li.classList.toggle('done', done.has(s) && s !== n);
+    });
+    if (n === 3) $('testWhat').textContent = state?.model ? `${state.providerName || state.provider} (${state.model})` : (state?.providerName || 'the model');
+    if (n === 4) checkPerms();
+    window.scrollTo({ top: 0 });
+    const h = document.querySelector(`[data-panel="${n}"] h2`); if (h && focus) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
+  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.go))));
+  document.querySelectorAll('#steps li').forEach((li) => li.addEventListener('click', () => { const s = Number(li.dataset.step); if (s === 1 || done.has(s - 1)) go(s); }));
+
+  const chosen = () => { const r = document.querySelector('input[name=prov]:checked'); return r ? state.providers.find((p) => p.id === r.value) : null; };
+
+  function renderProviders() {
+    $('providers').innerHTML = state.providers.map((p) => `<label class="prov"><input type="radio" name="prov" value="${esc(p.id)}"${p.id === (state.provider || 'openrouter') ? ' checked' : ''}><b>${esc(p.name)}${p.local ? '<span class="tag">no key</span>' : ''}</b><small>${p.local ? 'Runs on this computer' : 'Needs an account and a key'}</small></label>`).join('');
+    if (state.envOverrides.length) {
+      $('envNote').hidden = false;
+      $('envNote').innerHTML = `<b>Note</b>These settings come from environment variables and win over what you save here: ${state.envOverrides.map(esc).join(', ')}. Remove them if this page should decide.`;
+    }
+  }
+
+  $('toKey').addEventListener('click', () => {
+    const p = chosen(); if (!p) return;
+    done.add(1);
+    $('keyPart').hidden = !p.keyRequired; $('localPart').hidden = p.keyRequired;
+    $('keyTitle').textContent = p.keyRequired ? '2. Paste your key' : '2. Check your local AI';
+    $('keyLead').innerHTML = p.keyPage
+      ? `Create a key on <a href="${esc(p.keyPage)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}'s key page</a> (sign in first), copy it and paste it below.`
+      : `Copy your ${esc(p.name)} key and paste it below.`;
+    $('localLead').textContent = p.id === 'ollama'
+      ? 'Ollama must be installed and running, with a model that can see images. If you have not done that yet: install Ollama from ollama.com, then run "ollama pull llama3.2-vision" in a terminal. Nothing else is needed here.'
+      : 'Open LM Studio, load a model that can see images and start its local server (Developer tab). Nothing else is needed here.';
+    $('keySaved').hidden = !(state.apiKeySet && state.provider === p.id);
+    $('apiKey').value = '';
+    $('model').placeholder = `Leave empty for ${p.defaultModel || 'the recommended model'}`;
+    if (state.provider === p.id && state.model && state.model !== p.defaultModel) $('model').value = state.model; else $('model').value = '';
+    $('saveMsg').hidden = true;
+    go(2);
+  });
+
+  $('save').addEventListener('click', async () => {
+    const p = chosen(); if (!p) return go(1);
+    const b = $('save'); b.disabled = true;
+    try {
+      state = { ...state, ...(await api('/api/setup/config', { provider: p.id, apiKey: $('apiKey').value, model: $('model').value, baseUrl: $('baseUrl').value })) };
+      $('apiKey').value = '';
+      done.add(2);
+      $('testMsg').hidden = true; $('toPerm').hidden = true;
+      go(3);
+    } catch (err) {
+      if (err.message !== 'unauthorized') setMsg($('saveMsg'), 'bad', 'Not saved', err.message);
+    } finally { b.disabled = false; }
+  });
+
+  $('testBtn').addEventListener('click', async () => {
+    const b = $('testBtn'); b.disabled = true; b.textContent = 'Waiting for the answer…';
+    try {
+      const r = await api('/api/setup/test-model', {});
+      if (r.ok) { setMsg($('testMsg'), 'ok', r.title, r.message); done.add(3); $('toPerm').hidden = false; $('toPerm').className = 'btn primary'; }
+      else setMsg($('testMsg'), 'bad', r.title, '', r.next, r.message);
+    } catch (err) {
+      if (err.message !== 'unauthorized') setMsg($('testMsg'), 'bad', 'The test could not run', err.message);
+    } finally { b.disabled = false; b.textContent = 'Test again'; }
+  });
+  $('toPerm').addEventListener('click', () => go(4));
+
+  let permBusy = false;
+  async function checkPerms() {
+    if (permBusy) return; permBusy = true;
+    $('recheck').disabled = true; $('toTask').disabled = true;
+    $('checks').innerHTML = '<li>Checking… (this takes a few seconds and may take one screenshot)</li>';
+    try {
+      const r = await api('/api/setup/permissions');
+      const label = { ok: 'Ready', warn: 'Optional', fail: 'Needs your help' };
+      $('checks').innerHTML = r.items.map((i) => `<li data-status="${esc(i.status)}"><div><span class="st">${esc(label[i.status] || i.status)}:</span><b>${esc(i.title)}</b></div><div class="hint" style="color:var(--muted)">${esc(i.detail)}</div>${i.fix ? `<p style="margin:8px 0 0">${esc(i.fix)}</p>` : ''}${i.command ? `<div class="cmd"><code>${esc(i.command)}</code><button class="btn sm" type="button" data-copy="${esc(i.command)}">Copy</button></div>` : ''}${i.settings ? `<div class="row" style="margin-top:10px"><button class="btn sm" type="button" data-pane="${esc(i.settings)}">Open the settings page</button></div>` : ''}</li>`).join('');
+      if (r.ready) { done.add(4); $('toTask').disabled = false; }
+    } catch (err) {
+      if (err.message !== 'unauthorized') $('checks').innerHTML = `<li data-status="fail"><span class="st">Problem:</span>${esc(err.message)}</li>`;
+    } finally { permBusy = false; $('recheck').disabled = false; }
+  }
+  $('recheck').addEventListener('click', checkPerms);
+  $('checks').addEventListener('click', async (e) => {
+    const copy = e.target.closest('[data-copy]');
+    if (copy) { try { await navigator.clipboard.writeText(copy.dataset.copy); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select and copy it'; } return; }
+    const pane = e.target.closest('[data-pane]');
+    if (pane) { try { await api('/api/setup/open-settings', { pane: pane.dataset.pane }); pane.textContent = 'Opened — switch MCCA’s terminal app on there'; } catch (err) { pane.textContent = err.message; } }
+  });
+  $('toTask').addEventListener('click', () => go(5));
+
+  // ---- test task: the normal agent loop with the normal approval guardrails ----
+  let since = 0; let polling = null; let apId = null;
+  const kinds = { STARTED: 'Started', ACTION_EXECUTED: 'Did', SCREEN_CAPTURED: 'Looked', MILESTONE: 'Progress', COMPLETED: 'Done', FAILED: 'Problem', HUMAN_APPROVAL_REQUIRED: 'Asks you' };
+  function eventText(e) { return e.description || e.error || ''; }
+  async function poll() {
+    let t;
+    try { t = await api(`/api/task?since=${since}`); } catch (err) { if (err.message !== 'unauthorized') setMsg($('taskMsg'), 'bad', 'Lost the connection to MCCA', err.message); stopPolling(); return; }
+    for (const e of t.events || []) {
+      if (e.eventType === 'USAGE' || e.eventType === 'SCREEN_CAPTURED') continue;
+      const li = document.createElement('li'); li.innerHTML = `<b>${esc(kinds[e.eventType] || e.eventType)}</b>${esc(eventText(e))}`; $('log').appendChild(li);
+    }
+    since += (t.events || []).length; $('log').scrollTop = $('log').scrollHeight;
+    const ap = (t.approvals || [])[0];
+    if (ap) {
+      apId = ap.requestId; $('approval').hidden = false; $('apText').textContent = ap.description || ap.reason;
+      $('apLaunch').hidden = !ap.launch; if (ap.launch) $('apLaunch').textContent = `Program: ${ap.launch.app} ${ap.launch.args.join(' ')}`;
+    } else { apId = null; $('approval').hidden = true; }
+    if (t.running === false) {
+      stopPolling();
+      $('runTask').hidden = false; $('runTask').textContent = 'Run it again'; $('stopTask').hidden = true;
+      const r = t.result;
+      if (r?.success) { setMsg($('taskMsg'), 'ok', 'It worked. MCCA is ready.', r.message || '', 'Open the console to give MCCA your own tasks. You can come back to this page any time with "mcca start".'); done.add(5); $('doneLink').hidden = false; $('doneLink').className = 'btn primary'; }
+      else if (r?.aborted) setMsg($('taskMsg'), 'warn', 'Stopped', r.message || 'The task was stopped.', 'Press "Run it again" when you are ready.');
+      else if (r?.blocked) setMsg($('taskMsg'), 'warn', 'MCCA stopped because a step was not allowed', r.message || '', 'Run it again and press "Allow" when MCCA asks for permission.');
+      else setMsg($('taskMsg'), 'bad', 'The test task did not finish', t.error || r?.message || '', 'Make sure nothing covers the screen and try again. If it keeps failing, go back to step 3 and choose a stronger model.');
+      updateCost(t);
+    }
+  }
+  function updateCost(t) { const u = t.usage; if (u?.calls) { const li = document.createElement('li'); li.innerHTML = `<b>Usage</b>${u.calls} model call${u.calls === 1 ? '' : 's'}${u.costKnown && u.costUsd != null ? `, about $${Number(u.costUsd).toFixed(4)}` : ''}`; $('log').appendChild(li); } }
+  function stopPolling() { if (polling) clearInterval(polling); polling = null; }
+  $('runTask').addEventListener('click', async () => {
+    $('taskMsg').hidden = true; $('log').innerHTML = ''; since = 0; $('doneLink').hidden = true;
+    $('runTask').disabled = true;
+    try {
+      await api('/api/task', { testTask: true, steps: 25 });
+      $('runTask').hidden = true; $('stopTask').hidden = false;
+      polling = setInterval(poll, 1000); poll();
+    } catch (err) {
+      if (err.message !== 'unauthorized') setMsg($('taskMsg'), 'bad', 'The test task could not start', err.message, 'Go back to step 3 and test the AI connection again.');
+    } finally { $('runTask').disabled = false; }
+  });
+  $('stopTask').addEventListener('click', () => api('/api/stop', {}).catch(() => {}));
+  async function decide(approve) { if (!apId) return; const id = apId; apId = null; $('approval').hidden = true; try { await api('/api/approval', { requestId: id, approve }); } catch {} }
+  $('apYes').addEventListener('click', () => decide(true));
+  $('apNo').addEventListener('click', () => decide(false));
+
+  async function boot() {
+    if (!token) return showGate();
+    try { state = await api('/api/setup/state'); } catch (err) { if (err.message !== 'unauthorized') showGate(err.message); return; }
+    $('gate').hidden = true; $('app').hidden = false;
+    $('goal').textContent = state.testGoal;
+    renderProviders();
+    if (state.configured) done.add(1);
+    go(1, false);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

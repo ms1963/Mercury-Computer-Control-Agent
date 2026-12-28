@@ -185,7 +185,7 @@ export class ExecutionLoop {
     if (!planner) {
       return finish(
         false,
-        'No AI provider configured. Run "mcca setup" (or set MCCA_LLM_PROVIDER / MCCA_LLM_API_KEY) so a model can plan the steps.',
+        'No AI provider configured. Run "mcca start" (guided setup in the browser) or "mcca setup" (or set MCCA_LLM_PROVIDER / MCCA_LLM_API_KEY) so a model can plan the steps.',
         0
       );
     }

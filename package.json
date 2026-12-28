@@ -1,6 +1,7 @@
 {
-  "name": "mcca-core",
-  "version": "0.8.5",
+  "name": "mcca",
+  "private": true,
+  "version": "0.9.0",
   "description": "Mercury Computer Control Agent (MCCA): a vision-language-model agent that operates the real desktop (Linux X11, macOS, Windows) through screenshots, mouse and keyboard, with safety gates, a signed audit log, a CLI, a local web console and an MCP server.",
   "main": "src/index.ts",
   "type": "module",
@@ -11,12 +12,13 @@
     "web": "node --experimental-strip-types --disable-warning=ExperimentalWarning ./bin/mcca.ts web",
     "mcp": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/mcp/index.ts",
     "server": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/mcp/index.ts",
-    "build": "tsc",
+    "build": "node scripts/build-package.mjs",
     "test": "node --test --test-concurrency=1 --experimental-strip-types \"tests/**/*.test.ts\"",
     "test:coverage": "node --test --test-concurrency=1 --experimental-test-coverage --experimental-strip-types \"tests/**/*.test.ts\"",
     "mcca": "./bin/mcca.ts",
     "typecheck": "tsc --noEmit -p .",
-    "lint": "biome lint --error-on-warnings"
+    "lint": "biome lint --error-on-warnings",
+    "pack:npm": "node scripts/build-package.mjs --pack"
   },
   "keywords": [
     "agent",

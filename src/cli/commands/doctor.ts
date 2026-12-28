@@ -33,10 +33,10 @@ export function isBlankImage(png: Buffer): boolean {
   return true;
 }
 
-async function checkDesktop(): Promise<DoctorCheck[]> {
+export async function checkDesktop(createController: () => Promise<IOSController> = () => createOSController()): Promise<DoctorCheck[]> {
   let os: IOSController;
   try {
-    os = await createOSController();
+    os = await createController();
   } catch (err) {
     return [{ name: 'Desktop', status: 'fail', detail: (err as Error).message }];
   }
@@ -54,8 +54,8 @@ async function checkDesktop(): Promise<DoctorCheck[]> {
   return checks;
 }
 
-async function checkModel(cfg: ResolvedConfig, online: boolean): Promise<DoctorCheck[]> {
-  if (!cfg.configured || !cfg.provider) return [{ name: 'Model', status: 'fail', detail: 'no model provider is configured; run "mcca setup"' }];
+export async function checkModel(cfg: ResolvedConfig, online: boolean): Promise<DoctorCheck[]> {
+  if (!cfg.configured || !cfg.provider) return [{ name: 'Model', status: 'fail', detail: 'no model provider is configured; run "mcca start" (guided, in the browser) or "mcca setup"' }];
   const id = canonicalProvider(cfg.provider);
   const preset = providerPreset(id);
   const model = cfg.model ?? preset.model;
@@ -164,7 +164,7 @@ export async function checkRedaction(env: NodeJS.ProcessEnv = process.env, redac
 export function checkReplyLength(env: NodeJS.ProcessEnv = process.env): DoctorCheck {
   try {
     const n = maxOutputTokensFromEnv(env);
-    return { name: 'Reply length', status: 'ok', detail: `${n} output tokens per model reply${maxOutputTokensSet(env) ? ` (${MAX_OUTPUT_TOKENS_ENV})` : ' (default; set ' + MAX_OUTPUT_TOKENS_ENV + ' to change)'}` };
+    return { name: 'Reply length', status: 'ok', detail: `${n} output tokens per model reply${maxOutputTokensSet(env) ? ` (${MAX_OUTPUT_TOKENS_ENV})` : ` (default; set ${MAX_OUTPUT_TOKENS_ENV} to change)`}` };
   } catch (err) {
     return { name: 'Reply length', status: 'fail', detail: (err as Error).message };
   }
@@ -217,7 +217,7 @@ function checkAudit(): DoctorCheck {
 }
 
 /** Shown instead of the model checks with --no-model: visible as a warning, never a silent pass. */
-export const MODEL_SKIPPED: DoctorCheck = { name: 'Model', status: 'warn', detail: 'not checked (--no-model); goals need a model provider, run "mcca setup"' };
+export const MODEL_SKIPPED: DoctorCheck = { name: 'Model', status: 'warn', detail: 'not checked (--no-model); goals need a model provider, run "mcca start" or "mcca setup"' };
 
 export async function runDoctor(online: boolean, skipModel = false): Promise<DoctorCheck[]> {
   const [major, minor] = process.versions.node.split('.').map(Number);

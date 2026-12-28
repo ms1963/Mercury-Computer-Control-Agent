@@ -21,8 +21,14 @@ jobs:
         with:
           node-version: 22.x
 
+      - name: Install Dependencies
+        run: npm ci --no-audit
+
       - name: Run Test Suite
         run: npm test
+
+      - name: Build the npm package (compiled JavaScript)
+        run: npm run build
 
       - name: Prepare Release Archives
         run: |
@@ -48,7 +54,12 @@ jobs:
           # 3. Full project (tracked files only, including tests, Docker files and CI)
           git archive --format=zip --prefix="mcca-${VERSION}/" -o "dist/release/mcca-project-v${VERSION}.zip" HEAD
 
-          # 4. SHA-256 checksums
+          # 4. Installable package for install.sh / install.ps1 (the same tarball that is published to npm)
+          (cd dist/npm && npm pack --pack-destination ../release >/dev/null)
+          mv "dist/release/mcca-${VERSION}.tgz" "dist/release/mcca-${GITHUB_REF_NAME}-package.tgz"
+          tar -tzf "dist/release/mcca-${GITHUB_REF_NAME}-package.tgz" | grep -qx 'package/bin/mcca.js'
+
+          # 5. SHA-256 checksums
           cd dist/release
           sha256sum * > SHA256SUMS.txt
           cd ../..
@@ -61,7 +72,64 @@ jobs:
             dist/release/mcca-*-unix.tar.gz
             dist/release/mcca-*-windows.zip
             dist/release/mcca-project-*.zip
+            dist/release/mcca-*-package.tgz
             dist/release/SHA256SUMS.txt
           generate_release_notes: true
           draft: false
           prerelease: false
+
+      - name: Keep the npm package for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: dist/release/mcca-*-package.tgz
+          retention-days: 7
+
+  # Publishes the exact tarball from the release to npm with trusted publishing (OIDC, no token stored in GitHub).
+  # One-time setup on npmjs.com (package mcca -> Settings -> Trusted publisher -> GitHub Actions):
+  #   owner ms1963, repository Mercury-Computer-Control-Agent, workflow release.yml, no environment.
+  # Until that is set up this job reports a warning; it never fails or undoes the GitHub release.
+  npm-publish:
+    name: Publish to npm
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Setup Node.js 24.x
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+          registry-url: https://registry.npmjs.org
+
+      - name: npm 11.5.1 or newer (needed for trusted publishing)
+        run: |
+          npm install -g npm@latest
+          npm --version
+
+      - name: Download the package
+        uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+
+      - name: Publish (skipped when this version is already on npm)
+        id: publish
+        continue-on-error: true
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          TGZ="mcca-${GITHUB_REF_NAME}-package.tgz"
+          if npm view "mcca@${VERSION}" version >/dev/null 2>&1; then
+            echo "mcca@${VERSION} is already on npm; nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm publish "./${TGZ}" --access public
+          echo "Published mcca@${VERSION}: https://www.npmjs.com/package/mcca/v/${VERSION}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Report a failed npm publish
+        if: steps.publish.outcome == 'failure'
+        run: |
+          MSG="npm publish of mcca@${GITHUB_REF_NAME#v} failed. The GitHub release is complete. Most likely the npm trusted publisher is not set up yet: on npmjs.com open package mcca -> Settings -> Trusted publisher -> GitHub Actions and enter owner ms1963, repository Mercury-Computer-Control-Agent, workflow release.yml (no environment), then re-run this job or publish manually."
+          echo "::warning title=npm publish skipped::${MSG}"
+          echo "### npm publish failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "${MSG}" >> "$GITHUB_STEP_SUMMARY"

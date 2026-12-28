@@ -10,6 +10,7 @@ import { cmdWeb } from '../src/cli/commands/web.ts';
 import { cmdAudit } from '../src/cli/commands/audit.ts';
 import { cmdObserve } from '../src/cli/commands/observe.ts';
 import { cmdDoctor } from '../src/cli/commands/doctor.ts';
+import { cmdStart, isConfigured, START_HINT } from '../src/cli/commands/start.ts';
 import { closestCommand } from '../src/cli/commands/suggest.ts';
 
 function printUsage(): void {
@@ -17,7 +18,12 @@ function printUsage(): void {
 ================================================================
   MCCA - Mercury Computer Control Agent v${MCCA_VERSION}
 ================================================================
+New here? Run "mcca start": a page in your browser guides you through choosing an AI model,
+checking permissions and a first real test task.
+
 Usage:
+  mcca start [--port 3000] [--no-browser]
+                                     # Guided first run in the browser (provider, key, model test, permissions, test task)
   mcca setup                         # Interactive provider setup wizard (writes ~/.mcca/config.json + .env)
   mcca setup --provider P [--key K] [--model M] [--base-url U] [--lang en|de]   # Non-interactive setup
   mcca doctor [--online|--no-model]  # Check desktop access, tools and configuration (--online: test the model; --no-model: skip it, e.g. in CI)
@@ -47,6 +53,14 @@ Emergency stop during a run: Ctrl+C, or create the file ~/.mcca/STOP
 `);
 }
 
+/** Goals need a model: without one, say how to set it up instead of starting the agent. */
+function needsModel(): boolean {
+  if (isConfigured()) return true;
+  console.error(START_HINT);
+  process.exitCode = 1;
+  return false;
+}
+
 async function main(): Promise<void> {
   const cli = new CliArgs(process.argv.slice(2));
   if (cli.simulate && cli.command !== 'demo') {
@@ -58,7 +72,12 @@ async function main(): Promise<void> {
     case 'help':
     case '--help':
     case '-h':
-      return printUsage();
+      printUsage();
+      // Plain "mcca" on a fresh install: point beginners to the guided setup.
+      if (cli.args.length === 0 && !isConfigured()) console.log(`${START_HINT}\n`);
+      return;
+    case 'start':
+      return cmdStart(cli);
     case 'version':
     case '-v':
     case '--version':
@@ -77,6 +96,7 @@ async function main(): Promise<void> {
     case 'observe':
       return cmdObserve(cli);
     case 'demo':
+      if (!cli.simulate && !needsModel()) return;
       return cmdDemo(cli);
     case 'web':
       return cmdWeb(cli);
@@ -85,12 +105,14 @@ async function main(): Promise<void> {
     case 'doctor':
       return cmdDoctor(cli);
     case 'run':
+      if (!needsModel()) return;
       return cmdRun(cli);
     case 'guide':
+      if (!needsModel()) return;
       return cmdGuide(cli);
     default: {
       // Only a quoted sentence is a goal; a single unknown word is a typo and must not start the agent.
-      if (/\s/.test(cli.args[0])) return cmdRun(cli);
+      if (/\s/.test(cli.args[0])) return needsModel() ? cmdRun(cli) : undefined;
       const hint = closestCommand(cli.command);
       console.error(`Unknown command "${cli.args[0]}".${hint ? ` Did you mean "mcca ${hint}"?` : ''} Run "mcca help" for all commands, or mcca run "<goal>".`);
       process.exitCode = 1;

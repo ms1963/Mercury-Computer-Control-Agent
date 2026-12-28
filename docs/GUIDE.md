@@ -2,9 +2,10 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.8.5)
+# MCCA User & Developer Guide (v0.9.0)
 
 ## Contents
+0. [First run (`mcca start`)](#0-first-run-mcca-start)
 1. [Execution loop](#1-execution-loop)
 2. [Running tasks](#2-running-tasks)
 2a. [On-screen guidance (`mcca guide`)](#2a-on-screen-guidance-mcca-guide)
@@ -15,6 +16,18 @@
 7. [Safety, vault and audit](#7-safety-vault-and-audit)
 8. [Programmatic TypeScript API](#8-programmatic-typescript-api)
 9. [Simulation (tests and offline demo only)](#9-simulation-tests-and-offline-demo-only)
+
+## 0. First run (`mcca start`)
+
+After installing (see [INSTALL.md](INSTALL.md)), `mcca start` opens a page in your browser at `http://127.0.0.1:3000/start#token=...` (another free port if 3000 is taken; `--port N` chooses one, `--no-browser` only prints the address). Running `mcca` without any configuration points you here. The page has five steps:
+
+1. **Provider**: OpenRouter, OpenAI, Anthropic, Google, Grok, Abacus, or a local model (Ollama or LM Studio, no key needed; other providers can be set with `mcca setup`).
+2. **Key**: pasted into the page and saved like `mcca setup` does, in `~/.mcca/.env` with mode 0600. The key is never sent back to the page, never logged and never written to the audit log.
+3. **Test the model**: one short real request; on failure the page says what to check (key, model name, network, Ollama running).
+4. **Permissions**: macOS Accessibility and Screen Recording (with buttons that open the right System Settings page), missing Linux tools (with the exact install command), and a real screenshot.
+5. **Test task**: the model opens a calculator and computes 6*7 on your real desktop, with the normal guardrails; actions that need approval show an approval card on the page.
+
+The page is served by the web console's server (section 3) with the same protection: loopback only, per-start token, Host check, and requests from other origins are refused. Afterwards use `mcca run`, `mcca guide` or `mcca web`.
 
 ## 1. Execution loop
 
