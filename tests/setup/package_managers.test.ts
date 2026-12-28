@@ -98,7 +98,7 @@ describe('winget manifests', () => {
     assert.match(inst, /^NestedInstallerType: portable$/m);
     assert.match(inst, /^- RelativeFilePath: mcca\.exe$/m);
     assert.match(inst, /^ArchiveBinariesDependOnPath: true$/m);
-    assert.match(inst, /^Scope: user$/m);
+    assert.ok(!/^Scope:/m.test(inst), 'winget warns about Scope for portable packages');
     assert.match(inst, /^ReleaseDate: 2026-12-28$/m);
     assert.match(inst, /^ {2}InstallerUrl: https:\/\/github\.com\/ms1963\/Mercury-Computer-Control-Agent\/releases\/download\/v0\.10\.0\/mcca-v0\.10\.0-windows-x64-portable\.zip$/m);
     assert.match(inst, new RegExp(`^ {2}InstallerSha256: ${SHA.toUpperCase()}$`, 'm'));

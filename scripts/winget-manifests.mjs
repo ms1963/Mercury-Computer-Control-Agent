@@ -83,7 +83,6 @@ NestedInstallerType: portable
 NestedInstallerFiles:
 - RelativeFilePath: mcca.exe
 ArchiveBinariesDependOnPath: true
-Scope: user
 UpgradeBehavior: uninstallPrevious
 Commands:
 - mcca
