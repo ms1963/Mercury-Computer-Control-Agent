@@ -402,8 +402,13 @@ jobs:
           ./packaging/windows/build-portable.ps1 -PackageTgz $tgz -OutDir $out
           $old = Join-Path $env:RUNNER_TEMP 'mcca-v0.9.1-package.tgz'
           Invoke-WebRequest https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/download/v0.9.1/mcca-v0.9.1-package.tgz -OutFile $old -UseBasicParsing
-          $sum = (Invoke-WebRequest https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/download/v0.9.1/SHA256SUMS.txt -UseBasicParsing).Content -split "`n" | Where-Object { $_ -match 'mcca-v0\.9\.1-package\.tgz' }
-          if ((Get-FileHash -Algorithm SHA256 $old).Hash.ToLowerInvariant() -ne ($sum -split '\s+')[0]) { throw 'v0.9.1 package checksum mismatch' }
+          $sums = Join-Path $env:RUNNER_TEMP 'SHA256SUMS-v0.9.1.txt'
+          Invoke-WebRequest https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/download/v0.9.1/SHA256SUMS.txt -OutFile $sums -UseBasicParsing
+          $line = Get-Content $sums | Where-Object { $_ -match 'mcca-v0\.9\.1-package\.tgz' } | Select-Object -First 1
+          $want = ($line.Trim() -split '\s+')[0].ToLowerInvariant()
+          $got = (Get-FileHash -Algorithm SHA256 $old).Hash.ToLowerInvariant()
+          if (-not $want -or $got -ne $want) { throw "v0.9.1 package checksum mismatch: $got vs '$want'" }
+          Write-Host "v0.9.1 package checksum verified: $got"
           ./packaging/windows/build-portable.ps1 -PackageTgz $old -OutDir (Join-Path $env:RUNNER_TEMP 'portable-old')
           Get-ChildItem $out, (Join-Path $env:RUNNER_TEMP 'portable-old')
 

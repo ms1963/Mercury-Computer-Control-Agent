@@ -158,6 +158,8 @@ describe('Install layout (source checkout, compiled package, npx cache)', () => 
     assert.strictEqual(homebrewPrefix('/usr/local/Cellar/mcca/0.10.0'), '/usr/local');
     assert.strictEqual(homebrewPrefix('/usr/local/Cellar/node/25.2.1/bin/node'), undefined);
 
+    // Homebrew does not exist on Windows; there a POSIX file URL resolves to a drive path.
+    if (process.platform === 'win32') return;
     const cellar = '/opt/homebrew/Cellar/mcca/0.10.0/libexec/lib/node_modules/@ms1963/mcca';
     const l = layoutFor(pathToFileURL(`${cellar}/src/runtime/InstallLayout.js`).href, () => false);
     assert.strictEqual(l.channel, 'homebrew');
