@@ -41,7 +41,7 @@ if ($wv -lt [version]'1.28.0') {
   Update-SessionPath
   $wv = Get-WingetVersion
   if ($wv -lt [version]'1.28.0') {
-    Step "Still winget $wv: installing the latest winget-cli release from GitHub (msixbundle and its x64 dependencies)"
+    Step "Still winget ${wv}: installing the latest winget-cli release from GitHub (msixbundle and its x64 dependencies)"
     $rel = Invoke-RestMethod https://api.github.com/repos/microsoft/winget-cli/releases/latest -Headers @{ 'User-Agent' = 'mcca-ci' }
     $dl = Join-Path $env:RUNNER_TEMP 'winget-cli'
     New-Item -ItemType Directory -Force $dl | Out-Null
