@@ -1,0 +1,120 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  I18nEngine,
+  t,
+  VLMProviderFactory,
+  UniversalLLMProvider
+} from '../src/index.ts';
+
+describe('MCCA Internationalization (i18n) & Universal LLM Providers Test Suite', () => {
+
+  describe('1. I18nEngine (English & German)', () => {
+    it('should translate and interpolate strings in English (EN)', () => {
+      const engine = new I18nEngine({ defaultLocale: 'en' });
+
+      assert.equal(engine.getLocale(), 'en');
+      assert.equal(engine.getLocaleDisplayName('en'), 'English');
+
+      const welcome = engine.t('cli.welcome', { version: '1.2.0' });
+      assert.ok(welcome.includes('MCCA'));
+      assert.ok(welcome.includes('v1.2.0'));
+
+      const blocked = engine.t('safety.riskBlocked', { command: 'rm -rf /' });
+      assert.ok(blocked.includes('Destructive command "rm -rf /" prohibited'));
+
+      const multiseat = engine.t('multiseat.stealthDispatch', { action: 'click', seatId: 'seat-10' });
+      assert.ok(multiseat.includes('without moving primary cursor'));
+    });
+
+    it('should translate and interpolate strings in German (DE)', () => {
+      const engine = new I18nEngine({ defaultLocale: 'en' });
+      engine.setLocale('de');
+
+      assert.equal(engine.getLocale(), 'de');
+      assert.equal(engine.getLocaleDisplayName('de'), 'Deutsch');
+
+      const welcome = engine.t('cli.welcome', { version: '1.2.0' });
+      assert.ok(welcome.includes('Enterprise Shell v1.2.0'));
+
+      const blocked = engine.t('safety.riskBlocked', { command: 'rm -rf /' });
+      assert.ok(blocked.includes('Zerstörerischer Befehl "rm -rf /"'));
+
+      const multiseat = engine.t('multiseat.stealthDispatch', { action: 'Klick', seatId: 'arbeitsplatz-10' });
+      assert.ok(multiseat.includes('ohne den Hauptcursor zu bewegen'));
+
+      const pii = engine.t('safety.piiDetected', { type: 'Kreditkarte' });
+      assert.ok(pii.includes('PII-Schutz: Sensible Daten maskiert'));
+    });
+
+    it('should support global t() helper and fallback smoothly on missing keys', () => {
+      const engine = I18nEngine.getInstance();
+      engine.setLocale('en');
+
+      const ready = t('common.ready');
+      assert.equal(ready, 'Ready');
+
+      const missing = t('non.existent.key');
+      assert.equal(missing, 'non.existent.key');
+    });
+  });
+
+  describe('2. Universal LLM / VLM Connectivity (11+ Providers)', () => {
+    const providers = [
+      'openrouter',
+      'abacus',
+      'openai',
+      'anthropic',
+      'meta',
+      'google',
+      'grok',
+      'lmstudio',
+      'ollama',
+      'mlx',
+      'vllm',
+      'custom'
+    ] as const;
+
+    for (const p of providers) {
+      it(`should instantiate and ground coordinates via ${p}`, async () => {
+        const provider = VLMProviderFactory.createProvider(p as any);
+        assert.ok(provider.getProviderName().length > 0);
+
+        const res = await provider.groundTarget({
+          screenshot: Buffer.from('fake-img-data'),
+          targetDescription: 'Submit Order Button',
+          displayBounds: { width: 1920, height: 1080 }
+        });
+
+        assert.equal(typeof res.x, 'number');
+        assert.equal(typeof res.y, 'number');
+        assert.ok(res.x >= 0 && res.x <= 1920);
+        assert.ok(res.y >= 0 && res.y <= 1080);
+        assert.ok(res.confidence > 0.8);
+      });
+    }
+
+    it('should allow custom BaseURL, API Key, and Model configuration', async () => {
+      const customProvider = new UniversalLLMProvider({
+        provider: 'custom',
+        baseUrl: 'http://127.0.0.1:9000/v1/chat/completions',
+        apiKey: 'custom-secret-token',
+        model: 'deepseek-ai/DeepSeek-VL2'
+      });
+
+      assert.equal(customProvider.getBaseUrl(), 'http://127.0.0.1:9000/v1/chat/completions');
+      assert.equal(customProvider.getModel(), 'deepseek-ai/DeepSeek-VL2');
+      assert.ok(customProvider.getProviderName().includes('deepseek-ai/DeepSeek-VL2'));
+
+      const analysis = await customProvider.analyzeWindow({
+        screenshot: Buffer.from('fake-window-data'),
+        windowTitle: 'Enterprise Accounting Portal'
+      });
+
+      assert.ok(analysis.summary.includes('Enterprise Accounting Portal'));
+      assert.ok(analysis.detectedElements.length > 0);
+    });
+  });
+
+});
