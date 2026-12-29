@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: ms1963.MCCA
+PackageVersion: 0.10.1
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: mcca.exe
+ArchiveBinariesDependOnPath: true
+UpgradeBehavior: uninstallPrevious
+Commands:
+- mcca
+ReleaseDate: 2026-12-29
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/download/v0.10.1/mcca-v0.10.1-windows-x64-portable.zip
+  InstallerSha256: 7B54FDD870416DF7D802AB617EEA12AF3F43602F00738E9F611084E02AAB2921
+ManifestType: installer
+ManifestVersion: 1.28.0
