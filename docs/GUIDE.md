@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA User & Developer Guide (v0.10.0)
+# MCCA User & Developer Guide (v0.10.1)
 
 ## Contents
 0. [First run (`mcca start`)](#0-first-run-mcca-start)

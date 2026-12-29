@@ -4,6 +4,9 @@ export interface SearchDocResult {
   url: string;
 }
 
+/** Upper bound for one search request, body included (AbortSignal.timeout also aborts a stalled body read). */
+export const SEARCH_TIMEOUT_MS = 20000;
+
 export interface ISearchProvider {
   search(query: string): Promise<SearchDocResult[]>;
 }
@@ -17,7 +20,7 @@ export class SearxngSearchProvider implements ISearchProvider {
     this.fetchImpl = fetchImpl;
   }
   public async search(query: string): Promise<SearchDocResult[]> {
-    const res = await this.fetchImpl(`${this.baseUrl}/search?format=json&q=${encodeURIComponent(query)}`);
+    const res = await this.fetchImpl(`${this.baseUrl}/search?format=json&q=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`SearXNG search failed: HTTP ${res.status}`);
     const json: any = await res.json();
     return (json.results || []).slice(0, 10).map((r: any) => ({ title: String(r.title || ''), snippet: String(r.content || ''), url: String(r.url || '') }));
@@ -35,6 +38,7 @@ export class BraveSearchProvider implements ISearchProvider {
   public async search(query: string): Promise<SearchDocResult[]> {
     const res = await this.fetchImpl(`https://api.search.brave.com/res/v1/web/search?count=10&q=${encodeURIComponent(query)}`, {
       headers: { Accept: 'application/json', 'X-Subscription-Token': this.apiKey },
+      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`Brave search failed: HTTP ${res.status}`);
     const json: any = await res.json();
@@ -53,6 +57,7 @@ export class DuckDuckGoSearchProvider implements ISearchProvider {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0 (MCCA)' },
       body: `q=${encodeURIComponent(query)}`,
+      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`DuckDuckGo search failed: HTTP ${res.status}`);
     return DuckDuckGoSearchProvider.parseHtml(await res.text());

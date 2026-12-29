@@ -28,7 +28,7 @@ function dangerousThenDone(): { decide: () => Promise<PlannerDecision>; reset: (
     },
     decide: async () =>
       n++ === 0
-        ? { kind: 'actions', actions: [{ type: 'key_type_text', text: 'rm -rf ~/*' }, { type: 'key_press', key: 'Return' }], reasoning: 'clean up' }
+        ? { kind: 'actions', actions: [{ type: 'key_type_text', text: 'rm -rf ~/old-project' }, { type: 'key_press', key: 'Return' }], reasoning: 'clean up' }
         : { kind: 'done', summary: 'done' },
   };
 }

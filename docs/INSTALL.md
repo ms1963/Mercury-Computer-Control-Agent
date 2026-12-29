@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="MCCA logo" width="220">
 </p>
 
-# MCCA Installation Guide (v0.10.0)
+# MCCA Installation Guide (v0.10.1)
 
 ## Quick start for beginners
 
@@ -84,7 +84,7 @@ What it does:
 5. Upgrades a git-based installation of MCCA 0.8.x in `~/.mcca/repo`: removed if it has no local changes, otherwise moved to `~/.mcca/repo-backup-<date>`. Your `config.json`, `.env`, vault, memory and audit log stay untouched.
 6. Offers to run `mcca start`.
 
-Options (environment variables): `MCCA_VERSION=0.10.0` (a specific release), `MCCA_RELEASE_URL` (a folder or mirror with the package and `SHA256SUMS.txt`), `MCCA_NODE_DIST_URL` (Node.js mirror), `MCCA_USE_PRIVATE_NODE=1`, `MCCA_NO_START=1`, `MCCA_ASSUME_NO=1` (answer no to every question), `MCCA_NO_PATH_EDIT=1`. Example: `curl -fsSL .../install.sh | MCCA_VERSION=0.10.0 bash`.
+Options (environment variables): `MCCA_VERSION=0.10.1` (a specific release), `MCCA_RELEASE_URL` (a folder or mirror with the package and `SHA256SUMS.txt`), `MCCA_NODE_DIST_URL` (Node.js mirror), `MCCA_USE_PRIVATE_NODE=1`, `MCCA_NO_START=1`, `MCCA_ASSUME_NO=1` (answer no to every question), `MCCA_NO_PATH_EDIT=1`. Example: `curl -fsSL .../install.sh | MCCA_VERSION=0.10.1 bash`.
 
 ### Option B: npm
 
@@ -100,7 +100,7 @@ or without installing: `npx @ms1963/mcca start`. The package is published under 
 ### Option C: clone a release (developers)
 
 ```bash
-git clone --branch v0.10.0 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
+git clone --branch v0.10.1 https://github.com/ms1963/Mercury-Computer-Control-Agent.git
 cd Mercury-Computer-Control-Agent
 npm install            # dev tools only (TypeScript, Biome)
 alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
@@ -110,12 +110,12 @@ alias mcca='node --experimental-strip-types "$PWD/bin/mcca.ts"'
 
 ### Option D: release archive
 
-The [v0.10.0 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.10.0) contains, all listed in `SHA256SUMS.txt`:
+The [v0.10.1 release](https://github.com/ms1963/Mercury-Computer-Control-Agent/releases/tag/v0.10.1) contains, all listed in `SHA256SUMS.txt`:
 
-- `mcca-v0.10.0-package.tgz`: the compiled package the installers and Homebrew use (byte-identical to the npm tarball); `npm install -g ./mcca-v0.10.0-package.tgz` installs it.
-- `mcca-v0.10.0-windows-x64-portable.zip`: the Windows portable package that winget installs ([Option F](#option-f-windows-portable-zip-and-winget)).
-- `mcca-v0.10.0-unix.tar.gz` (Linux/macOS) and `mcca-v0.10.0-windows.zip` (Windows): the TypeScript sources with docs. They unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run them.
-- `mcca-project-v0.10.0.zip`: the full repository including tests.
+- `mcca-v0.10.1-package.tgz`: the compiled package the installers and Homebrew use (byte-identical to the npm tarball); `npm install -g ./mcca-v0.10.1-package.tgz` installs it.
+- `mcca-v0.10.1-windows-x64-portable.zip`: the Windows portable package that winget installs ([Option F](#option-f-windows-portable-zip-and-winget)).
+- `mcca-v0.10.1-unix.tar.gz` (Linux/macOS) and `mcca-v0.10.1-windows.zip` (Windows): the TypeScript sources with docs. They unpack into the current directory, so create a folder first, unpack there and run `node --experimental-strip-types bin/mcca.ts help`. No `npm install` is needed to run them.
+- `mcca-project-v0.10.1.zip`: the full repository including tests.
 
 ### Option E: Homebrew (macOS and Linux)
 
@@ -131,7 +131,7 @@ or, to use the short name: `brew trust --formula ms1963/mcca/mcca`, then `brew i
 
 ### Option F: Windows portable zip and winget
 
-`mcca-v0.10.0-windows-x64-portable.zip` needs no Node.js and no administrator rights: it contains `mcca.exe` (a small launcher), `node\` (the official Node.js 22 build from nodejs.org, checksum-verified when the zip is built, with its licence) and `app\` (MCCA). Unpack it into any folder and run `.\mcca.exe start` there, or add the folder to your `PATH`. Settings and data stay in `%USERPROFILE%\.mcca`.
+`mcca-v0.10.1-windows-x64-portable.zip` needs no Node.js and no administrator rights: it contains `mcca.exe` (a small launcher), `node\` (the official Node.js 22 build from nodejs.org, checksum-verified when the zip is built, with its licence) and `app\` (MCCA). Unpack it into any folder and run `.\mcca.exe start` there, or add the folder to your `PATH`. Settings and data stay in `%USERPROFILE%\.mcca`.
 
 **winget:** the package `ms1963.MCCA` has been submitted to the community repository (microsoft/winget-pkgs). **Until Microsoft merges it, `winget install ms1963.MCCA` does not work.** After that:
 

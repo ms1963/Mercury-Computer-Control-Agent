@@ -78,6 +78,15 @@ export function assessLaunch(app: string, args: string[] = [], env: NodeJS.Proce
   };
 }
 
+/**
+ * Text as a shell would see it for pattern matching: NFKC folds full-width and other compatibility
+ * forms ("\uFF52\uFF4D" -> "rm"), and invisible format characters (zero-width space/joiners, word joiner,
+ * BOM, soft hyphen) are removed so they cannot split a command name.
+ */
+export function normalizeForMatching(text: string): string {
+  return text.normalize('NFKC').replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '');
+}
+
 /** Normalised key name for comparisons ("del" / "DELETE" -> "delete", "BackSpace" -> "backspace"). */
 function keyName(key: string): string {
   const k = key.toLowerCase();
@@ -91,10 +100,15 @@ function keyName(key: string): string {
 export class RiskClassifier {
   // Critical blocked patterns that can never be executed
   private criticalBlockedPatterns = [
-    { regex: /(?:format\s+[a-zA-Z]:|mkfs(?:\.[a-z0-9]+)?\s+\/dev\/)/i, reason: 'Drive formatting / filesystem wipe' },
+    { regex: /(?:format\s+[a-zA-Z]:|mkfs(?:\.[a-z0-9]+)?\s+\/dev\/|\bFormat-Volume\b|\bClear-Disk\b)/i, reason: 'Drive formatting / filesystem wipe' },
     { regex: /dd\s+if=(?:\/dev\/(?:zero|urandom|null))\s+of=\/dev\/(?:sd[a-z]|nvme[0-9])/i, reason: 'Raw device block overwrite' },
-    { regex: /:(){ :\|:& };:/, reason: 'Shell fork-bomb denial-of-service' },
-    { regex: /rm\s+-rf\s+(?:\/(?:\s|$)|C:\\Windows|C:\\System32|\/\*)/i, reason: 'Root/System core deletion command' },
+    // ":(){ :|:& };:" with any spacing (the former pattern treated "()" as an empty group and never matched).
+    { regex: /:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:/, reason: 'Shell fork-bomb denial-of-service' },
+    // rm (any flags) aimed at /, /*, ~, $HOME or the Windows system folders, and --no-preserve-root anywhere.
+    {
+      regex: /\brm\s+(?:-{1,2}[\w-]+\s+)*(?:\/\*?|~\/?\*?|\$HOME\/?\*?|C:\\Windows|C:\\System32)(?=\s|$)|--no-preserve-root/i,
+      reason: 'Root/home/system core deletion command',
+    },
   ];
 
   // Potentially dangerous patterns requiring explicit operator approval
@@ -102,7 +116,10 @@ export class RiskClassifier {
     // Destructive file system
     {
       category: 'DESTRUCTIVE_FILE_SYSTEM' as DangerCategory,
-      regex: /\b(?:rm\s+-(?:r|f|rf|fr)|del\s+\/[fsq]|rmdir\s+\/s|unlink\s+|drop\s+database|drop\s+table|truncate\s+table)\b/i,
+      // rm with any flag group containing r/R/f (-rfv, -Rf, -r -f), long forms, PowerShell Remove-Item -Recurse/-Force,
+      // cmd rd/rmdir /s, del /f|/s|/q, shred, find -delete, destructive git commands, diskpart and SQL drops.
+      regex:
+        /\brm\s+(?:-{1,2}[\w-]+\s+)*-[a-z]*[rf]|\brm\s+(?:-{1,2}[\w-]+\s+)*--(?:recursive|force)\b|\b(?:Remove-Item|ri)\b[^\n]*\s-(?:Recurse|Force)\b|\b(?:rd|rmdir)\s+\/s\b|\bdel\s+\/[fsq]\b|\bunlink\s+|\bshred\s+-|\bfind\b[^\n]*\s-delete\b|\bgit\s+(?:clean\s+-[a-z]*f|reset\s+--hard\b|push\b[^\n]*\s(?:--force\b|-f\b))|\bdiskpart\b|\bdrop\s+(?:database|table)\b|\btruncate\s+table\b/i,
       reason: 'Irreversible deletion or truncation of files, folders, or databases.',
     },
     // Privilege escalation
@@ -123,10 +140,17 @@ export class RiskClassifier {
       regex: /\b(?:curl\s+.*-(?:d|F|T)|wget\s+--post|nc\s+-[lpe]|ncat\s+|scp\s+|sftp\s+)\b/i,
       reason: 'Outbound network transmission of local data or establishing reverse shells.',
     },
+    // Download-and-run: a fetched script piped into a shell or interpreter, or PowerShell Invoke-Expression
+    {
+      category: 'PRIVILEGE_ESCALATION' as DangerCategory,
+      regex:
+        /\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n|]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|dash|python3?|perl|ruby|node|iex|Invoke-Expression)\b|\b(?:iex|Invoke-Expression)\b/i,
+      reason: 'Downloads and runs code, or evaluates a string as PowerShell code.',
+    },
     // System termination
     {
       category: 'SYSTEM_TERMINATION' as DangerCategory,
-      regex: /\b(?:kill\s+-9|taskkill\s+\/f|shutdown\s+-(?:s|r|h)|reboot\b|init\s+0)\b/i,
+      regex: /\b(?:kill\s+-9|taskkill\s+\/f|shutdown\s+[-/](?:s|r|h|p)|reboot\b|init\s+0|systemctl\s+(?:poweroff|reboot|halt)|Stop-Computer|Restart-Computer)\b|\bStop-Process\b[^\n]*\s-Force\b/i,
       reason: 'Forceful termination of system processes, reboot, or shutdown.',
     },
   ];
@@ -154,7 +178,7 @@ export class RiskClassifier {
   ): ActivityRiskAssessment {
     // 1. Inspect text for typed keyboard actions
     if (action.type === 'key_type_text') {
-      const text = action.text;
+      const text = normalizeForMatching(action.text);
 
       // Check critical blocked
       for (const crit of this.criticalBlockedPatterns) {

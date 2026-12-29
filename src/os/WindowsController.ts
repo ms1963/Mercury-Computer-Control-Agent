@@ -34,8 +34,14 @@ public static class MccaWin {
 [void][MccaWin]::SetProcessDPIAware()
 `;
 
-function psString(s: string): string {
-  return `'${s.replace(/'/g, "''")}'`;
+/**
+ * Single-quoted PowerShell literal. PowerShell ends a single-quoted string not only at the ASCII
+ * apostrophe but also at the typographic quotes U+2018, U+2019, U+201A and U+201B, so every one of
+ * them is doubled (a doubled quote is a literal quote of the same kind). Escaping only "'" let text
+ * such as "it\u2019s\u2019; Remove-Item ..." run as code.
+ */
+export function psString(s: string): string {
+  return `'${s.replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
 }
 
 /** Escapes text for SendKeys (which treats + ^ % ~ ( ) { } [ ] specially). */

@@ -114,6 +114,8 @@ export class TextToSpeechEngine {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.cloud.apiKey}` },
       body: JSON.stringify({ model: this.cloud.model, voice, input: text, speed: this.config.speedRate, response_format: 'wav' }),
+      // Body reads are covered too: a server that sends headers and then stalls cannot hang the task.
+      signal: AbortSignal.timeout(60000),
     });
     if (!res.ok) throw new Error(`TTS request failed: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
     return Buffer.from(await res.arrayBuffer());

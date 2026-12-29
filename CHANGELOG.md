@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-29
+
+Security, safety and reliability fixes from a review of the whole code base.
+
+### Security
+- Windows: text typed with SendKeys and program names passed to `Start-Process` / `Get-Process` are quoted for PowerShell including the typographic single quotes (U+2018, U+2019, U+201A, U+201B), which PowerShell also treats as string delimiters. Before, such a quote in model-chosen text could end the string and run arbitrary PowerShell (reproduced with PowerShell 7.7; fixed and checked).
+- Guardrails (`RiskClassifier`): the fork-bomb pattern never matched and is repaired. Blocked outright (critical): `rm` with any flags against `/`, `/*`, `~`, `$HOME` or Windows system folders, `--no-preserve-root`, `Format-Volume`, `Clear-Disk`. Now require approval: other recursive or forced deletions (`rm -rfv`, `rm -r -f`, long options, `Remove-Item -Recurse/-Force`, `rd /s`, `del /f /s /q`, `shred`, `find -delete`), `git clean -f`, `git reset --hard`, `git push --force`, `diskpart`, SQL `DROP`/`TRUNCATE`, download-and-run (`curl|sh`, `iwr|iex`, `Invoke-Expression`), and shutdown/reboot commands (`shutdown /s`, `systemctl poweroff|reboot|halt`, `Stop-Computer`, `Restart-Computer`, `Stop-Process -Force`). Typed text is normalized (NFKC, zero-width and soft-hyphen characters removed) before matching. Measured on sample commands: before, 15 of 17 dangerous samples passed as safe; now all are flagged and the benign samples stay safe. The guardrails remain pattern heuristics, not a sandbox.
+
+### Fixed
+- Web search (SearXNG, Brave, DuckDuckGo) requests time out after 20 seconds and cloud text-to-speech requests after 60 seconds; before, a hanging server could stall a task indefinitely.
+- Tests for the above; 340 tests in total.
+
 ## [0.10.0] - 2026-12-28
 
 Package managers: Homebrew on macOS and Linux, and a Windows portable package for winget.
